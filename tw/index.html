@@ -60,7 +60,12 @@ label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 .cp{border:1px solid var(--hair);background:none;color:inherit;border-radius:8px;font-size:12px;padding:2px 8px;margin-left:6px;cursor:pointer;min-height:28px}
 .odds{font-size:15px;margin:6px 0}
 .odds b{font-size:18px}
+.oddsTop{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ob{background:var(--card);border:2px solid transparent;border-radius:14px;padding:10px 12px;text-align:center;font-family:inherit;color:var(--ink);cursor:pointer;width:100%}.ob.on.up{border-color:var(--up)}.ob.on.dn{border-color:var(--dn)}.ob .oh{font-size:13px;color:var(--mut);margin-top:2px}.sub.up{color:var(--up)}.sub.dn{color:var(--dn)}.btn.tgl{width:100%;text-align:left;margin-top:10px;font-size:15px}.ob .ol{font-size:14px;color:var(--mut)}.ob .ov{font-size:34px;font-weight:800;line-height:1.1}.ob.up .ov{color:var(--up)}.ob.dn .ov{color:var(--dn)}
+.obar{height:10px;border-radius:5px;background:var(--dn);overflow:hidden;margin:8px 0}.obar i{display:block;height:100%;background:var(--up)}
+.why{background:var(--card);border-radius:12px;padding:8px 12px;margin-top:8px}.chk.pl li::before{color:var(--up)}.chk.mi li::before{color:var(--dn)}
 table{border-collapse:collapse;width:100%;font-size:14px}
+table.ind td{padding:4px 6px;border-bottom:1px solid var(--hair)}table.ind td:first-child{white-space:nowrap;color:var(--mut);width:30%}
+.fill{margin:10px 0}.fill input{width:150px;display:inline-block}.sell{margin:10px 0;padding:10px 12px;background:var(--card);border-radius:12px}.sell ol{margin:6px 0 0 18px;padding:0;font-size:14px;display:grid;gap:4px}.sub{font-weight:700;margin:10px 0 4px}
 td,th{padding:6px 4px;border-bottom:1px solid var(--hair);text-align:left;vertical-align:top}
 th{color:var(--mut);font-weight:600}
 .favs{display:grid;gap:6px}
@@ -112,6 +117,7 @@ svg text{font-size:11px;fill:var(--mut)}
 <h2>判斷</h2>
 <div id="verdict" class="verdict"><div class="vt">先選一檔股票</div></div>
 <div id="odds" class="odds"></div>
+<div id="ind"></div>
 <div id="pre"></div>
 <div id="chartBox"></div>
 </section>
@@ -192,7 +198,7 @@ svg text{font-size:11px;fill:var(--mut)}
 </section>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="engine.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="engine.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

@@ -55,17 +55,24 @@ function findStock(q){q=(q||'').trim();if(!q)return null;const code=q.split(/\s+
 
 // K 線快取：原始資料（未還原）＋股利事件
 async function getCandles(code,force,onMsg){let c=await IDB.get('k_'+code);const today=iso(Date.now());
- const fresh=c&&!force&&c.at&&(Date.now()-c.at<3*36e5);
+ const fresh=c&&!force&&c.at&&(Date.now()-c.at<3*36e5)&&(c.instAt||c.src!=='FinMind');
  if(!fresh){try{const start=c&&c.rows&&c.rows.length>600?c.rows[Math.max(0,c.rows.length-10)][0]:'2008-01-01';onMsg&&onMsg('正在抓 '+code+' 的日 K（FinMind）…');
    const d=await fm({dataset:'TaiwanStockPrice',data_id:code,start_date:start,end_date:today});
    const rows=d.filter(r=>r.close>0&&r.open>0&&r.max>0&&r.min>0).map(r=>[r.date,+r.open,+r.max,+r.min,+r.close,+r.Trading_Volume||0]);
    let all=rows;if(c&&c.rows&&start!=='2008-01-01'){const keep=c.rows.filter(r=>r[0]<start);all=keep.concat(rows)}
    let div=c&&c.div||null,divOk=c&&c.divOk||false;if(!c||!c.divAt||Date.now()-c.divAt>7*864e5||force){try{onMsg&&onMsg('正在抓股利資料（還原除權息用）…');const dv=await fm({dataset:'TaiwanStockDividendResult',data_id:code,start_date:'2008-01-01',end_date:today});div=dv.map(x=>[x.date,+x.before_price,+(x.after_price||x.reference_price)]).filter(x=>x[1]>0&&x[2]>0&&x[2]<x[1]);divOk=!dv.length||div.length>0}catch(e){if(!div){div=[];divOk=false}}}
    if(!all.length)throw new Error('FinMind 沒有這個代號的資料');
-   c={code,rows:all,div,divOk,divAt:Date.now(),at:Date.now(),src:'FinMind'};await IDB.set('k_'+code,c)}
+   const inst=await getInst(code,c,today,onMsg);
+   c={code,rows:all,div,divOk,divAt:Date.now(),at:Date.now(),src:'FinMind',inst:inst.rows,instOk:inst.ok,instAt:Date.now()};await IDB.set('k_'+code,c)}
   catch(e){if(c&&c.rows){c.stale=e.message;return c}
    try{onMsg&&onMsg('FinMind 讀不到，改試 Yahoo…');c=await yahoo(code);c.fmErr=e.message;await IDB.set('k_'+code,c)}catch(e2){const er=new Error(e.limit?'FinMind 這小時的查詢次數用完了，請晚一點再試，或在設定貼上 token。':`抓不到資料（FinMind：${e.message}；Yahoo：${e2.message}）。可以在設定裡貼上 K 線。`);er.limit=e.limit;throw er}}}
  return c}
+// 三大法人買賣超（外資＝外資＋外資自營，投信）。抓不到也沒關係，只是少了這幾個條件
+async function getInst(code,c,today,onMsg){const old=c&&c.inst&&c.inst.length>100?c.inst:null;const start=old?old[Math.max(0,old.length-10)][0]:'2008-01-01';
+ try{onMsg&&onMsg('正在抓外資、投信買賣超…');const d=await fm({dataset:'TaiwanStockInstitutionalInvestorsBuySell',data_id:code,start_date:start,end_date:today});
+  const m=new Map();for(const r of d){if(!r.date)continue;let x=m.get(r.date);if(!x){x=[r.date,0,0];m.set(r.date,x)}const net=(+r.buy||0)-(+r.sell||0);if(/^Foreign/i.test(r.name||''))x[1]+=net;else if(/Investment_Trust/i.test(r.name||''))x[2]+=net}
+  const rows=[...m.values()].sort((a,b)=>a[0]<b[0]?-1:1);const all=old?old.filter(r=>r[0]<start).concat(rows):rows;return{rows:all,ok:all.length>0}}
+ catch(e){return{rows:old||[],ok:!!old}}}
 async function yahoo(code){const s=LIST.find(x=>x.id===code);const sfx=s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO'];let last;
  for(const x of sfx){try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${code}${x}?period1=${Math.floor(Date.UTC(2008,0,1)/1000)}&period2=${Math.floor(Date.now()/1000)}&interval=1d&events=div`;const r=await fetch(u,{signal:tmo(20000)});const j=await r.json();const q=j.chart.result[0];const ts=q.timestamp,Q=q.indicators.quote[0],ac=q.indicators.adjclose&&q.indicators.adjclose[0].adjclose;
   const rows=[],adj=[];for(let i=0;i<ts.length;i++){if(!(Q.close[i]>0&&Q.open[i]>0))continue;rows.push([iso(ts[i]*1000+8*36e5),Q.open[i],Q.high[i],Q.low[i],Q.close[i],Math.round((Q.volume[i]||0)/1000)]);adj.push(ac&&ac[i]>0?ac[i]/Q.close[i]:1)}
@@ -76,6 +83,7 @@ function buildK(c){const R=c.rows,N=R.length,f=new Array(N).fill(1);
  if(c.yAdj){for(let i=0;i<N;i++)f[i]=c.yAdj[i]/c.yAdj[N-1]}
  else if(c.div&&c.div.length){for(const[d,b,a]of c.div){const r=a/b;if(!(r>0.2&&r<1))continue;for(let i=0;i<N&&R[i][0]<d;i++)f[i]*=r}}
  const K={t:[],o:[],h:[],l:[],c:[],v:[],raw:[]};for(let i=0;i<N;i++){const[d,o,h,l,cl,v]=R[i];K.t.push(Date.parse(d+'T13:30:00+08:00'));K.o.push(o*f[i]);K.h.push(h*f[i]);K.l.push(l*f[i]);K.c.push(cl*f[i]);K.v.push(v);K.raw.push(cl)}
+ if(c.inst&&c.inst.length){const m=new Map(c.inst.map(r=>[r[0],r]));const first=c.inst[0][0];K.fi=[];K.it=[];for(let i=0;i<N;i++){const d=R[i][0],x=m.get(d);K.fi.push(x?x[1]:null);K.it.push(x?x[2]:null)}K.instFrom=first}
  return K}
 
 // ---------- 學習 ----------
@@ -104,8 +112,45 @@ function renderVerdict(){const box=$('verdict');box.textContent='';box.className
   if(v.hits.length>1)box.append(el('p','note',`今天同時符合 ${v.hits.length} 個通過的條件。`));
   const ul=el('ul','chk');for(const[t2,ok]of v.checks){const li=el('li','',t2);li.dataset.m=ok?'✓':'✗';ul.append(li)}box.append(el('p','note',v.star?'★ 條件全部通過：':'☆ 有一項沒過：'),ul)}
  else{box.append(el('div','vt',verdictTxt(v)),el('p','note',v.why||''));if(S.L&&S.L.ok&&S.L.passed.length){box.append(el('p','note',`這檔有 ${S.L.passed.length} 個通過的條件，出現時才給買進訊號。`))}}
- const o=E.upOdds(K,A);const od=$('odds');od.textContent='';if(o){od.append('上漲機率 ',el('b','up',pct(o.up)),' · 下跌機率 ',el('b','dn',pct(1-o.up)));od.append(el('div','note',`類似情況過去 ${o.n} 次，之後 10 天內先漲 1 個 ATR（約 ${fmt(A.atr[K.c.length-1])} 元）還是先跌 1 個 ATR。${Math.abs(o.up-0.5)<0.05?'差不多一半一半，參考價值低。':''}`))}
- renderPre()}
+ renderOdds();
+ renderInd();renderPre()}
+// 上漲／下跌機率＋理由
+function renderOdds(){const od=$('odds');od.textContent='';const K=S.K,A=S.A;if(!K)return;const n=K.c.length-1,o=E.upOdds(K,A);
+ if(!o){od.append(el('p','note','資料不夠，算不出上漲／下跌機率。'));return}
+ const u=Math.round(o.up*100),d=100-u;const top=el('div','oddsTop');const bu=el('button','ob up');bu.type='button';const hu=el('div','oh','看理由 ▾'),hd=el('div','oh','看理由 ▾');bu.append(el('div','ol','上漲機率'),el('div','ov',u+'%'),hu);const bd=el('button','ob dn');bd.type='button';bd.append(el('div','ol','下跌機率'),el('div','ov',d+'%'),hd);top.append(bu,bd);
+ const bar=el('div','obar');const bi=el('i');bi.style.width=u+'%';bar.append(bi);od.append(el('div','sub','接下來 10 天'),top,bar);
+ od.append(el('p','note',`過去和今天類似的 ${o.n} 次裡，有 ${o.ups} 次先漲 1 個 ATR（約 ${fmt(A.atr[n])} 元），${o.n-o.ups} 次先跌 1 個 ATR。${Math.abs(o.up-0.5)<0.05?'差不多一半一半，參考價值低。':o.n<60?'次數不多，參考就好。':''}`));
+ // 為什麼：用來比對的「類似情況」
+ const k=o.key,R={U:'過去 60 天在上漲',D:'過去 60 天在下跌',S:'過去 60 天在盤整'},RZ=['RSI 低於 30（超賣）','RSI 30~50（偏弱）','RSI 50~70（偏強）','RSI 70 以上（過熱）'],KZ=['KD 低檔（K<20）','KD 中間','KD 高檔（K>80）'];
+ const sim=[R[k[0]],RZ[k[1]],k[2]?'在 20 日線之上':'在 20 日線之下',k[3]?'5 日線在 20 日線之上':'5 日線在 20 日線之下',k[4]==null?null:KZ[k[4]]].slice(0,o.use).filter(Boolean);
+ const why=el('div','why');why.hidden=true;const wp=el('div'),wm=el('div');why.append(el('p','note','比對的類似情況：'+sim.join('、')),wp,wm);
+ // 今天的加分／減分
+ const F=A.F,c=K.c,fi=K.fi,it=K.it;const s3=a=>{if(!a)return null;let t=0;for(let j=n-2;j<=n;j++){if(a[j]==null)return null;t+=a[j]}return t};const all3=(a,sg)=>a&&[n,n-1,n-2].every(j=>a[j]!=null&&Math.sign(a[j])===sg);
+ const P=[],M=[];const pm=(ok,t)=>ok&&P.push(t),mm=(ok,t)=>ok&&M.push(t);
+ pm(A.ma60[n]!=null&&c[n]>A.ma60[n],'在 60 日線之上（中期趨勢向上）');mm(A.ma60[n]!=null&&c[n]<A.ma60[n],'在 60 日線之下（中期趨勢向下）');
+ pm(F.stack[n],'均線多頭排列');mm(A.ma150[n]!=null&&c[n]<A.ma150[n],'在 150 日線之下（長期偏弱）');
+ pm(F.kdGold[n],'KD 低檔黃金交叉');pm(F.kdLow[n],'KD 低檔，可能反彈');mm(A.kdK[n]>80&&A.kdK[n]<A.kdD[n],'KD 高檔往下交叉');mm(A.kdK[n]>80&&A.kdK[n]>=A.kdD[n],'KD 高檔（過熱）');
+ pm(F.rsi2low[n],'RSI(2) 短線超跌');mm(A.rsi14[n]>70,'RSI(14) 過熱');pm(F.bullDiv[n],'RSI 底背離');
+ pm(F.macdUp[n],'MACD 柱轉強');mm(A.macdH[n]!=null&&A.macdH[n]<0&&A.macdH[n]<A.macdH[n-1],'MACD 柱轉弱');
+ pm(F.obvUp[n],'OBV 往上（買盤進來）');pm(F.obvAcc[n],'OBV 先創新高');mm(A.obvMa[n]!=null&&A.obv[n]<A.obvMa[n]&&A.obv[n]<A.obv[n-1],'OBV 往下（賣壓）');
+ pm(F.volUp[n]&&F.green[n],'放量收紅');mm(F.volUp[n]&&F.red[n],'放量收黑');pm(F.brk20[n],'突破 20 日高點');
+ pm(all3(fi,1),'外資連 3 天買超');mm(all3(fi,-1),'外資連 3 天賣超');pm(all3(it,1),'投信連 3 天買超');mm(all3(it,-1),'投信連 3 天賣超');
+ const mk=(arr,cls,m)=>{const ul=el('ul','chk '+cls);for(const t of arr){const li=el('li','',t);li.dataset.m=m;ul.append(li)}return ul};
+ wp.append(el('div','sub up','往上的理由'),P.length?mk(P,'pl','＋'):el('p','note','今天沒有明顯往上的理由。'));wm.append(el('div','sub dn','往下的理由'),M.length?mk(M,'mi','－'):el('p','note','今天沒有明顯往下的理由。'));
+ let open='';const show=w=>{open=open===w?'':w;why.hidden=!open;wp.hidden=open==='dn';wm.hidden=open==='up';bu.className='ob up'+(open==='up'?' on':'');bd.className='ob dn'+(open==='dn'?' on':'');hu.textContent=open==='up'?'收起 ▴':'看理由 ▾';hd.textContent=open==='dn'?'收起 ▴':'看理由 ▾'};
+ bu.onclick=()=>show('up');bd.onclick=()=>show('dn');
+ why.append(el('p','note','這些理由只是幫你看懂，不算進買進判斷。買不買只看上面「通過嚴格測試的條件」。'));od.append(why)}
+// 今天的指標（只是參考，判斷還是看上面通過測試的條件）
+function renderInd(){const box=$('ind');if(!box)return;box.textContent='';const K=S.K,A=S.A;if(!K)return;const n=K.c.length-1;const L=[];
+ if(A.kdK[n]!=null)L.push(['KD',`K ${A.kdK[n].toFixed(0)} / D ${A.kdD[n].toFixed(0)}${A.kdK[n]<20?'（低檔）':A.kdK[n]>80?'（高檔）':''}${A.F.kdGold[n]?' · 黃金交叉':''}`]);
+ if(A.rsi14[n]!=null)L.push(['RSI(14)',A.rsi14[n].toFixed(0)+(A.F.bullDiv[n]?' · 底背離':'')]);
+ if(A.macdH[n]!=null)L.push(['MACD 柱',(A.macdH[n]>0?'正':'負')+(A.macdH[n]>A.macdH[n-1]?'、變大':'、變小')]);
+ L.push(['OBV',A.obvMa[n]==null?'-':(A.obv[n]>A.obvMa[n]?'在 20 日均線之上':'在 20 日均線之下')+(A.F.obvAcc[n]?' · 量先創高':'')]);
+ if(A.vma20[n]>0)L.push(['成交量',`20 日均量的 ${(K.v[n]/A.vma20[n]).toFixed(1)} 倍`]);
+ const lots=x=>x==null?'-':(x>=0?'+':'')+fmt(Math.round(x/1000))+' 張';const s3=a=>{let t=0;for(let j=n-2;j<=n;j++){if(a[j]==null)return null;t+=a[j]}return t};
+ if(K.fi&&K.fi[n]!=null){L.push(['外資',`今天 ${lots(K.fi[n])}，3 天 ${lots(s3(K.fi))}`]);L.push(['投信',`今天 ${lots(K.it[n])}，3 天 ${lots(s3(K.it))}`])}
+ else L.push(['外資・投信',S.src==='FinMind'?'今天的資料還沒出來（通常晚上）':'抓不到（只有 FinMind 有）']);
+ const t=el('table','ind');for(const[a,b]of L){const tr=el('tr');tr.append(el('td','',a),el('td','',b));t.append(tr)}t.hidden=!S.indOpen;const tb=el('button','btn ghost tgl',(S.indOpen?'▴ ':'▾ ')+'今天的指標（KD、RSI、OBV、外資、投信）');tb.type='button';tb.onclick=()=>{S.indOpen=!S.indOpen;t.hidden=!S.indOpen;tb.textContent=(S.indOpen?'▴ ':'▾ ')+'今天的指標（KD、RSI、OBV、外資、投信）'};box.append(tb,t)}
 function renderPre(){const box=$('pre');box.textContent='';const v=S.v;if(!v||!S.K)return;const co=coach(),today=JOUR.filter(j=>j.code===S.code&&j.date===S.K.t[S.K.t.length-1]).length;
  const items=[[ 'App 判斷是「買進訊號」',v.kind==='buy'],['是 ★（不是 ☆）',v.kind==='buy'&&v.star],['這檔今天還沒記過模擬交易',today===0],['模擬日誌沒有連續 3 次虧損',!co.rest]];const go=items.every(x=>x[1]);
  const d=el('div','pre '+(go?'go':'stop'));d.append(el('b','',go?'進場前確認：全部通過':'先不要買'));const ul=el('ul','chk');for(const[t,ok]of items){const li=el('li','',t);li.dataset.m=ok?'✓':'✗';ul.append(li)}d.append(ul);if(co.f<1)d.append(el('p','note',`模擬日誌最近不順（${co.why}），建議張數已自動減到 ${Math.round(co.f*100)}%。`));box.append(d)}
@@ -115,15 +160,26 @@ function cell(lbl,val,cls,copyv){const d=el('div');d.append(el('span','',lbl));c
 function renderPlan(){const box=$('plan');box.textContent='';const K=S.K,A=S.A;if(!K)return;const v=S.v||{};const x=v.kind==='buy'?v.best:(S.L&&S.L.ok&&S.L.passed[0])||null;const P=E.plan(K,A,null,x,planCfg(S.code));if(!P)return;S.plan=P;
  if(v.kind!=='buy')box.append(el('p','err',x?'今天沒有買進訊號。下面是「如果條件出現」時的參考數字，不是建議買。':'沒有通過測試的條件。下面只是用 2 倍 ATR 停損、2R 目標算的參考，不是建議買。'));
  const g=el('div','nums');const etf=E.isEtf(S.code);
- g.append(cell('明天限價買進',fmt(P.entry),'',P.entry),cell(`停損（${pct1(P.stopPct)}）`,fmt(P.stop),'dn',P.stop));
+ g.append(cell('明天限價買進（最高）',fmt(P.entry),'',P.entry),cell(`停損（${pct1(P.stopPct)}）`,fmt(P.stop),'dn',P.stop));
  if(P.ex.half)g.append(cell('停利 1（1R，先賣一半）',fmt(P.tp1),'up',P.tp1));
  g.append(cell(`停利${P.ex.half?' 2（剩下的）':''}（${pct1(P.tp2Pct)}）`,fmt(P.tp2),'up',P.tp2));
  g.append(cell('建議股數',P.shares?`${fmt(P.shares)} 股`:'0 股','',P.shares),cell('= 張 + 零股',`${P.lots} 張 + ${P.shares%1000} 股`),cell('投入金額',fmt(P.amount)+' 元'),cell('停損時最多虧（含成本）',fmt(P.loss)+' 元','dn'),cell('到目標時賺（含成本）',fmt(P.gain)+' 元','up'),cell('買進手續費',fmt(P.buyCost.fee)+' 元'),cell(`賣出手續費＋證交稅（${etf?'0.1%':'0.3%'}）`,`${fmt(P.tpCost.fee)} + ${fmt(P.tpCost.tax)} 元`),cell('損益兩平價',fmt(P.be)),cell('明天漲停 / 跌停',`${fmt(P.lim.up)} / ${fmt(P.lim.down)}`));
  box.append(g);
- const all=`${S.code} ${S.name} 限價 ${P.entry} / 停損 ${P.stop}${P.ex.half?` / 停利1 ${P.tp1}`:''} / 停利 ${P.tp2} / ${P.shares} 股`;const r=el('div','row');const cb=el('button','btn ghost sm','全部複製');cb.onclick=()=>copy(all);r.append(cb);
+ box.append(el('p','note',`今天收盤 ${fmt(P.close)}。訊號出在收盤，明天才買得到，所以限價多留 ${E.ENTRY_K} 個 ATR：開盤比 ${fmt(P.entry)} 低就用開盤價買；開高後跌回 ${fmt(P.entry)} 也會成交；一直沒回來就不買、不追。`));
+ // 成交後依實際價格重算（停損、停利跟著成交價一起移）
+ const fx=el('div','fill');const lab=el('label','', '實際成交價 ');const inp=el('input');inp.type='number';inp.inputMode='decimal';inp.step='any';inp.placeholder=String(P.entry);inp.id='fillPx';lab.append(inp);const fo=el('div','note');fx.append(lab,fo);
+ const upd=()=>{const f=parseFloat(inp.value);const b=f>0?f:P.entry,sh=b-P.entry;const st=E.roundTick(P.stop+sh,etf,'down'),t1=E.roundTick(P.tp1+sh,etf,'up'),t2=E.roundTick(P.tp2+sh,etf,'up');fo.textContent=`停損 ${fmt(st)}${P.ex.half?` · 停利 1 ${fmt(t1)}`:''} · 停利 ${fmt(t2)}`;S.sell={st,t1,t2}};inp.oninput=upd;upd();box.append(fx);
+ // 什麼時候賣
+ const sb=el('div','sell');sb.append(el('div','sub','什麼時候賣'));const ol=el('ol');const add=t=>ol.append(el('li','',t));
+ add(`跌到停損價 → 全部賣。可以先在券商掛「觸價／停損單」。`);
+ if(P.ex.half)add(`漲到停利 1 → 先賣一半，剩下的停損改成買進價（不會變成虧錢）。`);
+ add(`漲到停利${P.ex.half?' 2':''} → ${P.ex.half?'剩下的':''}全部賣。`);
+ add(`都沒碰到 → 最晚 ${ymd(P.sellBy)}（從買進那天算第 ${E.MAXHOLD} 個交易日，遇到國定假日往後延）收盤前賣掉。`);
+ add('開盤就跳空跌破停損 → 開盤直接賣，不要等它回來。');sb.append(ol);box.append(sb);
+ const all=`${S.code} ${S.name} 限價 ${P.entry} / 停損 ${P.stop}${P.ex.half?` / 停利1 ${P.tp1}`:''} / 停利 ${P.tp2} / ${P.shares} 股 / 最晚 ${ymd(P.sellBy)} 賣`;const r=el('div','row');const cb=el('button','btn ghost sm','全部複製');cb.onclick=()=>copy(all);r.append(cb);
  const jb=el('button','btn acc sm','加入模擬交易');jb.onclick=()=>addTrade(P,v);r.append(jb);box.append(r);
  const notes=[];if(P.shares===0)notes.push(`本金 ${fmt(num('cap'))} 元、風險 ${num('riskp')}% 買不到 1 股，請調整設定。`);if(P.cashCap)notes.push('本金不夠，張數被本金限制住了（實際虧損會比設定的少）。');if(P.lots===0&&P.shares>0)notes.push('不到 1 張，要用零股下單（盤中零股 9:00~13:30 每 5 秒撮合一次）。');
- const w=E.worst(x,(num('riskp')||1));if(w)notes.push(`最壞情況：可能連續停損 ${w.streak} 次，本金約少 ${pct(w.lossPct)}。`);notes.push('開盤跳空跌破停損、或跌停賣不掉時，虧損會比上面多。限價單沒成交就不要追高。');notes.push(`沒有下單功能，請在券商 App 自己下單。最多抱 ${E.MAXHOLD} 個交易日，到期還沒碰到就收盤賣。`);
+ const w=E.worst(x,(num('riskp')||1));if(w)notes.push(`最壞情況：可能連續停損 ${w.streak} 次，本金約少 ${pct(w.lossPct)}。`);notes.push('開盤跳空跌破停損、或跌停賣不掉時，虧損會比上面多。');notes.push('沒有下單功能，請在券商 App 自己下單。');
  for(const t of notes)box.append(el('p','note',t))}
 
 // ---------- 圖 ----------

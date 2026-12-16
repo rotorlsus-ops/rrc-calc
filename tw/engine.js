@@ -1,7 +1,7 @@
 /* 台股買進計算機 — 計算核心（頁面與測試共用）。只做買進（做多）。沒有下單功能。 */
 "use strict";
 (function(G){
-const ENGINE_V = 1; // 策略或規則改變時加一 → 手機會自動重新學習
+const ENGINE_V = 2; // 策略或規則改變時加一 → 手機會自動重新學習
 
 // ---------- 小工具 ----------
 const sma=(a,n)=>{const r=new Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)r[i]=s/n}return r};
@@ -11,6 +11,11 @@ function atr(h,l,c,n){const r=new Array(c.length).fill(null);let a=null;for(let 
 function hhv(a,n){const r=new Array(a.length).fill(null);for(let i=n;i<a.length;i++){let m=-Infinity;for(let j=i-n;j<i;j++)if(a[j]>m)m=a[j];r[i]=m}return r} // 前 n 天（不含今天）
 function llv(a,n){const r=new Array(a.length).fill(null);for(let i=n;i<a.length;i++){let m=Infinity;for(let j=i-n;j<i;j++)if(a[j]<m)m=a[j];r[i]=m}return r}
 function adx(h,l,c,n){const N=c.length,r=new Array(N).fill(null);let tr=0,pd=0,md=0,ad=null,cnt=0,dxs=[];for(let i=1;i<N;i++){const up=h[i]-h[i-1],dn=l[i-1]-l[i],p=up>dn&&up>0?up:0,m=dn>up&&dn>0?dn:0,t=Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1]));if(i<=n){tr+=t;pd+=p;md+=m}else{tr=tr-tr/n+t;pd=pd-pd/n+p;md=md-md/n+m}if(i>=n&&tr>0){const pdi=100*pd/tr,mdi=100*md/tr,dx=pdi+mdi>0?100*Math.abs(pdi-mdi)/(pdi+mdi):0;if(ad==null){dxs.push(dx);if(dxs.length===n){ad=dxs.reduce((a,b)=>a+b,0)/n;r[i]=ad}}else{ad=(ad*(n-1)+dx)/n;r[i]=ad}}}return r}
+
+// KD（隨機指標 9,3,3，台灣常用算法）
+function kdi(h,l,c,n){const N=c.length,Kk=new Array(N).fill(null),Dd=new Array(N).fill(null);let k=50,d=50;for(let i=n-1;i<N;i++){let hh=-Infinity,ll=Infinity;for(let j=i-n+1;j<=i;j++){if(h[j]>hh)hh=h[j];if(l[j]<ll)ll=l[j]}const rsv=hh>ll?100*(c[i]-ll)/(hh-ll):50;k=k*2/3+rsv/3;d=d*2/3+k/3;Kk[i]=k;Dd[i]=d}return{K:Kk,D:Dd}}
+// OBV（能量潮）
+function obvi(c,v){const r=new Array(c.length).fill(0);for(let i=1;i<c.length;i++)r[i]=r[i-1]+(c[i]>c[i-1]?v[i]:c[i]<c[i-1]?-v[i]:0);return r}
 
 // ---------- 台股規則 ----------
 const isEtf=code=>/^00/.test(String(code||''));
@@ -29,6 +34,9 @@ function analyze(K){const {o,h,l,c,v}=K,N=c.length;
  const e12=ema(c,12),e26=ema(c,26),mac=c.map((x,i)=>e12[i]!=null&&e26[i]!=null?e12[i]-e26[i]:null);const macv=mac.map(x=>x==null?0:x),sig=ema(macv.slice(),9);A.macdH=mac.map((x,i)=>x==null||i<34?null:x-sig[i]);
  const sd=new Array(N).fill(null);for(let i=19;i<N;i++){const m=A.ma20[i];let s=0;for(let j=i-19;j<=i;j++)s+=(c[j]-m)*(c[j]-m);sd[i]=Math.sqrt(s/20)}A.bbU=c.map((x,i)=>sd[i]==null?null:A.ma20[i]+2*sd[i]);A.bbL=c.map((x,i)=>sd[i]==null?null:A.ma20[i]-2*sd[i]);A.bbw=c.map((x,i)=>sd[i]==null||!A.ma20[i]?null:4*sd[i]/A.ma20[i]);
  // 市場狀態：60 天漲跌 >+8% 上漲，<-8% 下跌，其他盤整
+ const kd=kdi(h,l,c,9);A.kdK=kd.K;A.kdD=kd.D;A.obv=obvi(c,v);A.obvMa=sma(A.obv,20);A.obvHH=hhv(A.obv,20);
+ // 三大法人（FinMind 才有；沒有資料的天是 null）
+ A.fi=K.fi||null;A.it=K.it||null;
  A.reg=c.map((x,i)=>i<60?null:(x/c[i-60]-1>0.08?'U':x/c[i-60]-1<-0.08?'D':'S'));
  A.F=features(K,A);return A}
 
@@ -36,7 +44,10 @@ const FEATS=[
  ['up60','收盤在 60 日均線之上'],['up120','收盤在 120 日均線之上'],['ma20up','20 日均線往上（比 5 天前高）'],['stack','均線多頭排列（5>20>60）'],
  ['pull','回檔：跌破 20 日線但仍在 60 日線之上'],['near20','靠近 20 日均線（0.5 個 ATR 內）'],['rsiLow','RSI(14) 低於 40'],['rsiMid','RSI(14) 在 40~60'],['rsi2low','RSI(2) 低於 10（短線超跌）'],
  ['brk20','突破前 20 日最高價'],['brk55','突破前 55 日最高價'],['volUp','成交量大於 20 日均量 1.5 倍'],['volLow','成交量小於 20 日均量 0.8 倍'],['macdUp','MACD 柱狀體翻正或變長'],
- ['bbSqz','布林通道收窄（近 120 天最窄 20%）'],['bbLow','收盤跌破布林下軌'],['adx25','ADX 大於 25（有趨勢）'],['green','今天收紅 K'],['red','今天收黑 K'],['high52','接近 52 週高點（90% 以上）']];
+ ['bbSqz','布林通道收窄（近 120 天最窄 20%）'],['bbLow','收盤跌破布林下軌'],['adx25','ADX 大於 25（有趨勢）'],['green','今天收紅 K'],['red','今天收黑 K'],['high52','接近 52 週高點（90% 以上）'],
+ ['kdLow','KD 的 K 值低於 20（低檔）'],['kdGold','KD 低檔黃金交叉（K<40 上穿 D）'],['kdUp','KD 的 K 在 D 之上'],
+ ['bullDiv','RSI 底背離（股價破底、RSI 沒破底）'],['obvUp','OBV 在 20 日均線之上且往上'],['obvAcc','OBV 創 20 日新高但股價沒有（有人默默買）'],
+ ['fBuy3','外資連 3 天買超'],['itBuy3','投信連 3 天買超'],['instBoth','外資和投信今天同時買超'],['fBig','外資近 5 天買超超過成交量 10%']];
 const FNAME=Object.fromEntries(FEATS);
 function features(K,A){const {o,h,l,c,v}=K,N=c.length,F={};for(const[f]of FEATS)F[f]=new Uint8Array(N);
  const bbwP=new Array(N).fill(null);for(let i=140;i<N;i++){const x=A.bbw[i];if(x==null)continue;let below=0,cnt=0;for(let j=i-119;j<=i;j++){if(A.bbw[j]!=null){cnt++;if(A.bbw[j]<x)below++}}bbwP[i]=cnt?below/cnt:null}
@@ -46,6 +57,12 @@ function features(K,A){const {o,h,l,c,v}=K,N=c.length,F={};for(const[f]of FEATS)
   F.rsiLow[i]=A.rsi14[i]!=null&&A.rsi14[i]<40;F.rsiMid[i]=A.rsi14[i]!=null&&A.rsi14[i]>=40&&A.rsi14[i]<=60;F.rsi2low[i]=A.rsi2[i]!=null&&A.rsi2[i]<10;
   F.brk20[i]=A.hh20[i]!=null&&x>A.hh20[i];F.brk55[i]=A.hh55[i]!=null&&x>A.hh55[i];F.volUp[i]=A.vma20[i]>0&&v[i]>1.5*A.vma20[i];F.volLow[i]=A.vma20[i]>0&&v[i]<0.8*A.vma20[i];
   F.macdUp[i]=A.macdH[i]!=null&&A.macdH[i-1]!=null&&A.macdH[i]>0&&A.macdH[i]>A.macdH[i-1];F.bbSqz[i]=bbwP[i]!=null&&bbwP[i]<0.2;F.bbLow[i]=A.bbL[i]!=null&&x<A.bbL[i];
+  if(A.kdK[i]!=null&&A.kdK[i-1]!=null){F.kdLow[i]=A.kdK[i]<20;F.kdUp[i]=A.kdK[i]>A.kdD[i];F.kdGold[i]=A.kdK[i]<40&&A.kdK[i]>A.kdD[i]&&A.kdK[i-1]<=A.kdD[i-1]}
+  F.obvUp[i]=A.obvMa[i]!=null&&A.obv[i]>A.obvMa[i]&&A.obv[i]>A.obv[i-1];F.obvAcc[i]=A.obvHH[i]!=null&&A.hh20[i]!=null&&A.obv[i]>A.obvHH[i]&&h[i]<A.hh20[i];
+  if(i>=30&&A.rsi14[i-30]!=null){let ja=i,jb=i-30;for(let j=i-4;j<=i;j++)if(c[j]<c[ja])ja=j;for(let j=i-30;j<=i-10;j++)if(c[j]<c[jb])jb=j;F.bullDiv[i]=c[ja]<c[jb]&&A.rsi14[ja]>A.rsi14[jb]+3&&x>c[i-1]}
+  const fi=A.fi,it=A.it;if(fi&&i>=4&&fi[i]!=null&&fi[i-1]!=null&&fi[i-2]!=null){F.fBuy3[i]=fi[i]>0&&fi[i-1]>0&&fi[i-2]>0;let sf=0,sv=0,ok=1;for(let j=i-4;j<=i;j++){if(fi[j]==null){ok=0;break}sf+=fi[j];sv+=v[j]}F.fBig[i]=ok&&sv>0&&sf>0.1*sv}
+  if(it&&i>=2&&it[i]!=null&&it[i-1]!=null&&it[i-2]!=null)F.itBuy3[i]=it[i]>0&&it[i-1]>0&&it[i-2]>0;
+  if(fi&&it&&fi[i]!=null&&it[i]!=null)F.instBoth[i]=fi[i]>0&&it[i]>0;
   F.adx25[i]=A.adx[i]!=null&&A.adx[i]>25;F.green[i]=x>o[i];F.red[i]=x<o[i];F.high52[i]=A.hh250[i]!=null&&x>=0.9*A.hh250[i]}
  return F}
 
@@ -58,25 +75,31 @@ const KNOWN=[
  {id:'k_golden',name:'5 日線上穿 20 日線，且在 60 日線之上',fn:(K,A,i)=>A.ma60[i]!=null&&A.ma5[i]>A.ma20[i]&&A.ma5[i-1]<=A.ma20[i-1]&&K.c[i]>A.ma60[i]},
  {id:'k_high52',name:'52 週新高突破',fn:(K,A,i)=>A.hh250[i]!=null&&K.c[i]>A.hh250[i]},
  {id:'k_macd',name:'MACD 柱狀體翻正，且在 120 日線之上',fn:(K,A,i)=>A.ma120[i]!=null&&K.c[i]>A.ma120[i]&&A.macdH[i]>0&&A.macdH[i-1]<=0},
+ {id:'k_kdGold',name:'KD 低檔黃金交叉（K<30 上穿 D），且在 120 日線之上',fn:(K,A,i)=>A.ma120[i]!=null&&K.c[i]>A.ma120[i]&&A.kdK[i]<30&&A.kdK[i]>A.kdD[i]&&A.kdK[i-1]<=A.kdD[i-1]},
+ {id:'k_bullDiv',name:'RSI 底背離後收紅（股價破底、RSI 沒破底）',fn:(K,A,i)=>A.F.bullDiv[i]===1&&K.c[i]>K.o[i]},
+ {id:'k_inst',name:'外資與投信都連 3 天買超，且在 60 日線之上',fn:(K,A,i)=>A.ma60[i]!=null&&K.c[i]>A.ma60[i]&&A.F.fBuy3[i]===1&&A.F.itBuy3[i]===1},
  {id:'k_bbRev',name:'跌破布林下軌後收回，且在 240 日線之上',fn:(K,A,i)=>A.ma240[i]!=null&&K.c[i]>A.ma240[i]&&A.bbL[i-1]!=null&&K.c[i-1]<A.bbL[i-1]&&K.c[i]>A.bbL[i]}];
 // 組合用的條件（太多會過度擬合，只用一部分）
-const COMBO_F=['up60','up120','ma20up','stack','pull','near20','rsiLow','rsiMid','rsi2low','brk20','volUp','volLow','macdUp','bbSqz','adx25','green','high52','bbLow'];
+const COMBO_F=['up60','up120','ma20up','stack','pull','near20','rsiLow','rsiMid','rsi2low','brk20','volUp','volLow','macdUp','bbSqz','adx25','green','high52','bbLow','kdGold','kdLow','bullDiv','obvUp','fBuy3','itBuy3','instBoth'];
 // 出場方式：停損 k×ATR、目標 R 倍、是否 1R 先賣一半（之後停損移到成本）
 const EXITS=[];for(const sk of[1.5,2,3])for(const rr of[1.5,2,3])for(const half of[0,1])EXITS.push({sk,rr,half});
 const MAXHOLD=20;
+// 買進：訊號出在收盤，隔天才買得到。掛「收盤＋0.3 個 ATR」的限價單：開盤更低就用開盤價成交，開高後回落到限價也成交，一直沒回來就不買
+const ENTRY_K=0.3;
 
 function ruleSig(rule,K,A){const N=K.c.length,s=new Uint8Array(N);const st=260;if(rule.known){const k=KNOWN.find(x=>x.id===rule.known);if(!k)return s;for(let i=st;i<N;i++){try{s[i]=k.fn(K,A,i)?1:0}catch(e){s[i]=0}}}else{for(let i=st;i<N;i++){let ok=1;for(const f of rule.cb){if(!A.F[f][i]){ok=0;break}}s[i]=ok}}return s}
 const ruleMatch=(rule,K,A,i)=>{if(i<260)return false;if(rule.known){const k=KNOWN.find(x=>x.id===rule.known);try{return!!(k&&k.fn(K,A,i))}catch(e){return false}}return rule.cb.every(f=>A.F[f][i])};
 const ruleName=rule=>rule.known?(KNOWN.find(x=>x.id===rule.known)||{name:rule.known}).name:rule.cb.map(f=>FNAME[f]).join('＋');
 
-// 回測一個條件＋出場（訊號出現在收盤 → 隔天開盤買進）
+// 回測一個條件＋出場（訊號出現在收盤 → 隔天用限價買進）
 function backtest(K,A,sig,ex,cost,from,to){const {o,h,l,c}=K,N=c.length,tr=[];const end=Math.min(to==null?N:to,N);
  for(let i=Math.max(from||0,1);i<end-1;i++){if(!sig[i])continue;const a=A.atr[i];if(!a)continue;
-  const e=o[i+1];// 開盤漲停（幾乎買不到）就跳過
-  if(e>=c[i]*1.095)continue;const risk=ex.sk*a;let stop=e-risk;if(stop<=0)continue;const tgt=e+ex.rr*risk,t1=e+risk;
+  const lim=c[i]+ENTRY_K*a;let e,intra=false;if(o[i+1]<=lim)e=o[i+1];else if(l[i+1]<=lim){e=lim;intra=true}else continue;
+  if(e>=c[i]*1.095)continue;/* 接近漲停（幾乎買不到）就跳過 */const risk=ex.sk*a;let stop=e-risk;if(stop<=0)continue;const tgt=e+ex.rr*risk,t1=e+risk;
   let rem=1,got=0,j=i+1,out=null,half=false,exitJ=null;
   for(;j<Math.min(N,i+1+MAXHOLD);j++){const lockedDown=h[j]===l[j]&&c[j-1]&&l[j]<=c[j-1]*0.905;
    if(l[j]<=stop){if(lockedDown){/* 跌停鎖死賣不掉 → 隔天開盤 */if(j+1<N){got+=rem*o[j+1]*(1-cost.sell);rem=0;exitJ=j+1}else{got+=rem*c[j]*(1-cost.sell);rem=0;exitJ=j}}else{const px=Math.min(o[j]<stop?o[j]:stop,stop);got+=rem*px*(1-cost.sell);rem=0;exitJ=j}out='stop';break}
+   if(intra&&j===i+1)continue;// 盤中才成交的那天，不知道高點在成交前還是後 → 保守不算停利
    if(ex.half&&!half&&h[j]>=t1){got+=0.5*t1*(1-cost.sell);rem=0.5;half=true;stop=Math.max(stop,e)}
    if(h[j]>=tgt){got+=rem*tgt*(1-cost.sell);rem=0;exitJ=j;out='tgt';break}}
   if(rem>0){if(j>=N)break;/* 資料結束時還沒出場的部位不算 */got+=rem*c[j-1]*(1-cost.sell);rem=0;exitJ=j-1;out='time'}
@@ -125,23 +148,27 @@ const tailLoss=a=>{let s=0;for(let j=a.length-1;j>=0&&a[j]<=0;j--)s++;return s};
 
 // 類似情況的上漲機率：同樣的市場狀態、RSI 區間、是否在 20 日線上、5 日線是否在 20 日線上
 // 結果：之後 10 天內先碰到 +1 ATR 還是先碰到 -1 ATR
-function upOdds(K,A,i){if(i==null)i=K.c.length-1;const N=K.c.length;const b=x=>x==null?null:x<30?0:x<50?1:x<70?2:3;const key=j=>[A.reg[j],b(A.rsi14[j]),A.ma20[j]!=null&&K.c[j]>A.ma20[j],A.ma5[j]>A.ma20[j]];
- const want=key(i);if(want[0]==null||want[1]==null)return null;let use=4;let res=null;
+function upOdds(K,A,i){if(i==null)i=K.c.length-1;const N=K.c.length;const b=x=>x==null?null:x<30?0:x<50?1:x<70?2:3;const kz=x=>x==null?null:x<20?0:x>80?2:1;const key=j=>[A.reg[j],b(A.rsi14[j]),A.ma20[j]!=null&&K.c[j]>A.ma20[j],A.ma5[j]>A.ma20[j],kz(A.kdK[j])];
+ const want=key(i);if(want[0]==null||want[1]==null)return null;let use=want[4]==null?4:5;let res=null;
  while(use>=2){let up=0,dn=0;for(let j=260;j<N-11;j++){const k=key(j);let ok=true;for(let q=0;q<use;q++)if(k[q]!==want[q]){ok=false;break}if(!ok)continue;const a=A.atr[j];if(!a)continue;const u=K.c[j]+a,d=K.c[j]-a;for(let m=j+1;m<=j+10&&m<N;m++){const hu=K.h[m]>=u,hd=K.l[m]<=d;if(hu&&hd){dn++;break}if(hu){up++;break}if(hd){dn++;break}}}
-  if(up+dn>=30){res={up:up/(up+dn),n:up+dn,use};break}use--}
+  if(up+dn>=30){res={up:up/(up+dn),n:up+dn,ups:up,use,key:want};break}use--}
  return res}
 
 // 下單參考：明天的買進參考價、停損、停利、張數
 // cfg：{cap 本金, riskp 每筆風險%, disc, minFee, slip, etf, odd 是否用零股}
 function plan(K,A,i,x,cfg){if(i==null)i=K.c.length-1;const etf=!!cfg.etf,c=K.c[i],a=A.atr[i];if(!a)return null;const ex=x?x.ex:{sk:2,rr:2,half:1};
- const entry=roundTick(c,etf,'round');const risk=ex.sk*a;const stop=roundTick(entry-risk,etf,'down');const R=entry-stop;const tp1=roundTick(entry+R,etf,'up');const tp2=roundTick(entry+ex.rr*R,etf,'up');
+ const entry=roundTick(c+ENTRY_K*a,etf,'down');const risk=ex.sk*a;const stop=roundTick(entry-risk,etf,'down');const R=entry-stop;const tp1=roundTick(entry+R,etf,'up');const tp2=roundTick(entry+ex.rr*R,etf,'up');
  const r=costRates(cfg);const perShareRisk=entry*(1+r.buy)-stop*(1-r.sell);const riskAmt=(cfg.cap||0)*(cfg.riskp||0)/100;
  let shares=perShareRisk>0?Math.floor(riskAmt/perShareRisk):0;const maxByCash=Math.floor((cfg.cap||0)/(entry*(1+r.buy)));if(shares>maxByCash)shares=maxByCash;
  const lots=Math.floor(shares/1000),odd=shares;const lim=limits(c,etf);
  const buyC=tradeCost(entry,shares,'buy',cfg),stopC=tradeCost(stop,shares,'sell',cfg),tpC=tradeCost(tp2,shares,'sell',cfg);
  const loss=shares?Math.round(entry*shares+buyC.total-(stop*shares-stopC.total)):0;const gain=shares?Math.round(tp2*shares-tpC.total-(entry*shares+buyC.total)):0;
  const be=shares?roundTick((entry*shares+buyC.total)/(shares)*(1/(1-r.fee-r.tax)),etf,'up'):null;
- return{entry,stop,tp1,tp2,R,ex,shares,lots,odd,amount:Math.round(entry*shares),buyCost:buyC,stopCost:stopC,tpCost:tpC,loss,gain,be,lim,stopPct:(stop/entry-1),tp2Pct:(tp2/entry-1),riskAmt:Math.round(riskAmt),cashCap:shares===maxByCash&&shares>0}}
+ const sellBy=addTradingDays(K.t[i],MAXHOLD);// 從買進那天算第 MAXHOLD 個交易日（回測一樣）
+ return{sellBy,close:c,entry,stop,tp1,tp2,R,ex,shares,lots,odd,amount:Math.round(entry*shares),buyCost:buyC,stopCost:stopC,tpCost:tpC,loss,gain,be,lim,stopPct:(stop/entry-1),tp2Pct:(tp2/entry-1),riskAmt:Math.round(riskAmt),cashCap:shares===maxByCash&&shares>0}}
+
+// 往後算 n 個交易日（只跳過週六日，國定假日不知道 → 大約）
+function addTradingDays(t,n){const d=new Date(t+8*36e5);let k=0;while(k<n){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay();if(w!==0&&w!==6)k++}return d.getTime()-8*36e5}
 
 // 最壞情況：用通過條件的勝率估計連續停損次數與資金回落
 function worst(x,riskp){if(!x)return null;const wr=x.all.wr,n=Math.max(100,x.all.n);// 100 筆裡最長連續虧損的大約值
@@ -149,15 +176,16 @@ function worst(x,riskp){if(!x)return null;const wr=x.all.wr,n=Math.max(100,x.all
 
 // 模擬交易：用之後的 K 棒判斷結果
 function judgeTrade(tr,K){const N=K.c.length;let idx=0;while(idx<N&&K.t[idx]<=tr.date)idx++;if(idx>=N)return{state:'wait'};
- let f=-1,e=tr.entry;for(let j=idx;j<Math.min(N,idx+3);j++){if(K.l[j]<=tr.entry){f=j;e=Math.min(K.o[j],tr.entry);break}}
- if(f<0)return N-idx>=3?{state:'nofill'}:{state:'wait'};
- const R=tr.entry-tr.stop;let stop=tr.stop,rem=1,got=0,half=false,j=f;
+ let f=-1,e=tr.entry;if(K.l[idx]<=tr.entry){f=idx;e=Math.min(K.o[idx],tr.entry)}
+ if(f<0)return{state:'nofill'};
+ const R=tr.entry-tr.stop,sh=e-tr.entry;tr=Object.assign({},tr,{stop:tr.stop+sh,tp1:tr.tp1+sh,tp2:tr.tp2+sh});let stop=tr.stop,rem=1,got=0,half=false,j=f;
  for(;j<N&&j<f+MAXHOLD;j++){if(K.l[j]<=stop){const px=K.o[j]<stop&&j>f?K.o[j]:stop;got+=rem*px;return{state:'done',R:(got-e)/R,exit:px,out:half?'be':'stop',at:K.t[j],fill:e,fillAt:K.t[f]}}
+  if(j===f&&K.o[f]>tr.entry)continue;// 開高後回落才成交的那天，保守不算停利
   if(tr.half&&!half&&K.h[j]>=tr.tp1){got+=0.5*tr.tp1;rem=0.5;half=true;stop=Math.max(stop,e)}
   if(K.h[j]>=tr.tp2){got+=rem*tr.tp2;return{state:'done',R:(got-e)/R,exit:tr.tp2,out:'tgt',at:K.t[j],fill:e,fillAt:K.t[f]}}}
  if(j>=f+MAXHOLD){const px=K.c[j-1];got+=rem*px;return{state:'done',R:(got-e)/R,exit:px,out:'time',at:K.t[j-1],fill:e,fillAt:K.t[f]}}
  return{state:'open',half,fill:e,fillAt:K.t[f]}}
 
-const API={ENGINE_V,sma,ema,rsi,atr,adx,isEtf,tick,roundTick,limits,costRates,tradeCost,analyze,FEATS,FNAME,KNOWN,COMBO_F,EXITS,MAXHOLD,CRIT,ruleSig,ruleMatch,ruleName,backtest,stats,learn,verdict,upOdds,plan,worst,judgeTrade};
+const API={ENTRY_K,addTradingDays,ENGINE_V,kdi,obvi,sma,ema,rsi,atr,adx,isEtf,tick,roundTick,limits,costRates,tradeCost,analyze,FEATS,FNAME,KNOWN,COMBO_F,EXITS,MAXHOLD,CRIT,ruleSig,ruleMatch,ruleName,backtest,stats,learn,verdict,upOdds,plan,worst,judgeTrade};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else G.TWE=API;
 })(typeof window!=='undefined'?window:globalThis);

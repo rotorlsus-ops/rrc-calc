@@ -107,8 +107,14 @@ function learnStale(code){const L=LEARN[code];if(!L)return'還沒有學習結果
 const favKey=()=>FAV.map(f=>f.code).sort().join(',');
 function poolStale(){const L=LEARN['@pool'];if(!L)return'還沒有一起學過';if(L.v!==E.ENGINE_V)return'學習規則更新了';if(Date.now()-(L.at||0)>30*864e5)return'超過 30 天';if(L.key!==favKey())return'我的最愛換過了';return''}
 const usePool=()=>($('learnMode').value||'single')==='pool';
-function effL(code){if(usePool()){const P=LEARN['@pool'];if(P&&P.ok&&P.v===E.ENGINE_V)return P}return LEARN[code]}
-async function loadItems(codes,msg){const out=[];let k=0;for(const code of codes){k++;msg&&msg(`${k}/${codes.length} 讀取 ${code}…`);const c=await getCandles(code,false,t=>msg&&msg(`${k}/${codes.length} ${t}`));const K=buildK(c);out.push({code,K,A:E.analyze(K)});await sleep(20)}return out}
+function effL(code){if(usePool()){const P=LEARN['@pool'];if(P&&P.ok&&P.v===E.ENGINE_V)return P}const L=LEARN[code];if(L&&!L.ok&&L.why==='short'){const F=fallbackL();if(F)return F}return L}
+// 資料太短（新股、新 ETF）：先用我的最愛一起學的條件，沒有就用 0050 學到的條件
+const PROXY='0050';
+function fallbackL(){const P=LEARN['@pool'];if(P&&P.ok&&P.v===E.ENGINE_V&&!poolStale())return P;const Q=LEARN['@proxy'];if(Q&&Q.ok&&Q.v===E.ENGINE_V)return Q;return null}
+const isShort=code=>{const L=LEARN[code];return!!(L&&!L.ok&&L.why==='short')};
+async function ensureProxy(msg){if(fallbackL())return;const Q=LEARN['@proxy'];if(Q&&Q.ok&&Q.v===E.ENGINE_V&&Date.now()-(Q.at||0)<30*864e5)return;msg&&msg(`資料太短，改用 ${PROXY} 學習…`);const c=await getCandles(PROXY,false,msg);const K=buildK(c);const L=E.learn(K,{cost:costCfg(PROXY)});L.proxy=PROXY;LEARN['@proxy']=L;saveLearn()}
+async function proxyItem(items,msg){const x=items&&items.find(y=>y.code===PROXY);if(x)return x;const c=await getCandles(PROXY,false,msg);const K=buildK(c);return{code:PROXY,K,A:E.analyze(K),cost:costCfg(PROXY)}}
+async function loadItems(codes,msg){const out=[];let k=0;for(const code of codes){k++;msg&&msg(`${k}/${codes.length} 讀取 ${code}…`);const c=await getCandles(code,false,t=>msg&&msg(`${k}/${codes.length} ${t}`));const K=buildK(c);out.push({code,K,A:E.analyze(K),cost:costCfg(code)});await sleep(20)}return out}
 async function doPool(items,msg){if(items.length<2)throw new Error('我的最愛至少要 2 檔才能一起學');msg&&msg(`${items.length} 檔一起學習中…（大約 ${Math.ceil(items.length*3)} 秒，請保持畫面開著）`);await sleep(40);const L=E.learnPool(items,{cost:costCfg('')});L.key=favKey();LEARN['@pool']=L;saveLearn();return L}
 async function doLearn(code,K,A,msg){msg&&msg('學習中…（約 1~5 秒，請保持畫面開著）');await sleep(40);const L=E.learn(K,{A,cost:costCfg(code)});LEARN[code]=L;saveLearn();return L}
 
@@ -117,7 +123,7 @@ async function openStock(q,force){const s=findStock(q);if(!s){$('prog').textCont
  if(S.busy)return;S.busy=true;$('go').disabled=true;$('prog').textContent='';$('prog').classList.remove('err');
  try{const c=await getCandles(s.id,force,t=>$('prog').textContent=t);S.code=s.id;S.name=s.n||(LIST.find(x=>x.id===s.id)||{}).n||'';S.type=s.t;LS.set('last',s.id);$('q').value=s.id+(S.name?' '+S.name:'');
   S.K=buildK(c);S.A=E.analyze(S.K);S.src=c.src;S.adj=c.yAdj?'已還原除權息（Yahoo）':c.divOk?(c.div.length?'已還原除權息':'這段期間沒有除權息'):'未還原除權息（股利資料抓不到）';if(S.K.evN)S.adj+=`，已調整 ${S.K.evN} 次減資／分割${S.K.evGuess?`（其中 ${S.K.evGuess} 次是從跳空推測的）`:''}`;S.stale=c.stale||'';
-  const why=learnStale(s.id);if(why){$('prog').textContent=why+'，開始學習…';await doLearn(s.id,S.K,S.A,t=>$('prog').textContent=t)}S.L=effL(s.id);
+  const why=learnStale(s.id);if(why){$('prog').textContent=why+'，開始學習…';await doLearn(s.id,S.K,S.A,t=>$('prog').textContent=t)}if(isShort(s.id))try{await ensureProxy(t=>$('prog').textContent=t)}catch(e){}S.L=effL(s.id);
   $('prog').textContent='';judgeJournal(s.id,S.K);renderAll();updFavV(s.id)}
  catch(e){$('prog').textContent=e.message;$('prog').classList.add('err')}
  finally{S.busy=false;$('go').disabled=false}}
@@ -222,8 +228,9 @@ function renderChart(){const box=$('chartBox');box.textContent='';const K=S.K,A=
 function renderPoolNote(){const b=$('poolNote');if(!b)return;b.textContent='';if(!usePool()){b.append(el('p','note','學習方式：每檔自己學（設定裡可以改成「我的最愛一起學」）。'));return}const w=poolStale(),P=LEARN['@pool'];b.append(el('p',w?'err':'note',w?`學習方式：我的最愛一起學。${w} → 按下面「我的最愛一起學習」。${P&&P.ok&&P.v===E.ENGINE_V?'（先用上次的結果）':'（還沒學好之前，先用每檔自己學的結果）'}`:`學習方式：我的最愛一起學（${P.pool.length} 檔，${ymd(P.at)}，通過 ${P.passed.length} 個條件）。`))}
 async function poolLearnNow(){if(S.busy)return;if(FAV.length<2){toast('我的最愛至少要 2 檔');return}S.busy=true;$('poolGo').disabled=true;try{const items=await loadItems(FAV.map(f=>f.code),t=>$('prog2').textContent=t);await doPool(items,t=>$('prog2').textContent=t);$('prog2').textContent='';if(S.code)S.L=effL(S.code);renderAll();toast('一起學習完成')}catch(e){$('prog2').textContent=e.message}finally{S.busy=false;$('poolGo').disabled=false}}
 function renderLearn(){const box=$('learnBox');box.textContent='';const L=S.L;renderPoolNote();if(!S.K)return box.append(el('p','note','載入股票後會自動學習。'));if(!L||!L.ok){box.append(el('p','note',L&&L.why==='short'?`資料只有 ${L.N} 天，至少要 600 天才能學習。`:'還沒有學習結果。'));return}
+ const own=LEARN[S.code];if(own&&!own.ok&&own.why==='short'&&L!==own)box.append(el('p','err',`這檔資料只有 ${own.N} 天（新股或新 ETF），不夠自己學 → 先用${L.proxy?`「${L.proxy}」`:'「我的最愛一起學」'}學到的條件判斷。資料滿 600 天後會自己學。`));
  if(L.pool)box.append(el('p','note',`現在用「我的最愛一起學」的條件（${L.pool.length} 檔：${L.pool.join('、')}）。條件在這檔自己過去 5 次以上、平均是虧的，這檔就不用。`));
- box.append(el('p','note',`${L.pool?'一起學':S.code} 用 ${ymd(L.from)}~${ymd(L.to)} 的 ${L.N} 天資料，在 ${ymd(L.at)} 學習（${L.rulesN} 個條件 × ${E.EXITS.length} 種出場，花了 ${(L.ms/1000).toFixed(1)} 秒）。前段挑出 ${L.candN} 個候選，最好的 ${L.topN} 個拿去最近期間（${ymd(L.split)} 之後）測試。`));
+ box.append(el('p','note',`${L.pool?'一起學':L.proxy||S.code} 用 ${ymd(L.from)}~${ymd(L.to)} 的 ${L.N} 天資料，在 ${ymd(L.at)} 學習（${L.rulesN} 個條件 × ${E.EXITS.length} 種出場，花了 ${(L.ms/1000).toFixed(1)} 秒）。前段挑出 ${L.candN} 個候選，最好的 ${L.topN} 個拿去最近期間（${ymd(L.split)} 之後）測試。`));
  box.append(el('p',L.passed.length?'':'err',L.passed.length?`通過的條件：${L.passed.length} 個（判斷只用這些）`:'沒有通過的條件 → 這檔一律「觀望」。'));
  const mk=(arr,ok)=>{const t=el('table'),hd=el('tr');for(const h of['條件','出場','全部','最近測試'])hd.append(el('th','',h));t.append(hd);for(const x of arr){const tr=el('tr'),now=S.A&&E.ruleMatch(x.rule,S.K,S.A,S.K.c.length-1);tr.append(el('td','',(now?'👉 今天符合：':'')+E.ruleName(x.rule)),el('td','',`停損 ${x.ex.sk}ATR · ${x.ex.rr}R${x.ex.half?' · 半賣':''}`),el('td','',`${x.all.n} 次 · ${pct(x.all.wr)} · ${sgR(x.all.ev)}`),el('td',ok?'':'dn',`${x.test.n} 次 · ${sgR(x.test.ev)}`));t.append(tr)}return t};
  if(L.passed.length)box.append(mk(L.passed,true));if(L.failed.length){const d=el('details');d.append(el('summary','',`沒通過最近測試的 ${L.failed.length} 個（不使用）`),mk(L.failed,false));box.append(d)}
@@ -232,15 +239,23 @@ function renderLearn(){const box=$('learnBox');box.textContent='';const L=S.L;re
 
 // ---------- 歷史模擬 ----------
 let RPC=LS.get('rp',{});const MODEN={all:'全部訊號',star:'只買 ★',star2:'★ 且 2 個以上條件',inst:'★ 且法人買超'};
-async function runReplay(){if(!S.K||S.busy){if(!S.K)toast('先載入一檔股票');return}const K=S.K,A=S.A,segs=E.replaySegs(K);if(!segs.length){$('rpProg').textContent=`資料只有 ${K.c.length} 天，至少要 ${E.RP.start+50} 天才能模擬。`;return}
+async function runReplay(){if(!S.K||S.busy){if(!S.K)toast('先載入一檔股票');return}const K=S.K,A=S.A,segs=E.replaySegs(K);if(!segs.length)return runReplayShort();
  S.busy=true;$('rpGo').disabled=true;const code=S.code;const cfg=Object.assign(costCfg(code),{cap:num('cap')||100000,riskp:num('riskp')||1});const sig=[],per=[];
  try{for(let k=0;k<segs.length;k++){$('rpProg').textContent=`模擬中 ${k+1}/${segs.length}（${ymd(K.t[segs[k][0]])} 那時重新學習）…請保持畫面開著`;await sleep(30);const r=E.replaySeg(K,A,segs[k],cfg);sig.push(...r.sig);per.push({from:K.t[segs[k][0]],passed:r.passed,sig:r.sig.length})}
   const modes={};for(const m of E.MODES){const r=E.simulate(K,A,sig,m,cfg);modes[m]={n:r.n,wr:r.wr,ev:r.ev,sumR:r.sumR,ret:r.ret,dd:r.dd,maxStreak:r.maxStreak,end:r.end,yrs:r.yrs,last:r.tr.slice(-30)}}
   RPC[code]={v:E.ENGINE_V,at:Date.now(),from:K.t[segs[0][0]],to:K.t[K.c.length-1],cap:cfg.cap,riskp:cfg.riskp,modes,per,sig:sig.map(x=>({t:x.t,star:x.star,hits:x.hits,ex:x.ex,name:x.name,inst:x.inst}))};LS.set('rp',RPC);$('rpProg').textContent='';renderRp()}
  catch(e){$('rpProg').textContent='模擬失敗：'+e.message}finally{S.busy=false;$('rpGo').disabled=false}}
+// 資料太短：每年用「那時以前」的 0050 學，再判斷這檔
+async function runReplayShort(){const K=S.K,A=S.A,code=S.code;if(K.c.length<80){$('rpProg').textContent=`資料只有 ${K.c.length} 天，太短了，還不能模擬。`;return}
+ S.busy=true;$('rpGo').disabled=true;const cfg=Object.assign(costCfg(code),{cap:num('cap')||100000,riskp:num('riskp')||1});const sig=[],per=[];
+ try{const P=await proxyItem(null,t=>$('rpProg').textContent=t);const me={code,K,A,cost:costCfg(code)};const ds=[];for(let d=K.t[60];d<K.t[K.t.length-1];d+=365*864e5)ds.push(d);
+  for(let k=0;k<ds.length;k++){$('rpProg').textContent=`模擬中 ${k+1}/${ds.length}（資料太短，用 ${PROXY} 在 ${ymd(ds[k])} 以前的資料學習）…`;await sleep(30);const r=E.replayPoolSeg([P],ds[k],costCfg(PROXY),[me]);const sg=r.sig[code]||[];sig.push(...sg);per.push({from:ds[k],passed:r.passed,sig:sg.length})}
+  const modes={};for(const m of E.MODES){const r=E.simulate(K,A,sig,m,cfg);modes[m]={n:r.n,wr:r.wr,ev:r.ev,sumR:r.sumR,ret:r.ret,dd:r.dd,maxStreak:r.maxStreak,end:r.end,yrs:r.yrs,last:r.tr.slice(-30)}}
+  RPC[code]={v:E.ENGINE_V,at:Date.now(),from:ds[0],to:K.t[K.c.length-1],cap:cfg.cap,riskp:cfg.riskp,modes,per,proxy:PROXY,sig:sig.map(x=>({t:x.t,star:x.star,hits:x.hits,ex:x.ex,name:x.name,inst:x.inst}))};LS.set('rp',RPC);$('rpProg').textContent='';renderRp()}
+ catch(e){$('rpProg').textContent='模擬失敗：'+e.message}finally{S.busy=false;$('rpGo').disabled=false}}
 function renderRp(){const box=$('rpBox');box.textContent='';if(!S.code)return;const R=RPC[S.code];if(!R){box.append(el('p','note','還沒有模擬過這檔。按「開始模擬這檔」（大約 10~60 秒）。'));return}
  if(R.v!==E.ENGINE_V)box.append(el('p','err','規則更新過了，這是舊的模擬結果，建議重新模擬。'));
- box.append(el('p','note',`${S.code}：${ymd(R.from)} ~ ${ymd(R.to)}，本金 ${fmt(R.cap)} 元、每筆風險 ${R.riskp}%（在 ${ymd(R.at)} 模擬）。`));
+ box.append(el('p','note',`${S.code}：${ymd(R.from)} ~ ${ymd(R.to)}，本金 ${fmt(R.cap)} 元、每筆風險 ${R.riskp}%（在 ${ymd(R.at)} 模擬）。${R.proxy?`這檔資料太短，用「${R.proxy}」那時以前的資料學習再判斷這檔。`:''}`));
  // 哪個買法最好：總報酬最高（至少 10 次、要賺錢）；一樣就選比較嚴格的
  let best=null;for(const m of['inst','star2','star','all']){const x=R.modes[m];if(!x)continue;if(x.n>=10&&x.ret>0&&(!best||x.ret>R.modes[best].ret+1e-9))best=m}
  const B=best&&R.modes[best],yrsN=Math.max(1,(R.to-R.from)/(365.25*864e5));
@@ -261,9 +276,11 @@ async function runPort(){if(S.busy)return;const codes=FAV.map(f=>f.code).slice(0
  try{const items=await loadItems(codes,t=>P.textContent='讀取資料 '+t);const ds=E.poolDates(items);if(!ds.length)throw new Error('資料太短（每檔至少要 1,000 天以上）');const t0=ds[0];
   const single={};for(let q=0;q<items.length;q++){const x=items[q];const C=RPC[x.code];
    if(C&&C.v===E.ENGINE_V&&C.sig&&C.to===x.K.t[x.K.c.length-1]){single[x.code]=C.sig.map(g=>Object.assign({},g,{i:x.K.t.indexOf(g.t)})).filter(g=>g.i>=0&&g.t>=t0);continue}
-   const segs=E.replaySegs(x.K);const sg=[];for(let k=0;k<segs.length;k++){P.textContent=`① 每檔自己學：${q+1}/${items.length} ${x.code}（${k+1}/${segs.length}）…請保持畫面開著`;await sleep(20);sg.push(...E.replaySeg(x.K,x.A,segs[k],costCfg(x.code)).sig)}single[x.code]=sg.filter(g=>g.t>=t0)}
+   const segs=E.replaySegs(x.K);const sg=[];
+   if(!segs.length){const Px=await proxyItem(items,t=>P.textContent=t);for(let k=0;k<ds.length;k++){if(ds[k]+365*864e5<x.K.t[0])continue;P.textContent=`① 每檔自己學：${q+1}/${items.length} ${x.code}（資料短，用 ${PROXY} 學，${k+1}/${ds.length}）…`;await sleep(20);sg.push(...(E.replayPoolSeg([Px],ds[k],costCfg(PROXY),[x]).sig[x.code]||[]))}}
+   for(let k=0;k<segs.length;k++){P.textContent=`① 每檔自己學：${q+1}/${items.length} ${x.code}（${k+1}/${segs.length}）…請保持畫面開著`;await sleep(20);sg.push(...E.replaySeg(x.K,x.A,segs[k],costCfg(x.code)).sig)}single[x.code]=sg.filter(g=>g.t>=t0)}
   const pool={};for(const x of items)pool[x.code]=[];for(let k=0;k<ds.length;k++){P.textContent=`② 一起學：${k+1}/${ds.length}（${ymd(ds[k])} 那時 ${items.length} 檔一起重新學習）…請保持畫面開著`;await sleep(20);const r=E.replayPoolSeg(items,ds[k],cfg);for(const c in r.sig)pool[c].push(...r.sig[c])}
-  const res={};for(const [nm,sg] of [['single',single],['pool',pool]]){res[nm]={};for(const m of E.MODES){const r=E.simulatePort(items,sg,m,cfg,PORT_POS);const by={};for(const t of r.tr)by[t.code]=(by[t.code]||0)+t.pnl;res[nm][m]={n:r.n,wr:r.wr,ev:r.ev,ret:r.ret,dd:r.dd,maxStreak:r.maxStreak,yrs:r.yrs,by}}}
+  const res={};for(const [nm,sg] of [['single',single],['pool',pool]]){res[nm]={};for(const m of E.MODES){const r=E.simulatePort(items,sg,m,cfg,PORT_POS);/* 每檔用自己的成本（ETF 證交稅 0.1%） */const by={};for(const t of r.tr)by[t.code]=(by[t.code]||0)+t.pnl;res[nm][m]={n:r.n,wr:r.wr,ev:r.ev,ret:r.ret,dd:r.dd,maxStreak:r.maxStreak,yrs:r.yrs,by}}}
   RPP={v:E.ENGINE_V,at:Date.now(),codes,cap:cfg.cap,riskp:cfg.riskp,from:t0,to:Math.max(...items.map(x=>x.K.t[x.K.t.length-1])),res};LS.set('rpp',RPP);P.textContent='';renderPort()}
  catch(e){P.textContent='模擬失敗：'+e.message}finally{S.busy=false;$('rpAll').disabled=false}}
 function renderPort(){const box=$('rpAllBox');if(!box)return;box.textContent='';const R=RPP;
@@ -279,6 +296,7 @@ function renderPort(){const box=$('rpAllBox');if(!box)return;box.textContent='';
  box.append(el('p','note',`格子：總報酬（次數 · 勝率）。👉 是你設定的買法，現在的學習方式是「${LMN[curL]}」。`));
  if(B){const ys=Object.keys(B.yrs||{}).sort();const d=el('details');d.append(el('summary','',`每年的結果（${LMN[best[0]]}＋${MODEN[best[1]]}）`));const ty=el('table'),h2=el('tr');for(const h of['年','次數','勝率','合計'])h2.append(el('th','',h));ty.append(h2);for(const y of ys){const q=B.yrs[y],tr=el('tr');tr.append(el('td','',y),el('td','',q.n+' 次'),el('td','',pct(q.w/q.n)),el('td',q.R>=0?'up':'dn',sgR(q.R)));ty.append(tr)}d.append(ty);
   const tb=el('table'),h3=el('tr');for(const h of['股票','賺賠'])h3.append(el('th','',h));tb.append(h3);for(const [c,v] of Object.entries(B.by||{}).sort((a,b)=>b[1]-a[1])){const tr=el('tr');tr.append(el('td','',c),el('td',v>=0?'up':'dn',fmt(Math.round(v))+' 元'));tb.append(tr)}d.append(el('p','note','每檔賺賠：'),tb);box.append(d)}
+ box.append(el('p','note',`資料不滿 1,000 天的新股、新 ETF：「每檔自己學」那一欄用 ${PROXY} 學到的條件判斷，「一起學」用其他股票一起學的條件判斷。手續費和證交稅每檔分開算（ETF 0.1%）。`));
  box.append(el('p','note','「一起學」：很多檔一起找條件，樣本多比較不會是運氣，訊號也比較多；但如果某個條件在某檔自己過去是虧的，那檔就不用。'))}
 
 // ---------- 我的最愛 ----------
@@ -289,7 +307,8 @@ function renderFav(){const box=$('favList');box.textContent='';if(!FAV.length){b
  for(const f of sorted){const v=FAVV[f.code];const r=el('div','fav');const a=el('div');a.append(el('div','t',`${f.code} ${f.name||''}`));a.append(el('div','note',v?`${fmt(v.px)} (${pct1(v.chg)}) · ${ymd(v.date)}`:'還沒檢查'));
   const tg=el('span','tag '+(v&&v.kind==='buy'?'buy':'wait'),v?verdictTxt(v):'-');const o=el('button','btn ghost sm','打開');o.onclick=()=>{$('q').value=f.code;openStock(f.code).then(()=>location.hash='#sec-verdict')};r.append(a,tg,o);box.append(r)}}
 let favStop=false;async function favScan(){if(S.busy)return;favStop=false;$('favScan').disabled=true;$('favStop').hidden=false;let i=0,fail=0,limit=false;const keep=S.code;const got=[];
- for(const f of FAV){if(favStop)break;i++;$('favMsg').textContent=`${i}/${FAV.length} ${f.code} ${f.name||''}…`;try{const c=await getCandles(f.code,false,t=>$('favMsg').textContent=`${i}/${FAV.length} ${t}`);const K=buildK(c),A=E.analyze(K);if(learnStale(f.code))await doLearn(f.code,K,A,t=>$('favMsg').textContent=`${i}/${FAV.length} ${f.code} ${t}`);got.push({code:f.code,K,A})}catch(e){fail++;if(e.limit){limit=true;break}}await sleep(300)}
+ for(const f of FAV){if(favStop)break;i++;$('favMsg').textContent=`${i}/${FAV.length} ${f.code} ${f.name||''}…`;try{const c=await getCandles(f.code,false,t=>$('favMsg').textContent=`${i}/${FAV.length} ${t}`);const K=buildK(c),A=E.analyze(K);if(learnStale(f.code))await doLearn(f.code,K,A,t=>$('favMsg').textContent=`${i}/${FAV.length} ${f.code} ${t}`);got.push({code:f.code,K,A,cost:costCfg(f.code)})}catch(e){fail++;if(e.limit){limit=true;break}}await sleep(300)}
+ if(got.some(x=>isShort(x.code)))try{await ensureProxy(t=>$('favMsg').textContent=t)}catch(e){}
  if(usePool()&&!favStop&&!limit&&got.length>=2&&poolStale()){try{await doPool(got,t=>$('favMsg').textContent=t);if(S.code)S.L=effL(S.code)}catch(e){toast(e.message)}}
  for(const {code,K,A} of got){const v=E.verdict(K,A,effL(code));FAVV[code]={kind:v.kind,star:!!v.star,wr:v.wr||null,date:K.t[K.t.length-1],px:K.raw[K.raw.length-1],chg:K.raw[K.raw.length-1]/K.raw[K.raw.length-2]-1,at:Date.now()};judgeJournal(code,K)}saveFav();renderFav();
  const buys=FAV.filter(f=>FAVV[f.code]&&FAVV[f.code].kind==='buy');$('favMsg').textContent=limit?'FinMind 這小時的查詢次數用完了，請晚一點再按。':`檢查完 ${i} 檔${fail?`（${fail} 檔失敗）`:''}。買進訊號 ${buys.length} 檔${buys.length?'：'+buys.map(f=>f.code+' '+(f.name||'')+(FAVV[f.code].star?' ★':' ☆')).join('、'):''}。`;

@@ -121,7 +121,7 @@ const CRIT={minN:50,minEv:0.1,segs:6,segMin:3,segFailMax:1,regMin:5,testFrac:0.2
 function learn(K,opt){opt=opt||{};if(K.c.length<600)return{ok:false,why:'short',N:K.c.length};const r=learnPool([{K,A:opt.A}],opt);return r}
 // 一起學：很多檔放在一起找條件（樣本多 → 比較不會是運氣）。用日期切訓練／測試，所有股票同一天切。
 function learnPool(items,opt){opt=opt||{};const t0=Date.now();const cost=costRates(opt.cost||{});const onp=opt.onProgress||(()=>{});const st=260;
- const it=items.filter(x=>x.K&&x.K.c.length>=st+200).map(x=>({K:x.K,A:x.A||analyze(x.K),code:x.code}));
+ const it=items.filter(x=>x.K&&x.K.c.length>=st+200).map(x=>({K:x.K,A:x.A||analyze(x.K),code:x.code,cr:x.cost?costRates(x.cost):cost}));
  const totN=it.reduce((s,x)=>s+x.K.c.length,0);if(!it.length||totN<600)return{ok:false,why:'short',N:totN};
  // 訓練用日期（每檔第 260 天以後）→ 第 75% 那天切開
  const ds=[];for(const x of it)for(let i=st;i<x.K.t.length;i++)ds.push(x.K.t[i]);ds.sort((a,b)=>a-b);
@@ -130,7 +130,7 @@ function learnPool(items,opt){opt=opt||{};const t0=Date.now();const cost=costRat
  const multi=it.length>1,trT=multi?CRIT.poolTrainT:CRIT.trainT,teT=multi?CRIT.poolTestT:CRIT.testT,teN=multi?CRIT.poolTestMinN:CRIT.testMinN;
  const rules=[];for(const k of KNOWN)rules.push({known:k.id});
  const cf=COMBO_F;for(let a=0;a<cf.length;a++)for(let b=a+1;b<cf.length;b++){rules.push({cb:[cf[a],cf[b]]});for(let d=b+1;d<cf.length;d++)rules.push({cb:[cf[a],cf[b],cf[d]]})}
- const bt=(x,sig,ex,from,to)=>backtest(x.K,x.A,sig,ex,cost,from,to).map(t=>(t.t=x.K.t[t.i],t.code=x.code||x.K.code||'',t));const byT=(a,b)=>a.t-b.t;
+ const bt=(x,sig,ex,from,to)=>backtest(x.K,x.A,sig,ex,x.cr,from,to).map(t=>(t.t=x.K.t[t.i],t.code=x.code||x.K.code||'',t));const byT=(a,b)=>a.t-b.t;
  const cands=[];let tested=0;
  for(let ri=0;ri<rules.length;ri++){const r=rules[ri];const sigs=it.map(x=>ruleSig(r,x.K,x.A));let cnt=0;it.forEach((x,q)=>{const sg=sigs[q];for(let i=st;i<x.split;i++)cnt+=sg[i]});if(cnt<CRIT.minN*0.6){if(ri%50===0)onp(ri/rules.length);continue}
   for(const ex of EXITS){tested++;let tr=[];it.forEach((x,q)=>{tr=tr.concat(bt(x,sigs[q],ex,st,x.split))});if(tr.length<CRIT.minN)continue;tr.sort(byT);const s=stats(tr);if(s.ev<CRIT.minEv||s.t<trT)continue;
@@ -164,8 +164,9 @@ function sigsFor(K,A,L,s,e){const sig=[];if(L&&L.ok)for(let i=s;i<e;i++){const v
 function replaySeg(K,A,seg,cost){const[s,e]=seg;const Ks=sliceK(K,s);const L=learn(Ks,{cost});return{seg,passed:L.ok?L.passed.length:0,sig:sigsFor(K,A,L,s,e)}}
 // 一起學的模擬：每年用「那天以前」全部股票的資料一起學，再判斷之後一年
 function poolDates(items){const firsts=items.filter(x=>x.K.c.length>RP.start).map(x=>x.K.t[RP.start]).sort((a,b)=>a-b);if(!firsts.length)return[];const d0=firsts[Math.floor((firsts.length-1)/2)];const end=Math.max(...items.map(x=>x.K.t[x.K.t.length-1]));const out=[];for(let d=d0;d<end;d+=365*864e5)out.push(d);return out}
-function replayPoolSeg(items,d,cost){const d1=d+365*864e5;const sl=[];for(const x of items){const n=x.K.t.findIndex(t=>t>=d);if(n<0)continue;if(n<400)continue;sl.push({K:sliceK(x.K,n),code:x.code})}
- const L=sl.length?learnPool(sl,{cost}):{ok:false};const out={};for(const x of items){const s=x.K.t.findIndex(t=>t>=d);if(s<0)continue;let e=x.K.t.findIndex(t=>t>=d1);if(e<0)e=x.K.c.length;out[x.code]=sigsFor(x.K,x.A,L,s,e)}
+// judge：要判斷的股票（不給就是 items）。資料太短的股票可以只被判斷、不參加學習
+function replayPoolSeg(items,d,cost,judge){const d1=d+365*864e5;const sl=[];for(const x of items){const n=x.K.t.findIndex(t=>t>=d);if(n<0)continue;if(n<400)continue;sl.push({K:sliceK(x.K,n),code:x.code,cost:x.cost})}
+ const L=sl.length?learnPool(sl,{cost}):{ok:false};const out={};for(const x of(judge||items)){const s=x.K.t.findIndex(t=>t>=d);if(s<0)continue;let e=x.K.t.findIndex(t=>t>=d1);if(e<0)e=x.K.c.length;out[x.code]=sigsFor(x.K,x.A,L,s,e)}
  return{d,passed:L.ok?L.passed.length:0,n:sl.length,sig:out}}
 const MODES=['all','star','star2','inst'];
 const modeOk=(x,mode)=>mode==='all'||(mode==='star'&&x.star)||(mode==='star2'&&x.star&&x.hits>=2)||(mode==='inst'&&x.star&&x.inst===true);
@@ -192,7 +193,7 @@ function simulate(K,A,sigs,mode,cfg){const tr=[];const start=cfg.cap||1e6;let eq
 function simulatePort(items,sigBy,mode,cfg,maxPos){maxPos=maxPos||5;const start=cfg.cap||1e6;let real=start,peak=start,dd=0;const all=[];
  for(const x of items){for(const s of(sigBy[x.code]||[]))if(modeOk(s,mode))all.push({x,s})}all.sort((a,b)=>a.s.t-b.s.t);
  const open=[],busy={},tr=[];const settle=t=>{open.sort((a,b)=>a.tx-b.tx);while(open.length&&open[0].tx<t){const r=open.shift();real+=r.pnl;if(real>peak)peak=real;if((peak-real)/peak>dd)dd=(peak-real)/peak}};
- for(const {x,s} of all){settle(s.t);if((busy[x.code]||0)>=s.t)continue;if(open.length>=maxPos)continue;const r=execTrade(x.K,x.A,s,real,cfg);if(!r)continue;r.code=x.code;busy[x.code]=r.tx;open.push(r);tr.push(r)}
+ for(const {x,s} of all){settle(s.t);if((busy[x.code]||0)>=s.t)continue;if(open.length>=maxPos)continue;const r=execTrade(x.K,x.A,s,real,x.cost?Object.assign({},cfg,x.cost):cfg);if(!r)continue;r.code=x.code;busy[x.code]=r.tx;open.push(r);tr.push(r)}
  settle(Infinity);return finish(mode,tr,start,real,dd)}
 
 // ---------- 判斷 ----------

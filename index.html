@@ -138,6 +138,8 @@ details.more.big>summary{font-size:16px}
 .kitrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kit .chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 10px;border-radius:10px;border:1px solid var(--hair,#ccc);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}.kit .chip span{font-size:12px;opacity:.75}.kit .chip b{font-size:16px;font-variant-numeric:tabular-nums;word-break:break-all}.kit .chip:active{transform:scale(.98)}.kit .chip:disabled{opacity:.5}
 .kitact{margin:8px 0 4px;gap:8px;flex-wrap:wrap}.kitact a.btn{text-decoration:none;display:inline-flex;align-items:center}.kitmsg{margin:4px 0}.kitwarn{color:var(--dn)}.kitsteps{margin:4px 0 6px;padding-left:20px}.kitsteps li{margin:3px 0}
 .coach{margin:8px 0 10px;padding:10px 12px;border-radius:12px;border:1px solid var(--hair,#ccc);background:var(--card)}.coach ul{margin:6px 0;padding-left:18px}.coach li{margin:3px 0}.coach li.x{color:var(--dn)}
+
+.verdict .kit{background:transparent;border-color:currentColor}.verdict .kit .chip{border-color:currentColor}.verdict .kit .kitwarn{opacity:1;font-weight:700}.verdict .kit details.more>summary{border-color:currentColor;opacity:1}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 </style>
 </head>
@@ -883,7 +885,8 @@ const qStep=sym=>/^BTC/.test(sym||'')?0.001:/^ETH/.test(sym||'')?0.001:/^XRP/.te
 function qStr(q,sym){if(q==null||!(q>0))return null;const st=qStep(sym);if(st){const n=Math.floor(q/st+1e-9)*st;return n.toFixed(st<0.01?3:1)}return String(+(+q).toPrecision(6))}
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}}
 function bnUrl(sym){const s=encodeURIComponent(sym||'BTCUSDT'),web=`https://www.binance.com/ko/futures/${s}`;return /Android/i.test(navigator.userAgent||'')?`intent://www.binance.com/ko/futures/${s}#Intent;scheme=https;package=com.binance.dev;S.browser_fallback_url=${encodeURIComponent(web)};end`:web}
-function orderKit(o){if(!o||S.mkt!=='coin')return null;const L=o.dir!=='S',sym=o.sym||S.sym,lev=o.lev||1,q=qStr(o.qty,sym),U=String(sym).replace(/USDT$|USDC$|BUSD$/,'');
+function orderKit(o){if(!o||S.mkt!=='coin')return null;const L=o.dir!=='S',sym=o.sym||S.sym,lev=o.lev||1,U=String(sym).replace(/USDT$|USDC$|BUSD$/,'');
+let q=qStr(o.qty,sym);if(q!=null&&+q===0&&o.qty>0)q=String(+(+o.qty).toPrecision(3));
 const box=el('div','kit');box.append(el('b','',`바이낸스에 옮겨 적기 (${L?'롱':'숏'}${lev>1?` · ${lev}배`:''})`));const msg=el('p','note kitmsg','숫자를 누르면 복사돼요.');
 const vals=[['지정가',pxStr(o.e)],['수량',q,q?` ${U}`:''],['손절가',pxStr(o.s)],['익절가',pxStr(o.t)]];const row=el('div','kitrow');
 for(const[n,v,u]of vals){const b=el('button','chip');b.type='button';if(v==null){b.disabled=true;b.append(el('span','',n),el('b','','-'))}else{b.append(el('span','',n),el('b','',v+(u||'')));b.onclick=async()=>{const ok=await copyTxt(v);msg.textContent=ok?`${n} ${v} 복사했어요. 바이낸스 ${n==='지정가'?'가격':n==='수량'?'수량':n==='손절가'?'손절(SL)':'익절(TP)'} 칸에 붙여 넣으세요.`:'복사가 막혔어요. 숫자를 길게 눌러 복사해 주세요.'}}row.append(b)}box.append(row);

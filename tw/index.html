@@ -62,6 +62,7 @@ label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 .odds b{font-size:18px}
 .oddsTop{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ob{background:var(--card);border:2px solid transparent;border-radius:14px;padding:10px 12px;text-align:center;font-family:inherit;color:var(--ink);cursor:pointer;width:100%}.ob.on.up{border-color:var(--up)}.ob.on.dn{border-color:var(--dn)}.ob .oh{font-size:13px;color:var(--mut);margin-top:2px}.sub.up{color:var(--up)}.sub.dn{color:var(--dn)}.btn.tgl{width:100%;text-align:left;margin-top:10px;font-size:15px}.ob .ol{font-size:14px;color:var(--mut)}.ob .ov{font-size:34px;font-weight:800;line-height:1.1}.ob.up .ov{color:var(--up)}.ob.dn .ov{color:var(--dn)}
 .obar{height:10px;border-radius:5px;background:var(--dn);overflow:hidden;margin:8px 0}.obar i{display:block;height:100%;background:var(--up)}
+.rpbest{background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700}.rpbest.bad{color:var(--dn)}tr.sel td{font-weight:800}
 .why{background:var(--card);border-radius:12px;padding:8px 12px;margin-top:8px}.chk.pl li::before{color:var(--up)}.chk.mi li::before{color:var(--dn)}
 table{border-collapse:collapse;width:100%;font-size:14px}
 table.ind td{padding:4px 6px;border-bottom:1px solid var(--hair)}table.ind td:first-child{white-space:nowrap;color:var(--mut);width:30%}
@@ -95,7 +96,7 @@ svg text{font-size:11px;fill:var(--mut)}
 </div></header>
 <main>
 <div class="sticky"><nav class="tabs" aria-label="快速移動">
-<a href="#sec-pick">選股</a><a href="#sec-verdict">判斷</a><a href="#sec-plan">下單參考</a><a href="#sec-fav">我的最愛</a><a href="#sec-journal">模擬日誌</a><a href="#sec-learn">學習</a><a href="#sec-calc">試算</a><a href="#sec-set">設定</a><a href="guide.html">說明</a>
+<a href="#sec-pick">選股</a><a href="#sec-verdict">判斷</a><a href="#sec-plan">下單參考</a><a href="#sec-fav">我的最愛</a><a href="#sec-journal">模擬日誌</a><a href="#sec-learn">學習</a><a href="#sec-rp">歷史模擬</a><a href="#sec-calc">試算</a><a href="#sec-set">設定</a><a href="guide.html">說明</a>
 </nav></div>
 
 <section id="sec-pick">
@@ -143,19 +144,27 @@ svg text{font-size:11px;fill:var(--mut)}
 <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="jUpdate">更新全部結果</button></div>
 </section>
 
+<section id="sec-rp">
+<h2>歷史模擬</h2>
+<p class="note">用過去的 K 線假裝交易：每一年只用「那時以前」的資料重新學習，再照判斷買賣下一年，不偷看未來。手續費、證交稅、滑價、限價買不到、跌停賣不掉都算進去。</p>
+<div class="row"><button class="btn acc" id="rpGo">開始模擬這檔</button></div>
+<p id="rpProg" class="note" role="status"></p>
+<div id="rpBox"></div>
+</section>
+
 <section id="sec-learn">
 <h2>學習</h2>
 <div id="learnBox"><p class="note">載入股票後會自動學習（沒有結果、超過 30 天或規則更新時）。</p></div>
 <div class="row" style="margin-top:8px"><button class="btn ghost" id="relearn">重新學習這檔</button></div>
 <details><summary>學習的標準</summary>
 <ul class="note">
-<li>用這檔股票約 2008 年起的日 K（已還原除權息，抓不到股利資料時會註明）。</li>
-<li>候選：8 個常見策略＋18 個條件的 2~3 個組合，共約 980 個；每個再試 18 種出場（停損 1.5/2/3 倍 ATR、目標 1.5/2/3R、是否 1R 先賣一半），最多抱 20 天。</li>
-<li>訊號在收盤出現 → 隔天開盤買進；開盤接近漲停不買；跳空跌破停損用開盤價出場；跌停鎖死隔天才賣。</li>
+<li>用這檔股票約 2008 年起的日 K（已還原除權息、減資、分割，抓不到資料時會註明）。</li>
+<li>候選：11 個常見策略＋26 個條件（含 KD、OBV、外資、投信、大盤）的 2~3 個組合，共約 2,900 個；每個再試 18 種出場（停損 1.5/2/3 倍 ATR、目標 1.5/2/3R、是否 1R 先賣一半），最多抱 20 天。</li>
+<li>訊號在收盤出現 → 隔天掛限價（收盤＋0.3 ATR）買進，買不到就不買；接近漲停不買；跳空跌破停損用開盤價出場；跌停鎖死隔天才賣。</li>
 <li>成本算進去：手續費（買賣各 0.1425% × 折扣）、證交稅（股票 0.3%、ETF 0.1%）、滑價。</li>
-<li>前 75% 的資料挑條件：至少 50 次、期望值 ≥ +0.1R、分 6 段最多 1 段虧、上漲/下跌/盤整狀態都不能虧。</li>
-<li>最近 25% 的資料另外測試：至少 10 次且期望值 ≥ +0.1R 才算「通過」。只有通過的條件會用在判斷。沒有就「觀望」。</li>
-<li>★：通過的條件＋周線趨勢向上＋不是接近漲停＋沒有連續 4 次停損＋期望值 ≥ +0.15R。☆：其中有一項沒過。</li>
+<li>前 75% 的資料挑條件：至少 50 次、期望值 ≥ +0.1R、分 6 段最多 1 段虧、上漲/下跌/盤整狀態都不能虧、t 值 ≥ 2.5。</li>
+<li>最近 25% 的資料另外測試：至少 10 次、期望值 ≥ +0.1R、t 值 ≥ 1 才算「通過」。只有通過的條件會用在判斷。沒有就「觀望」。</li>
+<li>★：通過的條件＋周線趨勢向上＋大盤在 60 日線之上＋成交金額夠＋不是接近漲停＋沒有連續 4 次停損＋期望值 ≥ +0.15R。☆：其中有一項沒過。</li>
 </ul></details>
 </section>
 
@@ -177,6 +186,7 @@ svg text{font-size:11px;fill:var(--mut)}
 <div><label for="disc">手續費折扣（2.8 折填 0.28）</label><input id="disc" type="number" inputmode="decimal" step="0.01" value="1"></div>
 <div><label for="minFee">最低手續費（元）</label><input id="minFee" type="number" inputmode="decimal" value="20"></div>
 <div><label for="slip">滑價 %</label><input id="slip" type="number" inputmode="decimal" step="0.01" value="0.1"></div>
+<div><label for="buyMode">買法（勝率高低）</label><select id="buyMode"><option value="star">只買 ★（建議）</option><option value="star2">只買 ★ 且同時 2 個以上條件（次數少、較嚴格）</option><option value="all">全部買進訊號（含 ☆）</option></select></div>
 </div>
 <p class="note">零股的最低手續費很多券商是 1 元，可以改成 1。手續費和滑價改了之後，按「重新學習這檔」讓測試也用新的成本。</p>
 <details><summary>資料來源</summary>
@@ -198,7 +208,7 @@ svg text{font-size:11px;fill:var(--mut)}
 </section>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="engine.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="engine.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

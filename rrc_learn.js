@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 3bafe16ce3
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 781e798c8a
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -35,7 +35,9 @@ let htfUp=new Array(n).fill(null);if(htf&&htf.k&&htf.k.length>55&&TF_MS[tf]&&TF_
 const bpd=TF_MS[tf]?86400000/TF_MS[tf]:1,tf1=Math.max(5,Math.min(200,Math.round(10*bpd))),tf2=Math.min(800,tf1*4);const tsF=sma(c,tf1),tsS=sma(c,tf2),m200=sma(c,200),r2=rsiCalc(c,2);
 const adx=adxCalc(k),atrM=sma(atr.map(x=>x==null?NaN:x),100).map(x=>x==null||isNaN(x)?null:x),bbw=bbm.map((m,i)=>m?(bbU[i]-bbL[i])/m:null);const reg=adx.map(x=>x==null?null:x>=25?'trend':'range');
 const A={c,v,r,m7,m25,m99,e20,e50,va,atr,pv,macd,sig,hist,bbm,bbU,bbL,K:st.K,D:st.D,obv,obvM,htfUp,hasHtf:htfUp.some(x=>x!=null),adx,atrM,bbw,reg,tsF,tsS,m200,r2,tsLen:[tf1,tf2]};A.bwr=bbw.map((_,i)=>bbwRank(A,i));
-A.F=features(k,A);return A}
+A.hasSes=!!TF_MS[tf]&&TF_MS[tf]<864e5;A.tfMs=TF_MS[tf]||0;A.fund=new Array(n).fill(null);A.fundP=new Array(n).fill(null);
+const fu=Array.isArray(k.fund)?k.fund:null;if(fu&&fu.length>100&&TF_MS[tf]){const fp=fu.map((x,j)=>{if(j<90)return null;let lo=0,m=0;for(let q=Math.max(0,j-270);q<j;q++){m++;if(fu[q][1]<x[1])lo++}return lo/m});let j=-1;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j+1<fu.length&&fu[j+1][0]<=ct)j++;if(j>=0&&ct-fu[j][0]<12*36e5){A.fund[i]=fu[j][1];A.fundP[i]=fp[j]}}}
+A.hasFund=A.fundP.some(x=>x!=null);A.cf=null;if(A.hasFund){const cf=new Float64Array(n);let j=0,acc=0;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j<fu.length&&fu[j][0]<=ct){acc+=fu[j][1];j++}cf[i]=acc}A.cf=cf}A.F=features(k,A);return A}
 const FEATS=[
 ['rsi30','RSI 30 아래 (많이 떨어짐)'],
 ['rsi40','RSI 40 아래'],
@@ -59,7 +61,14 @@ const FEATS=[
 ['obvDiv','OBV 상승 다이버전스 (가격 저점은 낮아졌는데 OBV는 높아짐)'],
 ['donch55','[알려진 전략] 큰 돌파: 앞 55개 캔들 최고가를 넘어 마감 (터틀)'],
 ['boxL','[알려진 전략] 박스권 되돌림: 추세 약할 때(ADX 20 아래) 50개 캔들 범위 아래쪽 15% 안'],
-['pullE20','[알려진 전략] 상승 중 눌림: EMA20이 EMA50 위인데 저가가 EMA20에 닿고 그 위로 마감']];
+['pullE20','[알려진 전략] 상승 중 눌림: EMA20이 EMA50 위인데 저가가 EMA20에 닿고 그 위로 마감'],
+['fundLo','[펀딩비] 극단적으로 낮음 (숏 과열, 최근 90일 중 하위 10%)'],
+['sesAsia','시간대: 아시아장 (대만 오전 8시~오후 4시)'],
+['sesEU','시간대: 유럽장 (대만 오후 3시~밤 11시)'],
+['sesUS','시간대: 미국장 (대만 밤 9시~새벽 5시)'],
+['wkday','평일 (주말 빼고)'],
+['atrLo','변동성 낮음 (ATR이 평소의 0.8배 아래)'],
+['atrHi','변동성 높음 (ATR이 평소의 1.3배 위)']];
 const FEATS_S=[
 ['rsi70','RSI 70 위 (많이 오름)'],
 ['rsi60','RSI 60 위'],
@@ -83,9 +92,17 @@ const FEATS_S=[
 ['obvDivS','OBV 하락 다이버전스 (가격 고점은 높아졌는데 OBV는 낮아짐, 약한 상승)'],
 ['donch55S','[알려진 전략] 큰 이탈: 앞 55개 캔들 최저가 아래로 마감 (터틀)'],
 ['boxS','[알려진 전략] 박스권 되돌림: 추세 약할 때(ADX 20 아래) 50개 캔들 범위 위쪽 15% 안'],
-['pullE20S','[알려진 전략] 하락 중 반등: EMA20이 EMA50 아래인데 고가가 EMA20에 닿고 그 아래로 마감']];
+['pullE20S','[알려진 전략] 하락 중 반등: EMA20이 EMA50 아래인데 고가가 EMA20에 닿고 그 아래로 마감'],
+['fundHi','[펀딩비] 극단적으로 높음 (롱 과열, 최근 90일 중 상위 10%)'],
+['sesAsia','시간대: 아시아장 (대만 오전 8시~오후 4시)'],
+['sesEU','시간대: 유럽장 (대만 오후 3시~밤 11시)'],
+['sesUS','시간대: 미국장 (대만 밤 9시~새벽 5시)'],
+['wkday','평일 (주말 빼고)'],
+['atrLo','변동성 낮음 (ATR이 평소의 0.8배 아래)'],
+['atrHi','변동성 높음 (ATR이 평소의 1.3배 위)']];
 const KNOWN=new Set(['tsmom','rsi2','donch','squeeze','tsmomS','rsi2S','donchS','squeezeS','donch55','donch55S','boxL','boxS','pullE20','pullE20S']);
 const featsOf=dir=>dir==='S'?FEATS_S:FEATS;
+const SES=new Set(['sesAsia','sesEU','sesUS']);const featIds=(dir,A)=>featsOf(dir).map(f=>f[0]).filter(id=>((id!=='htf'&&id!=='htfS')||A.hasHtf)&&(!SES.has(id)||A.hasSes)&&((id!=='fundLo'&&id!=='fundHi')||A.hasFund));
 function features(k,A){const n=k.length;const F={};for(const[id]of FEATS.concat(FEATS_S))F[id]=new Uint8Array(n);
 for(let i=2;i<n;i++){const r=A.r[i];F.rsi30[i]=r!=null&&r<30;F.rsi40[i]=r!=null&&r<40;F.rsi70[i]=r!=null&&r>70;F.rsi60[i]=r!=null&&r>60;
 const q=x=>x==null?null:Math.round(x*1e6)/1e6;const K=q(A.K[i]),D=q(A.D[i]),K1=q(A.K[i-1]),D1=q(A.D[i-1]),kd=K!=null&&D!=null&&K1!=null&&D1!=null;F.stoch[i]=kd&&K1<=D1&&K>D&&Math.min(K1,D1)<20;F.stochS[i]=kd&&K1>=D1&&K<D&&Math.max(K1,D1)>80;
@@ -105,7 +122,10 @@ if(i>=20){let hh=-Infinity,ll=Infinity;for(let j=i-20;j<i;j++){hh=Math.max(hh,k[
 if(i>=55){let hh=-Infinity,ll=Infinity;for(let j=i-55;j<i;j++){if(k[j].h>hh)hh=k[j].h;if(k[j].l<ll)ll=k[j].l}F.donch55[i]=k[i].c>hh;F.donch55S[i]=k[i].c<ll}
 if(i>=50&&A.adx[i]!=null&&A.adx[i]<20){let hh=-Infinity,ll=Infinity;for(let j=i-50;j<i;j++){if(k[j].h>hh)hh=k[j].h;if(k[j].l<ll)ll=k[j].l}const w=hh-ll;if(w>0){F.boxL[i]=k[i].c<=ll+0.15*w;F.boxS[i]=k[i].c>=hh-0.15*w}}
 if(A.e20[i]!=null&&e50!=null){F.pullE20[i]=A.e20[i]>e50&&k[i].l<=A.e20[i]&&k[i].c>A.e20[i];F.pullE20S[i]=A.e20[i]<e50&&k[i].h>=A.e20[i]&&k[i].c<A.e20[i]}
-let sq=false;for(let j=Math.max(0,i-5);j<i;j++)if(A.bwr[j]!=null&&A.bwr[j]<=0.2){sq=true;break}F.squeeze[i]=sq&&A.bbU[i]!=null&&k[i].c>A.bbU[i];F.squeezeS[i]=sq&&A.bbL[i]!=null&&k[i].c<A.bbL[i]}F.bearDiv=F.rsiDivS;return F}
+let sq=false;for(let j=Math.max(0,i-5);j<i;j++)if(A.bwr[j]!=null&&A.bwr[j]<=0.2){sq=true;break}F.squeeze[i]=sq&&A.bbU[i]!=null&&k[i].c>A.bbU[i];F.squeezeS[i]=sq&&A.bbL[i]!=null&&k[i].c<A.bbL[i];
+const fp=A.fundP[i],fr=A.fund[i];F.fundLo[i]=fp!=null&&fp<=0.1&&fr<0.0001;F.fundHi[i]=fp!=null&&fp>=0.9&&fr>0.0001;
+const ct=new Date(k[i].t+(A.tfMs||0)),hr=ct.getUTCHours(),wd=ct.getUTCDay();if(A.hasSes){F.sesAsia[i]=hr>=0&&hr<8;F.sesEU[i]=hr>=7&&hr<15;F.sesUS[i]=hr>=13&&hr<21}F.wkday[i]=wd!==0&&wd!==6;
+const am=A.atrM[i],ai=A.atr[i];if(am&&ai){F.atrLo[i]=ai<0.8*am;F.atrHi[i]=ai>1.3*am}}F.bearDiv=F.rsiDivS;return F}
 const STOPS=[1,1.5,2,3],RRS=[1,1.5,2,3],H=200;
 // outcomes for each (stopK, rr): +1 target first, -1 stop first (or both same bar), 0 unresolved
 const TRH=300;
@@ -113,12 +133,18 @@ function outcomes(k,A,dir='L',opts={}){const n=k.length,P=[],L=dir!=='S';for(con
 // trend following: no target, stop trails the best price since entry by the same ATR distance; time exit after TRH bars
 if(opts.trail)for(const sk of STOPS){const res=new Int8Array(n),ex=new Int32Array(n),rv=new Float64Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,r=sk*a;let st=L?e-r:e+r,bx=e,j=i+1,x=null;
 for(;j<n&&j<=i+TRH;j++){const b=k[j];if(L?b.l<=st:b.h>=st){x=L?Math.min(st,b.o):Math.max(st,b.o);break}if(L){if(b.h>bx)bx=b.h;st=Math.max(st,bx-r)}else{if(b.l<bx)bx=b.l;st=Math.min(st,bx+r)}}
-if(x==null&&j===i+TRH+1){j=i+TRH;x=k[j].c}if(x==null){ex[i]=i+1;continue}const R=L?(x-e)/r:(e-x)/r;rv[i]=R;res[i]=R>0?1:-1;ex[i]=j}P.push({sk,rr:0,res,ex,rv})}return P}
+if(x==null&&j===i+TRH+1){j=i+TRH;x=k[j].c}if(x==null){ex[i]=i+1;continue}const R=L?(x-e)/r:(e-x)/r;rv[i]=R;res[i]=R>0?1:-1;ex[i]=j}P.push({sk,rr:0,res,ex,rv})}
+// partial: take half at 1R and move the stop to entry, the other half goes for rr (encoded as rr<0)
+if(opts.trail)for(const sk of STOPS)for(const rr of[2,3]){const res=new Int8Array(n),ex=new Int32Array(n),rv=new Float64Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,r=sk*a,t1=L?e+r:e-r,tp=L?e+rr*r:e-rr*r;let st=L?e-r:e+r,half=false,j=i+1,R=null;
+for(;j<n&&j<=i+H;j++){const b=k[j];if(L?b.l<=st:b.h>=st){R=half?0.5:-1;break}if(!half){if(L?b.h>=t1:b.l<=t1){half=true;st=e;if(L?b.h>=tp:b.l<=tp){R=0.5+0.5*rr;break}}}else if(L?b.h>=tp:b.l<=tp){R=0.5+0.5*rr;break}}
+if(R==null&&half&&j===i+H+1){j=i+H;R=0.5+0.5*(L?(k[j].c-e):(e-k[j].c))/r}if(R==null){ex[i]=i+1;continue}rv[i]=R;res[i]=R>0?1:-1;ex[i]=j}P.push({sk,rr:-rr,res,ex,rv})}
+// funding: a long pays (a short receives) the sum of funding rates while the trade is open, in R of the stop distance
+if(A.cf){const cf=A.cf,sg=L?1:-1;for(const o of P){const rv=o.rv||new Float64Array(n);for(let i=0;i<n-1;i++){const r=o.res[i];if(!r)continue;const a=A.atr[i];const base=o.rv?o.rv[i]:(r>0?o.rr:-1);rv[i]=a?base-sg*(cf[o.ex[i]]-cf[i])*k[i].c/(o.sk*a):base}o.rv=rv}}return P}
 const RV=(o,i,r)=>o.rv?o.rv[i]:(r>0?o.rr:-1);
 function walk(mask,o,from,to,feeR){let w=0,l=0,sumR=0,i=from;while(i<to){if(!mask[i]||!o.res[i]){i++;continue}const r=o.res[i];const fr=feeR[i];if(r>0)w++;else l++;sumR+=RV(o,i,r)-fr;i=o.ex[i]+1}return{w,l,n:w+l,wr:w+l?w/(w+l):0,ev:w+l?sumR/(w+l):0}}
 function walkIdx(idx,o,from,to,feeR){let w=0,l=0,sumR=0,next=from;for(let p=0;p<idx.length;p++){const i=idx[p];if(i<next)continue;if(i>=to)break;const r=o.res[i];if(!r)continue;const fr=feeR[i];if(r>0)w++;else l++;sumR+=RV(o,i,r)-fr;next=o.ex[i]+1}return{w,l,n:w+l,wr:w+l?w/(w+l):0,ev:w+l?sumR/(w+l):0}}
 function search(k,A,fee,dir='L',opts={}){const n=k.length,start=110,end=n-1,split=Math.floor(start+(end-start)*0.7);if(end-start<200)return{ok:false,reason:'short',n,dir};
-const ids=featsOf(dir).map(f=>f[0]).filter(id=>(id!=='htf'&&id!=='htfS')||A.hasHtf);const F=A.F;const O=outcomes(k,A,dir);
+const ids=featIds(dir,A);const F=A.F;const O=outcomes(k,A,dir);
 const feeRs=STOPS.map(sk=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=A.atr[i]?2*fee*k[i].c/(sk*A.atr[i]):9;return a});
 const combos=[];for(let a=0;a<ids.length;a++){combos.push([ids[a]]);for(let b=a+1;b<ids.length;b++){combos.push([ids[a],ids[b]]);for(let c=b+1;c<ids.length;c++)combos.push([ids[a],ids[b],ids[c]])}}
 const minTrain=opts.minTrain||30;const out=[];const mask=new Uint8Array(n);const rg=opts.regime;
@@ -138,7 +164,7 @@ const lbound=(a,x)=>{let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m
 function walkSeg(idx,p0,o,from,to,feeR,lim){let w=0,l=0,s=0,q=0,next=from;for(let p=p0;p<idx.length;p++){const i=idx[p];if(i<next)continue;if(i>=to)break;const r=o.res[i];if(!r||o.ex[i]>lim)continue;const fr=feeR[i];if(r>0)w++;else l++;const v=RV(o,i,r)-fr;s+=v;q+=v*v;next=o.ex[i]+1}return{w,l,s,q}}
 function* learnGen(k,A,fee,dir,opts={}){const LK=opts.lk||6;const n=k.length,start=210,end=opts.end||n-1;if(end-start<LK*120)return{ok:false,reason:'short',n};
 const B=[];for(let j=0;j<=LK;j++)B.push(Math.floor(start+(end-start)*j/LK));
-const ids=featsOf(dir).map(f=>f[0]).filter(id=>(id!=='htf'&&id!=='htfS')||A.hasHtf);const F=A.F;
+const ids=featIds(dir,A);const F=A.F;
 const O=opts.O||outcomes(k,A,dir);yield 0.08;
 const feeRs=STOPS.map(sk=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=A.atr[i]?2*fee*k[i].c/(sk*A.atr[i]):9;return a});
 const base={};for(const id of ids){const a=[];for(let i=start;i<end;i++)if(F[id][i])a.push(i);base[id]=a}
@@ -150,7 +176,7 @@ if(ix.length>=30)for(const rg of LREG){const idx=rg?isect(ix,RI[rg]):ix;if(idx.l
 for(const o of O){const fr=feeRs[STOPS.indexOf(o.sk)];const sg=[];for(let j=0;j<LK;j++)sg.push(walkSeg(idx,P[j],o,B[j],B[j+1],fr,end));tested++;
 let cw=sg[0].w+sg[1].w,cl=sg[0].l+sg[1].l,cs=sg[0].s+sg[1].s,allSel=true,pass=0,lastPass=false;const on={w:0,l:0,s:0,q:0},win=[];
 for(let j=2;j<LK;j++){const t=sg[j],tn=t.w+t.l,picked=cw+cl>=30&&cs>0;if(picked){const q=sel[j-2];q.c++;q.n+=tn;q.s+=t.s;on.w+=t.w;on.l+=t.l;on.s+=t.s;on.q+=t.q}else allSel=false;const ok=picked&&tn>=3&&t.s>0;if(ok)pass++;if(j===LK-1)lastPass=ok;win.push(tn?[tn,+(t.s/tn).toFixed(3)]:[0,null]);cw+=t.w;cl+=t.l;cs+=t.s}
-const on_n=on.w+on.l;if(allSel&&pass>=W-1&&lastPass&&on_n>=30&&on.s>0){const aw=sg.reduce((x,t)=>x+t.w,0),al=sg.reduce((x,t)=>x+t.l,0),as=sg.reduce((x,t)=>x+t.s,0);
+const on_n=on.w+on.l;if(allSel&&pass>=W-1&&lastPass&&on_n>=CONF_N&&on.s>0){const aw=sg.reduce((x,t)=>x+t.w,0),al=sg.reduce((x,t)=>x+t.l,0),as=sg.reduce((x,t)=>x+t.s,0);
 const wr=on.w/on_n,ev=on.s/on_n,score=ev-Math.sqrt(Math.max(0,on.q/on_n-ev*ev)/on_n);let mk=null;if(score>0&&opts.mk){const acc={};for(let j=2;j<LK;j++)mkTally(idx,o,B[j],B[j+1],fr,end,opts.mk,acc);mk={};for(const t in acc){const q=acc[t];mk[t]={n:q.n,wr:+(q.w/q.n).toFixed(3),ev:+(q.s/q.n).toFixed(3)}}if(!mkPass(mk))continue}
 if(score>0)surv.push({cb,reg:rg,sk:o.sk,rr:o.rr,score:+score.toFixed(3),oos:{n:on_n,w:on.w,l:on.l,wr,ev},all:{n:aw+al,wr:aw/(aw+al),ev:as/(aw+al)},win,...(mk?{mk}:{})})}}}
 if(ci%15===0)yield 0.08+0.92*ci/combos.length}
@@ -169,17 +195,17 @@ if(opts.cmp){const tid=trendId(A,dir,opts.tf);const fl=part.list.map(c=>({...c,c
 function trendId(A,dir,tf){const L=dir!=='S';return A.hasHtf?(L?'htf':'htfS'):(L?'aboveE50':'belowE50')}
 function learnRun(k,A,fee,dir){const g=learnFullGen(k,A,fee,dir);let r;do{r=g.next()}while(!r.done);return r.value}
 // a learned side is used only when the recent period it never saw had 20+ trades and averaged +0.1R or more
-const HOLD_N=20,HOLD_EV=0.1;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
-function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i]));if(!now.length)return{state:'none',learnedOnly:true};
+const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=2;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
+function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i]));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
-const rrTxt=(rr,sk,dir)=>rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='3bafe16ce3';
+const rrTxt=(rr,sk,dir)=>rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
+const LOGIC_ID='781e798c8a';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];
-for(const x of s.list){if(!x||!Array.isArray(x.cb)||!x.cb.length||x.cb.length>3||!x.cb.every(id=>ids.has(id)))return null;if(!(x.reg==null||x.reg==='trend'||x.reg==='range'))return null;if(!STOPS.includes(x.sk)||!(x.rr===0||RRS.includes(x.rr)))return null;
+for(const x of s.list){if(!x||!Array.isArray(x.cb)||!x.cb.length||x.cb.length>3||!x.cb.every(id=>ids.has(id)))return null;if(!(x.reg==null||x.reg==='trend'||x.reg==='range'))return null;if(!STOPS.includes(x.sk)||!(x.rr===0||RRS.includes(x.rr)||x.rr===-2||x.rr===-3))return null;
 const o=x.oos,a=x.all;if(!o||!a||![o.n,o.w,o.l,o.wr,o.ev,a.n,a.wr,a.ev,x.score].every(fin))return null;if(!Array.isArray(x.win)||x.win.length>8)return null;
 const win=x.win.map(w=>Array.isArray(w)&&fin(w[0])?[w[0],fin(w[1])?w[1]:null]:[0,null]);
 const mk=mkValid(x.mk);list.push({cb:x.cb.slice(),reg:x.reg||null,sk:x.sk,rr:x.rr,score:x.score,oos:{n:o.n,w:o.w,l:o.l,wr:o.wr,ev:o.ev},all:{n:a.n,wr:a.wr,ev:a.ev},win,...(mk?{mk}:{})})}
@@ -189,7 +215,7 @@ return{ok:true,dir,tested:fin(s.tested)?s.tested:0,survived:fin(s.survived)?s.su
 function mkValid(m){if(!m||typeof m!=='object')return null;const o={};for(const t of['up','down','side']){const q=m[t];if(q&&[q.n,q.wr,q.ev].every(fin))o[t]={n:q.n,wr:q.wr,ev:q.ev}}return Object.keys(o).length?o:null}
 function lrnValid(o){if(!o||typeof o!=='object')return null;if(typeof o.sym!=='string'||!/^[A-Z0-9_.-]{2,20}$/.test(o.sym)||!TF_MS[o.tf])return null;if(![o.at,o.fee,o.bars,o.from,o.to].every(fin)||!o.sides)return null;
 const L=lrnSideValid(o.sides.L,'L'),Sx=lrnSideValid(o.sides.S,'S');if(!L||!Sx)return null;const lg=typeof o.logic==='string'&&/^[A-Za-z0-9_]{1,40}$/.test(o.logic)?o.logic:'';
-return{v:1,logic:lg,sym:o.sym,tf:o.tf,at:o.at,fee:o.fee,bars:o.bars,from:o.from,to:o.to,hasHtf:!!o.hasHtf,sides:{L,S:Sx}}}
+return{v:1,logic:lg,sv:Number.isInteger(o.sv)&&o.sv>0&&o.sv<1000?o.sv:1,hasFund:!!o.hasFund,sym:o.sym,tf:o.tf,at:o.at,fee:o.fee,bars:o.bars,from:o.from,to:o.to,hasHtf:!!o.hasHtf,sides:{L,S:Sx}}}
 // candles from Binance's public market data, newest backwards, 1000 per request
 const LPAGES={'15m':36,'1h':27,'4h':7,'1d':4};
 const BHOSTS=['https://api.binance.com','https://data-api.binance.vision'];
@@ -198,9 +224,16 @@ const r=await fetchFn(u);if(!r.ok)throw Object.assign(new Error(r.status===400?'
 const j=await r.json();if(!Array.isArray(j)||!j.length)break;all=j.concat(all);end=j[0][0]-1;if(onp)onp(p+1,pages);if(j.length<1000)break;if(gap)await new Promise(r=>setTimeout(r,gap))}
 const seen=new Set();const k=all.filter(x=>!seen.has(x[0])&&seen.add(x[0])).map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]})).sort((a,b)=>a.t-b.t);
 if(k.length&&k[k.length-1].t+TF_MS[tf]>Date.now())k.pop();return k}
+// many possible orders of the same kind of trades: shuffle wins and losses and see how bad a run can get
+function mcSim(wr,winR,lossR,risk,trades=100,runs=2000,seed=7){let sd=seed;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const st=[],dd=[];let half=0,bust=0;
+for(let r=0;r<runs;r++){let eq=1,pk=1,md=0,cur=0,mx=0,h=false;for(let t=0;t<trades;t++){if(rnd()<wr){eq*=1+risk*winR;cur=0}else{eq*=Math.max(0,1-risk*lossR);cur++;if(cur>mx)mx=cur}if(eq>pk)pk=eq;const d=1-eq/pk;if(d>md)md=d;if(eq<=0.5)h=true;if(eq<=0.001){bust++;break}}st.push(mx);dd.push(md);if(h)half++}
+const q=(a,p)=>{const b=a.slice().sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(p*b.length))]};return{streak95:q(st,0.95),streakMax:Math.max(...st),dd95:q(dd,0.95),ddMed:q(dd,0.5),half:half/runs,bust:bust/runs,trades,runs}}
+// funding rate history of the perpetual futures (every 8 hours). Optional: null when it can't be reached, then the funding conditions stay off.
+const FHOSTS=['https://fapi.binance.com'];const FUND_FROM=Date.UTC(2019,8,10);
+async function fetchFunding(fetchFn,sym,from,hosts=FHOSTS,stopped){for(const h of hosts){try{const out=[];let st=Math.max(from||FUND_FROM,FUND_FROM);for(let p=0;p<400;p++){if(stopped&&stopped())throw new Error('stop');const r=await fetchFn(`${h}/fapi/v1/fundingRate?symbol=${encodeURIComponent(sym)}&startTime=${st}&limit=1000`);if(!r.ok)throw new Error('funding '+r.status);const j=await r.json();if(!Array.isArray(j))throw new Error('funding');for(const x of j){const t=+x.fundingTime,v=+x.fundingRate;if(isFinite(t)&&isFinite(v)&&Math.abs(v)<0.05)out.push([t,v])}if(j.length<1000)break;st=+j[j.length-1].fundingTime+1}const seen=new Set();return out.filter(x=>!seen.has(x[0])&&seen.add(x[0])).sort((a,b)=>a[0]-b[0])}catch(e){if(e.message==='stop')throw e}}return null}
 async function fetchLongWith(fetchFn,sym,tf,pages,onp,stopped,hosts=BHOSTS){let last;for(const h of hosts){try{return await binancePaged(fetchFn,h,sym,tf,pages,onp,stopped)}catch(e){if(e.message==='stop'||e.bad)throw e;last=e}}throw last||new Error('연결 실패')}
 // one learning item, in the exact shape the page stores and imports
-function lrnItem(sym,tf,fee,k,A,sides){return lrnValid({logic:LOGIC_ID,sym,tf,at:Date.now(),fee,bars:k.length,from:k[0].t,to:k[k.length-1].t,hasHtf:A.hasHtf,sides})}
+function lrnItem(sym,tf,fee,k,A,sides){return lrnValid({logic:LOGIC_ID,sv:STRAT_V,hasFund:!!A.hasFund,sym,tf,at:Date.now(),fee,bars:k.length,from:k[0].t,to:k[k.length-1].t,hasHtf:A.hasHtf,sides})}
 function dedupe(list){const seen=new Map();for(const x of list){const sig=[x.sk,x.rr,x.tr.w,x.tr.l,x.te.w,x.te.l].join();const o=seen.get(sig);if(!o||x.cb.length<o.cb.length)seen.set(sig,x)}return[...seen.values()]}
 // best evidence for one side right now
 function pickSide(R,A,i){if(!R||!R.ok)return{state:'nodata'};const now=dedupe(R.list).filter(x=>x.cb.every(id=>A.F[id][i]));if(!now.length)return{state:'none'};
@@ -215,18 +248,18 @@ if(L.holdFail&&S.holdFail)return{side:null,kind:'rest',title:'쉬기',text:'이 
 if(L.state==='thin'||S.state==='thin')return{side:null,kind:'hold',title:'판단 보류',text:(L.holdFail&&L.miss||S.holdFail&&S.miss)?'최근 캔들 시험에서는 이득이던 조건이 맞지만, 길게 학습한 조건이 학습에 안 쓴 최근 기간 시험을 통과하지 못했어요.':(L.miss||S.miss)?'최근 캔들 시험에서는 이득이던 조건이 맞지만, 길게 학습한 2~3년치에서는 살아남지 못한 조건이에요.':'지금 맞는 조합은 있지만 확인 구간 표본이 적어서 믿기 어려워요.'};
 return{side:null,kind:'rest',title:'쉬기',text:L.state==='none'&&S.state==='none'?'지금은 롱·숏 모두 과거에 이득이던 조건이 아니에요.':'지금 맞는 조합은 확인 구간에서 롱·숏 모두 기대값이 마이너스였어요.'}}
 // position math (isolated margin, linear contract approximation)
-function position(dir,e,s,t,cap,riskp,fee,lev,mmr,whole){const L=dir!=='S';if(!(L?(s<e&&t>e):(s>e&&t<e)))return{bad:true};const risk=Math.abs(e-s),reward=Math.abs(t-e);const rr=reward/risk;
+function position(dir,e,s,t,cap,riskp,fee,lev,mmr,whole,slip=0){const L=dir!=='S';if(!(L?(s<e&&t>e):(s>e&&t<e)))return{bad:true};const risk=Math.abs(e-s),reward=Math.abs(t-e);const rr=reward/risk;
 let qty=null,cut=false,margin=null,loss=null,gain=null,liq=null,notional=null;lev=Math.max(1,lev||1);
-if(cap>0&&riskp>0){qty=(cap*riskp/100)/(risk+fee*(e+s));const maxQ=cap/(e*(1/lev+fee));if(qty>maxQ){qty=maxQ;cut=true}qty=whole?Math.floor(qty):Math.floor(qty*1e6)/1e6;notional=qty*e;margin=notional/lev;loss=qty*risk+fee*qty*(e+s);gain=qty*reward-fee*qty*(e+t)}
+if(cap>0&&riskp>0){qty=(cap*riskp/100)/(risk+fee*(e+s)+slip*s);const maxQ=cap/(e*(1/lev+fee));if(qty>maxQ){qty=maxQ;cut=true}qty=whole?Math.floor(qty):Math.floor(qty*1e6)/1e6;notional=qty*e;margin=notional/lev;loss=qty*risk+fee*qty*(e+s)+slip*qty*s;gain=qty*reward-fee*qty*(e+t)}
 if(lev>1||!L)liq=L?e*(1-1/lev+mmr):e*(1+1/lev-mmr);
 const liqFirst=liq!=null&&(L?liq>=s:liq<=s);const liqNear=liq!=null&&!liqFirst&&Math.abs(liq-s)<0.25*Math.abs(e-liq);
 return{rr,qty,cut,notional,margin,loss,gain,liq,liqFirst,liqNear,lossPct:margin?loss/margin*100:null,gainPct:margin?gain/margin*100:null,stopPct:risk/e*100,tgtPct:reward/e*100}}
 const matchesNow=(A,cb,i)=>cb.every(id=>A.F[id][i]);
 // limit-order guide: values to copy into the exchange app by hand (no order is placed here)
-function orderPlan(k,A,i,b,dir,tf,o={}){const a=A.atr[i];if(!b||!a)return null;const L=dir!=='S',e=k[i].c,s=L?e-b.sk*a:e+b.sk*a,dist=Math.abs(e-s),rr=b.rr||3,t=L?e+rr*dist:e-rr*dist,cur=k[k.length-1].c;
-let qty=null;if(o.cap>0&&o.riskp>0){const P=position(dir,e,s,t,o.cap,o.riskp,o.fee||0,o.lev||1,o.mmr||0.005);if(!P.bad)qty=P.qty}
-const until=k[i].t+2*TF_MS[tf];return{dir,e,s,t,trail:!b.rr,qty,until,lo:e-dist/2,hi:e+dist/2,cur,skip:Math.abs(cur-e)>dist/2}}
-function orderLines(p,tfmt,unit){if(!p)return[];const out=[`바이낸스 앱에 적을 값: 지정가 ${fmt(p.e)} · 손절(SL) ${fmt(p.s)} · 익절(TP) ${fmt(p.t)}${p.trail?' (참고값)':''}${p.qty?` · 수량 ${p.qty} ${unit||''}`.trimEnd():''}`];
+function orderPlan(k,A,i,b,dir,tf,o={}){const a=A.atr[i];if(!b||!a)return null;const L=dir!=='S',e=k[i].c,s=L?e-b.sk*a:e+b.sk*a,dist=Math.abs(e-s),rr=Math.abs(b.rr)||3,t=L?e+rr*dist:e-rr*dist,t1=b.rr<0?(L?e+dist:e-dist):null,cur=k[k.length-1].c;
+let qty=null;if(o.cap>0&&o.riskp>0){const P=position(dir,e,s,t,o.cap,o.riskp,o.fee||0,o.lev||1,o.mmr||0.005,false,o.slip||0);if(!P.bad)qty=P.qty}
+const until=k[i].t+2*TF_MS[tf];return{dir,e,s,t,t1,trail:!b.rr,qty,until,lo:e-dist/2,hi:e+dist/2,cur,skip:Math.abs(cur-e)>dist/2}}
+function orderLines(p,tfmt,unit){if(!p)return[];const out=[`바이낸스 앱에 적을 값: 지정가 ${fmt(p.e)} · 손절(SL) ${fmt(p.s)} · 익절(TP) ${fmt(p.t)}${p.trail?' (참고값)':''}${p.qty?` · 수량 ${p.qty} ${unit||''}`.trimEnd():''}`];if(p.t1!=null)out.push(`${fmt(p.t1)}(1R)에 닿으면 수량 절반을 익절하고 손절을 진입가 ${fmt(p.e)}로 옮기세요. 나머지 절반은 ${fmt(p.t)}까지 둬요.`);
 if(p.trail)out.push('추세 따라가기 신호라 익절은 참고값이에요. 가격이 유리하게 가면 손절선을 같이 옮겨 주세요.');
 out.push(`신호는 ${tfmt(p.until)}(다음 캔들 마감)까지만 써요. 그때까지 체결 안 되면 주문을 취소하세요.`);
 out.push(p.skip?`지금 가격 ${fmt(p.cur)}이 진입가에서 손절 거리의 절반 넘게 벗어났어요. 쫓아가지 말고 이번 신호는 넘기세요.`:`지금 가격이 ${fmt(p.lo)}~${fmt(p.hi)} 밖으로 나가면(손절 거리의 절반) 쫓아가지 말고 넘기세요.`);return out}
@@ -267,6 +300,7 @@ const HELP=`손익비 계산기 길게 학습 (페이지와 같은 계산법)
   --sym     바이낸스 종목, 쉼표로 여러 개 (기본 BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT)
   --tf      시간 단위, 쉼표로 (15m,1h,4h,1d 중, 기본 넷 다)
   --fee     한 번 사고팔 때 수수료 % (기본 0.1, 페이지의 수수료 칸과 같게)
+  --slip    손절이 시장가로 나갈 때 밀리는 % (기본 0.05, 학습 비용에 넣어요)
   --years   몇 년치 받을지 (기본: 15분 1년, 1시간·4시간 3년, 1일 최대)
   --out     결과 파일 (기본: 종목 하나면 rrc_learn_<종목>.json, 여러 개면 rrc_learn_all.json, 있으면 합쳐서 저장)
   --cache   받은 캔들 저장 폴더 (기본 rrc_cache), --offline 이면 저장된 캔들만 씀
@@ -281,7 +315,7 @@ const HELP=`손익비 계산기 길게 학습 (페이지와 같은 계산법)
   --phone   --deep 과 같이 쓰면 15분봉은 최근 2년만 받아요 (휴대폰 메모리용)
             --watch 는 비트코인 학습 결과가 30일 넘으면 저절로 --deep --phone 으로 다시 학습해요
             (--relearn-days 날수로 바꾸기, --no-relearn 이면 안 함). 통과한 조건이 없어도 꺼지지 않고 기다려요.
-  --update  새 버전이 있으면 받아서 바꿔요 (--watch 는 켤 때와 6시간마다 저절로 확인해요, 끄려면 --no-update)
+  --update  새 버전이 있으면 받아서 바꿔요 (--watch 는 켤 때와 2시간마다 저절로 확인하고, 새 전략이 들어 있으면 바로 다시 학습해요, 끄려면 --no-update)
   --compare 큰 시간 단위 추세 필터를 넣기 전과 후의 최근 기간 성과를 같이 보여 줘요
 결과 파일은 페이지의 "학습 결과 옮기기"에서 파일 고르기나 붙여넣기로 불러와요.
 주문이나 거래소 계정 연결은 하지 않아요. 공개 시세만 받아요.`;
@@ -293,7 +327,7 @@ for(const d of['L','S']){const s=it.sides[d],nm=d==='L'?'롱':'숏';if(!s.ok){ou
 out.push(`  ${nm}: 시험 ${s.tested}개 중 ${s.survived}개 살아남음 · 다음 조각 평균 기대값 ${s.sel.map(q=>sgn(q.ev)).join(' / ')}`);
 if(s.hold&&!s.hold.n)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 못 함 (앞부분만으로 ${s.hold.survived?'살아남은 조건이 그 기간에 안 맞음':'살아남은 조건 없음'}) → 페이지 판정에 안 씀`);else if(s.hold)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 ${s.hold.n}번, 승률 ${(s.hold.wr*100).toFixed(0)}%, 기대값 ${sgn(s.hold.ev)}${holdPass(s.hold)?' → 통과, 페이지 판정에 씀':s.hold.n>=HOLD_N&&s.hold.ev>0?' → +0.1R 미만이라 페이지 판정에 안 씀':' → 페이지 판정에 안 씀'}`);
 if(s.strict)out.push(`  ${nm}: 깐깐한 기준(기간 ${s.lk}개로 나눔 + 상승장·하락장·횡보장 각각 플러스)`);if(s.hold&&s.hold.mk)out.push(`  ${nm}: 최근 기간 시장별 ${mkTxt(s.hold.mk)}`);
-for(const x of s.list.slice(0,3))out.push(`    · ${x.cb.join('+')}${x.reg?' ['+x.reg+']':''} ATR×${x.sk} ${x.rr?'1:'+x.rr:'추세따라가기'} 확인 ${x.oos.n}번 ${(x.oos.wr*100).toFixed(0)}% ${sgn(x.oos.ev)}`)}
+for(const x of s.list.slice(0,3))out.push(`    · ${x.cb.join('+')}${x.reg?' ['+x.reg+']':''} ATR×${x.sk} ${x.rr<0?'절반익절+1:'+(-x.rr):x.rr?'1:'+x.rr:'추세따라가기'} 확인 ${x.oos.n}번 ${(x.oos.wr*100).toFixed(0)}% ${sgn(x.oos.ev)}`)}
 return out.join('\n')}
 function mkTxt(m){return['up','down','side'].filter(t=>m[t]).map(t=>`${MKN[t]} ${m[t].n}번 ${sgn(m[t].ev)}`).join(' · ')||'-'}
 function cmpLine(d,c){const f=h=>h&&h.n?`${h.n}번, 승률 ${(h.wr*100).toFixed(0)}%, 기대값 ${sgn(h.ev)}`:'거래 없음';return`  ${d==='L'?'롱':'숏'} 추세 필터 비교 (최근 기간, 학습에 안 쓴 부분): 필터 전 ${f(c.before)} → 필터 후 ${f(c.after)}`}
@@ -304,21 +338,23 @@ if(a.check){const f=String(a.check);let j;try{j=JSON.parse(fs.readFileSync(f,'ut
 const items=j&&j.app==='rrc-learn'&&Array.isArray(j.items)?j.items:[];const ok=items.map(lrnValid).filter(Boolean);console.log(`페이지가 불러올 수 있는 항목 ${ok.length}/${items.length}개 · 계산법 ${ok.every(x=>sameLogic(x.logic))?'지금 페이지와 같음':'다른 버전 섞임'}`);for(const it of ok)console.log(summary(it));if(ok.length!==items.length)process.exitCode=1;return}
 const syms=String(a.sym||(a.deep?'BTCUSDT':'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT')).toUpperCase().split(',').map(x=>x.trim()).filter(Boolean);if(!syms.length||!syms.every(x=>/^[A-Z0-9_.-]{2,20}$/.test(x))){console.log('종목 이름이 이상해요.');process.exitCode=1;return}
 const tfs=String(a.tf||'15m,1h,4h,1d').split(',').map(x=>x.trim()).filter(x=>TF_MS[x]);if(!tfs.length){console.log('시간 단위는 15m,1h,4h,1d 중에서 골라 주세요.');process.exitCode=1;return}
-const fee=(a.fee!=null&&isFinite(+a.fee)?+a.fee:0.1)/100;const out=String(a.out||(a.deep?'rrc_learn_all.json':syms.length===1?`rrc_learn_${syms[0]}.json`:'rrc_learn_all.json'));const cache=String(a.cache||'rrc_cache');fs.mkdirSync(cache,{recursive:true});
+const slip=(a.slip!=null&&isFinite(+a.slip)&&+a.slip>=0&&+a.slip<1?+a.slip:0.05)/100;const fee=(a.fee!=null&&isFinite(+a.fee)?+a.fee:0.1)/100+slip/2;const out=String(a.out||(a.deep?'rrc_learn_all.json':syms.length===1?`rrc_learn_${syms[0]}.json`:'rrc_learn_all.json'));const cache=String(a.cache||'rrc_cache');fs.mkdirSync(cache,{recursive:true});
 const hosts=a.host?[String(a.host)]:BHOSTS;const FIRST=Date.UTC(2017,7,14);const pagesFor=tf=>a.deep&&!a.years?(a.phone&&tf==='15m'?Math.ceil(2*365*864e5/TF_MS[tf]/1000):Math.ceil((Date.now()-FIRST)/TF_MS[tf]/1000)+1):a.years?Math.max(1,Math.min(150,Math.ceil(+a.years*365*864e5/TF_MS[tf]/1000))):LPAGES[tf];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 // network hiccups and rate limits: try again a few times before giving up
 const fetchFn=async u=>{let last;for(let t=0;t<6;t++){if(t){const ms=Math.min(30000,2000*2**(t-1));process.stdout.write(`\n  연결이 끊겨서 ${Math.round(ms/1000)}초 뒤 다시 받아요 (${t}/5)   `);await wait(ms)}
 try{const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(r.status===429||r.status===418||r.status>=500){last=new Error('HTTP '+r.status);continue}return r}catch(e){last=e}}throw last};
 if(a.watch){await watchMain(a,fetchFn,hosts,wait);return}
+const fhosts=a.host?[String(a.host)]:FHOSTS;
+async function funding(sym){const f=path.join(cache,`${sym}_funding.json`);if(a.offline){return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):null}let v=null;try{v=await fetchFunding(fetchFn,sym,FUND_FROM,fhosts)}catch(e){}if(v){fs.writeFileSync(f,JSON.stringify(v));console.log(`  펀딩비 기록 ${v.length}개 받음`)}else console.log('  펀딩비 기록을 못 받아서 펀딩비 조건은 빼고 해요.');return v}
 async function candles(sym,tf,pages){const f=path.join(cache,`${sym}_${tf}_${pages}.json`);if(a.offline){if(!fs.existsSync(f))throw new Error(`저장된 캔들이 없어요: ${f}`);return JSON.parse(fs.readFileSync(f,'utf8'))}
 const k=await fetchLongWith(fetchFn,sym,tf,pages,(p,P)=>process.stdout.write(`\r  ${tf} 캔들 받는 중 ${p}/${P}   `),null,hosts);process.stdout.write('\n');fs.writeFileSync(f,JSON.stringify(k));return k}
-const cmpsAll=new Map();const items=new Map(readItems(out).map(x=>[x.sym+'|'+x.tf,x]));const done=[];console.log(`계산법 ${LOGIC_ID} · ${syms.join(',')} · ${tfs.join(',')} · 수수료 ${(fee*100).toFixed(2)}%`);
-for(const sym of syms){console.log(`\n========== ${sym} ==========`);
+const cmpsAll=new Map();const items=new Map(readItems(out).map(x=>[x.sym+'|'+x.tf,x]));const done=[];console.log(`계산법 ${LOGIC_ID} · ${syms.join(',')} · ${tfs.join(',')} · 수수료 ${((fee-slip/2)*100).toFixed(3)}% + 슬리피지 ${(slip*100).toFixed(2)}%`);
+for(const sym of syms){console.log(`\n========== ${sym} ==========`);const fund=await funding(sym);
 for(const tf of tfs){const t0=Date.now();console.log(`\n[${sym} ${tfLabel[tf]}봉]`);let k;try{k=await candles(sym,tf,pagesFor(tf))}catch(e){if(e.bad){console.log(`  ${e.message} 이 종목은 건너뛰어요.`);break}throw e}let htf=null;const ht=HTF[tf];
 if(ht){try{htf={tf:ht,k:await candles(sym,ht,Math.ceil(pagesFor(tf)*TF_MS[tf]/TF_MS[ht])+1)}}catch(e){console.log(`  큰 시간 단위 ${ht}를 못 받아서 빼고 해요: ${e.message}`)}}
 if(k.length<1200){console.log(`  캔들이 ${k.length}개라 부족해요. 건너뛰어요.`);continue}
-const A=analyze(k,htf,tf);const lo=a.deep?{lk:8,mk:mkType(k,tf),cmp:true,tf}:a.compare?{cmp:true,tf}:{};const sides={};for(const d of['L','S']){const g=learnFullGen(k,A,fee,d,lo);let r,last=0;for(;;){r=g.next();if(r.done)break;const pc=Math.floor(r.value*20);if(pc!==last){last=pc;process.stdout.write(`\r  ${d==='L'?'롱':'숏'} 조건 시험 ${pc*5}%   `)}}process.stdout.write('\n');sides[d]=r.value}
+if(fund)k.fund=fund;const A=analyze(k,htf,tf);const lo=a.deep?{lk:8,mk:mkType(k,tf),cmp:true,tf}:a.compare?{cmp:true,tf}:{};const sides={};for(const d of['L','S']){const g=learnFullGen(k,A,fee,d,lo);let r,last=0;for(;;){r=g.next();if(r.done)break;const pc=Math.floor(r.value*20);if(pc!==last){last=pc;process.stdout.write(`\r  ${d==='L'?'롱':'숏'} 조건 시험 ${pc*5}%   `)}}process.stdout.write('\n');sides[d]=r.value}
 const it=lrnItem(sym,tf,fee,k,A,sides);const cmps={L:sides.L&&sides.L.cmp,S:sides.S&&sides.S.cmp};if(!it){console.log('  결과 모양이 이상해서 저장하지 않았어요.');continue}items.set(sym+'|'+tf,it);done.push(it);for(const d of['L','S'])if(cmps[d])cmpsAll.set(sym+'|'+tf+'|'+d,cmps[d]);
 const i=k.length-1;const now=['L','S'].map(d=>{const p=learnedPick(it.sides[d],A,i);return`${d==='L'?'롱':'숏'} ${p.state==='good'?`맞음(${p.best.cb.join('+')}, 확인 ${p.best.te.n}번 ${sgn(p.best.te.ev)})`:p.holdBad?'최근 따로 시험 +0.1R 미만이라 안 씀':p.holdThin?'최근 따로 시험 표본 부족이라 안 씀':'맞는 조건 없음'}`}).join(' · ');
 console.log(summary(it));for(const d of['L','S'])if(cmps[d])console.log(cmpLine(d,cmps[d]));console.log(`  마지막 마감 캔들 기준 지금: ${now}`);console.log(`  걸린 시간 ${((Date.now()-t0)/1000).toFixed(1)}초`);
@@ -333,18 +369,18 @@ async function watchMain(a,fetchFn,hosts,wait){const crypto=require('crypto');co
 const autoUpd=!a.once&&!a.test&&!a.offline&&!a['no-update'];if(autoUpd&&await selfUpdate(a,true)){console.log('새 버전으로 다시 켤게요.');relaunch()}let updAt=Date.now();
 const inF=String(a.in||'rrc_learn_all.json');const conf='rrc_watch.json';let cf={};try{cf=JSON.parse(fs.readFileSync(conf,'utf8'))||{}}catch(e){}
 if(a['new-topic']||typeof cf.topic!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(cf.topic)){cf.topic='rrc-'+crypto.randomBytes(8).toString('hex');fs.writeFileSync(conf,JSON.stringify(cf))}
-const topic=cf.topic,base=String(a['push-url']||'https://ntfy.sh').replace(/\/+$/,''),fee=(a.fee!=null&&isFinite(+a.fee)?+a.fee:0.1)/100;
+const topic=cf.topic,base=String(a['push-url']||'https://ntfy.sh').replace(/\/+$/,''),fee=(a.fee!=null&&isFinite(+a.fee)?+a.fee:0.1)/100+(a.slip!=null&&isFinite(+a.slip)&&+a.slip>=0&&+a.slip<1?+a.slip:0.05)/200;
 const push=async(title,message,priority=4,tags=[])=>{for(let t=0;t<3;t++){try{const r=await fetch(base+'/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,title,message,priority,tags}),signal:AbortSignal.timeout(15000)});if(r.ok)return true}catch(e){}await wait(3000)}console.log('  휴대폰 알림을 못 보냈어요 (인터넷 연결 확인).');return false};
 const tz=a.tz?String(a.tz):(Intl.DateTimeFormat().resolvedOptions().timeZone==='UTC'&&!process.env.TZ?'Asia/Taipei':undefined);const hm=()=>new Date().toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit',timeZone:tz});const tfm=t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:tz});
 console.log(`\n휴대폰 알림 이름: ${topic}\n휴대폰 ntfy 앱에서 + 를 누르고 이 이름을 그대로 넣어 구독하세요. (이 이름을 아는 사람은 알림을 볼 수 있으니 남에게 알려 주지 마세요.)`);
 if(a.test){const ok=await push('손익비 계산기 알림 시험','이 알림이 보이면 연결된 거예요.',3,['white_check_mark']);console.log(ok?'시험 알림을 보냈어요. 휴대폰에 왔는지 보세요.':'');return}
 const rlDays=a['no-relearn']?0:(a['relearn-days']!=null&&isFinite(+a['relearn-days'])?+a['relearn-days']:30);const rlOn=rlDays>0&&!a.once&&!a.offline&&!a.in;
-const stale=its=>{const b=its.filter(x=>x.sym==='BTCUSDT');return !b.length||Date.now()-Math.max(...b.map(x=>x.at||0))>rlDays*864e5};
-const relearn=async(why)=>{console.log(`\n${why} 비트코인을 다시 학습할게요 (--deep, 휴대폰용: 15분봉은 최근 2년). 몇 분 걸려요. 그동안 알림은 잠깐 쉬어요.`);await push('손익비 계산기 다시 학습 중',`${why} 끝나면 알려 드려요.`,2,['hourglass']);
-const r=require('child_process').spawnSync(process.execPath,[__filename,'--deep','--phone','--out',inF,...(a.fee!=null?['--fee',String(a.fee)]:[]),...(a.host?['--host',String(a.host)]:[]),...(a.cache?['--cache',String(a.cache)]:[])],{stdio:'inherit'});const its=readItems(inF);
+const newer=its=>its.filter(x=>x.sym==='BTCUSDT').some(x=>(x.sv||1)<STRAT_V);const stale=its=>{const b=its.filter(x=>x.sym==='BTCUSDT');return !b.length||newer(its)||Date.now()-Math.max(...b.map(x=>x.at||0))>rlDays*864e5};const why0=its=>!its.length?'학습 결과가 없어서':newer(its)?'새 전략(펀딩비·시간대·변동성·절반 익절)이 추가돼서':`학습한 지 ${rlDays}일이 지나서`;
+const relearn=async(why)=>{console.log(`\n${why} 비트코인을 다시 학습할게요 (--deep, 휴대폰용: 15분봉은 최근 2년). 몇 분 걸려요. 그동안 알림은 잠깐 쉬어요.`);await push('손익비 계산기 다시 학습 중',`${why} 다시 학습하고 있어요. 끝나면 알려 드려요.`,2,['hourglass']);
+const r=require('child_process').spawnSync(process.execPath,[__filename,'--deep','--phone','--out',inF,...(a.fee!=null?['--fee',String(a.fee)]:[]),...(a.slip!=null?['--slip',String(a.slip)]:[]),...(a.host?['--host',String(a.host)]:[]),...(a.cache?['--cache',String(a.cache)]:[])],{stdio:'inherit'});const its=readItems(inF);
 const np=its.filter(x=>x.sym==='BTCUSDT').reduce((n,it)=>n+['L','S'].filter(d=>it.sides[d].ok&&holdPass(it.sides[d].hold)).length,0);
 await push('손익비 계산기 학습 끝',r.status===0?(np?`통과한 조건 ${np}개로 감시를 이어 가요.`:'통과한 조건이 없어요. 계속 쉬기이고, 통과한 조건이 생기면 알려 드려요.'):'학습이 중간에 멈췄어요. 6시간 뒤 다시 해 볼게요.',2,['white_check_mark']);return r.status===0};
-let items=readItems(inF);if(rlOn&&stale(items)){await relearn(items.length?`학습한 지 ${rlDays}일이 지나서`:'학습 결과가 없어서');items=readItems(inF)}
+let items=readItems(inF);if(rlOn&&stale(items)){await relearn(why0(items));items=readItems(inF)}
 if(!items.length){console.log(`\n학습 결과 파일이 없어요: ${path.resolve(inF)}\n먼저 node rrc_learn.js 로 학습하세요.`);process.exitCode=1;return}
 const only=a.sym===true||String(a.sym||'').toLowerCase()==='all'?null:String(a.sym||'BTC').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean).map(x=>/USDT$/.test(x)?x:x+'USDT');
 const W=items.filter(it=>(!only||only.includes(it.sym))&&['L','S'].some(d=>it.sides[d].ok&&holdPass(it.sides[d].hold)));
@@ -352,12 +388,13 @@ if(!W.length){console.log(`\n${only?only.join(', ')+'에는 ':'학습 결과에 
 if(items.some(it=>!sameLogic(it.logic)))console.log('\n주의: 학습 결과 중 지금 계산법과 다른 버전이 있어요. 학습을 다시 돌리는 걸 권해요.');
 const list=W.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`);console.log(`\n지켜볼 것 ${W.length}개: ${list.join(', ')}\n각 캔들이 끝날 때마다 확인해요. 이 창을 닫거나 컴퓨터가 잠들면 알림이 멈춰요. 끝내려면 Ctrl+C.`);
 const st=new Map(),due=new Map();
-async function check(it){const tf=it.tf,TF=TF_MS[tf];const k=await fetchLongWith(fetchFn,it.sym,tf,3,null,null,hosts);let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(fetchFn,it.sym,ht,1,null,null,hosts)}}catch(e){}}
+const FUC={};const fundNow=async sym=>{const c=FUC[sym];if(c&&Date.now()-c.at<30*60000)return c.v;let v=null;try{v=await fetchFunding(fetchFn,sym,Date.now()-120*864e5,a.host?[String(a.host)]:FHOSTS)}catch(e){}FUC[sym]={at:Date.now(),v};return v};
+async function check(it){const tf=it.tf,TF=TF_MS[tf];const k=await fetchLongWith(fetchFn,it.sym,tf,3,null,null,hosts);{const f=await fundNow(it.sym);if(f)k.fund=f}let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(fetchFn,it.sym,ht,1,null,null,hosts)}}catch(e){}}
 if(k.length<320)return null;const n=k.length-1,i=k[n].t+TF>Date.now()?n-1:n;const A=analyze(k,htf,tf);const rg=A.reg[i]||undefined;const P={};
 for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const ls=it.sides[d];if(ls&&ls.ok){const lp=learnedPick(ls,A,i);const hf=!!(lp.holdBad||lp.holdThin);if(lp.state==='good')p=lp;else if(p.state==='good')p={...p,state:'thin',miss:true,holdFail:hf};else p={...p,holdFail:hf}}P[d]=p}
 const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}
 function msg(it,r){const d=r.v.side,b=r.P[d].best,L=d==='L',e=r.k[r.n].c,a=r.A.atr[r.i];const lines=[];
-if(b&&a){lines.push(b.rr?`손익비 1:${b.rr}`:rrTxt(0,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
+if(b&&a){lines.push(b.rr>0?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
 const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:+a.lev||1});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(!(+a.cap>0))lines.push('수량은 계산기에서 확인하세요 (--cap 원금USDT 를 주면 여기서도 계산해요).');
 lines.push(r.v.text);if(it.tf==='15m')lines.push('15분봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.');if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('주문은 직접 하세요. 과거 결과라 앞으로를 보장하지 않아요.');return lines.join('\n')}
 let hb=null,cnt=0,fails=0;
@@ -370,6 +407,6 @@ if(side&&prev!==side){cnt++;process.stdout.write('\x07');const title=`${name} ${
 catch(e){fails++;console.log(`  ${hm()} ${it.sym} ${it.tf} 시세를 못 받았어요 (${e&&e.message||e}). 1분 뒤 다시 해요.`)}
 await wait(400)}
 const dt=new Date();const day=dt.toDateString();if(dt.getHours()>=9&&hb!==day){if(hb!==null)await push('손익비 계산기 감시 중',`어제부터 신호 ${cnt}번. 계속 지켜보고 있어요.`,1,['eyes']);hb=day;cnt=0}
-if(a.once)return;if(rlOn&&Date.now()-rlAt>6*3600e3){rlAt=Date.now();if(stale(readItems(inF))){if(await relearn(`학습한 지 ${rlDays}일이 지나서`))relaunch()}}if(autoUpd&&Date.now()-updAt>6*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}
+if(a.once)return;if(rlOn&&Date.now()-rlAt>6*3600e3){rlAt=Date.now();{const its=readItems(inF);if(stale(its)){if(await relearn(why0(its)))relaunch()}}}if(autoUpd&&Date.now()-updAt>2*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}
 
 main().catch(e=>{console.log('\n멈췄어요: '+(e&&e.message||e)+(e&&e.bad?'':'\n인터넷 연결이나 바이낸스 접속을 확인해 주세요.'));process.exitCode=1});

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 931407ea21
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 1190004920
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -37,7 +37,7 @@ const adx=adxCalc(k),atrM=sma(atr.map(x=>x==null?NaN:x),100).map(x=>x==null||isN
 const A={c,v,r,m7,m25,m99,e20,e50,va,atr,pv,macd,sig,hist,bbm,bbU,bbL,K:st.K,D:st.D,obv,obvM,htfUp,hasHtf:htfUp.some(x=>x!=null),adx,atrM,bbw,reg,tsF,tsS,m200,r2,tsLen:[tf1,tf2]};A.bwr=bbw.map((_,i)=>bbwRank(A,i));
 A.hasSes=!!TF_MS[tf]&&TF_MS[tf]<864e5;A.tfMs=TF_MS[tf]||0;A.fund=new Array(n).fill(null);A.fundP=new Array(n).fill(null);
 const fu=Array.isArray(k.fund)?k.fund:null;if(fu&&fu.length>100&&TF_MS[tf]){const fp=fu.map((x,j)=>{if(j<90)return null;let lo=0,m=0;for(let q=Math.max(0,j-270);q<j;q++){m++;if(fu[q][1]<x[1])lo++}return lo/m});let j=-1;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j+1<fu.length&&fu[j+1][0]<=ct)j++;if(j>=0&&ct-fu[j][0]<12*36e5){A.fund[i]=fu[j][1];A.fundP[i]=fp[j]}}}
-A.hasFund=A.fundP.some(x=>x!=null);A.cf=null;if(A.hasFund){const cf=new Float64Array(n);let j=0,acc=0;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j<fu.length&&fu[j][0]<=ct){acc+=fu[j][1];j++}cf[i]=acc}A.cf=cf}A.F=features(k,A);return A}
+A.hasFund=A.fundP.some(x=>x!=null);A.cf=null;if(A.hasFund){const cf=new Float64Array(n);let j=0,acc=0;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j<fu.length&&fu[j][0]<=ct){acc+=fu[j][1];j++}cf[i]=acc}A.cf=cf}A.F=features(k,A);Object.defineProperty(A,'k',{value:k,enumerable:false,configurable:true});return A}
 const FEATS=[
 ['rsi30','RSI 30 아래 (많이 떨어짐)'],
 ['rsi40','RSI 40 아래'],
@@ -148,9 +148,23 @@ const st=Math.pow(10,Math.floor(Math.log10(e))-2)*5;if(st>0){const R=L?Math.ceil
 d[i]=Math.min(3,Math.max(0.4,Math.abs(e-edge)/a))}
 if(!m){m={};CF_MEMO.set(A,m)}m[key]=d;return d}
 const skAt=(o,i)=>o.d?o.d[i]:o.sk;
+// Fibonacci extension targets (rr code 101 = 1.272, 102 = 1.618 of the last finished swing leg), used with the confluence stop only.
+// The leg is the last confirmed swing low -> swing high (long; mirrored for short) that finished within 60 bars. No leg, or a target
+// closer than 1R or further than 5R from the entry: no trade on that bar.
+const FXR=[101,102],isFx=rr=>rr>100,fxExt=rr=>rr===101?1.272:1.618,FX_MEMO=new WeakMap();
+function fibT(k,A,L,ext){const key=(L?'L':'S')+ext;let m=FX_MEMO.get(A);if(m&&m[key])return m[key];const n=k.length,t=new Float64Array(n).fill(NaN),P=L?A.pv.lo:A.pv.hi,Q=L?A.pv.hi:A.pv.lo;let pi=0,qi=0;const seen=[],seenQ=[];
+for(let i=1;i<n;i++){while(pi<P.length&&P[pi]+3<=i){seen.push(P[pi]);pi++}while(qi<Q.length&&Q[qi]+3<=i){seenQ.push(Q[qi]);qi++}
+const qe=seenQ.length?seenQ[seenQ.length-1]:-1;if(qe<0||i-qe>60)continue;let ps=-1;for(let j=seen.length-1;j>=0;j--)if(seen[j]<qe){ps=seen[j];break}if(ps<0)continue;
+const lo=L?k[ps].l:k[qe].l,hi=L?k[qe].h:k[ps].h;if(!(hi>lo))continue;t[i]=L?lo+ext*(hi-lo):hi-ext*(hi-lo)}
+if(!m){m={};FX_MEMO.set(A,m)}m[key]=t;return t}
+// prices of a plan at bar i for a strategy b (any stop/target code); rr = the real reward/risk of these prices, null when no target fits
+function planPx(k,A,i,b,L){const a=A.atr[i];if(!a)return null;const e=k[i].c,skv=b.sk===SKC?conflD(k,A,L)[i]:b.sk,dist=skv*a,s=L?e-dist:e+dist;
+if(isFx(b.rr)){const T=fibT(k,A,L,fxExt(b.rr))[i],rr=(L?T-e:e-T)/dist;if(!(rr>=1&&rr<=5))return{e,s,t:L?e+2*dist:e-2*dist,dist,rr:null,skv};return{e,s,t:T,dist,rr,skv}}
+const rm=Math.abs(b.rr)||3;return{e,s,t:L?e+rm*dist:e-rm*dist,dist,rr:b.rr>0?b.rr:null,skv}}
 function feeOf(o,k,A,fee,feeRs){if(!o.d)return feeRs[STOPS.indexOf(o.sk)];if(o._fr&&o._frf===fee)return o._fr;const n=k.length,a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=A.atr[i]?2*fee*k[i].c/(o.d[i]*A.atr[i]):0;o._fr=a;o._frf=fee;return a}
 function outcomes(k,A,dir='L',opts={}){const n=k.length,P=[],L=dir!=='S';for(const sk of STOPS)for(const rr of RRS){const res=new Int8Array(n),ex=new Int32Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,sp=L?e-sk*a:e+sk*a,tp=L?e+rr*sk*a:e-rr*sk*a;let j=i+1,r=0;for(;j<n&&j<=i+H;j++){if(L?k[j].l<=sp:k[j].h>=sp){r=-1;break}if(L?k[j].h>=tp:k[j].l<=tp){r=1;break}}res[i]=r;ex[i]=r?j:i+1}P.push({sk,rr,res,ex})}
-{const D=conflD(k,A,L);for(const rr of RRS){const res=new Int8Array(n),ex=new Int32Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,dd=D[i]*a,sp=L?e-dd:e+dd,tp=L?e+rr*dd:e-rr*dd;let j=i+1,r=0;for(;j<n&&j<=i+H;j++){if(L?k[j].l<=sp:k[j].h>=sp){r=-1;break}if(L?k[j].h>=tp:k[j].l<=tp){r=1;break}}res[i]=r;ex[i]=r?j:i+1}P.push({sk:SKC,rr,res,ex,d:D})}}
+{const D=conflD(k,A,L);for(const rr of RRS){const res=new Int8Array(n),ex=new Int32Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,dd=D[i]*a,sp=L?e-dd:e+dd,tp=L?e+rr*dd:e-rr*dd;let j=i+1,r=0;for(;j<n&&j<=i+H;j++){if(L?k[j].l<=sp:k[j].h>=sp){r=-1;break}if(L?k[j].h>=tp:k[j].l<=tp){r=1;break}}res[i]=r;ex[i]=r?j:i+1}P.push({sk:SKC,rr,res,ex,d:D})}
+for(const rr of FXR){const T=fibT(k,A,L,fxExt(rr)),res=new Int8Array(n),ex=new Int32Array(n),rv=new Float64Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null||!(T[i]>0)){ex[i]=i+1;continue}const e=k[i].c,dd=D[i]*a,sp=L?e-dd:e+dd,tp=T[i],R0=(L?tp-e:e-tp)/dd;if(!(R0>=1&&R0<=5)){ex[i]=i+1;continue}let j=i+1,r=0;for(;j<n&&j<=i+H;j++){if(L?k[j].l<=sp:k[j].h>=sp){r=-1;break}if(L?k[j].h>=tp:k[j].l<=tp){r=1;break}}res[i]=r;ex[i]=r?j:i+1;rv[i]=r>0?R0:-1}P.push({sk:SKC,rr,res,ex,rv,d:D})}}
 // trend following: no target, stop trails the best price since entry by the same ATR distance; time exit after TRH bars
 if(opts.trail)for(const sk of STOPS){const res=new Int8Array(n),ex=new Int32Array(n),rv=new Float64Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,r=sk*a;let st=L?e-r:e+r,bx=e,j=i+1,x=null;
 for(;j<n&&j<=i+TRH;j++){const b=k[j];if(L?b.l<=st:b.h>=st){x=L?Math.min(st,b.o):Math.max(st,b.o);break}if(L){if(b.h>bx)bx=b.h;st=Math.max(st,bx-r)}else{if(b.l<bx)bx=b.l;st=Math.min(st,bx+r)}}
@@ -216,17 +230,17 @@ if(opts.cmp){const tid=trendId(A,dir,opts.tf);const fl=part.list.map(c=>({...c,c
 function trendId(A,dir,tf){const L=dir!=='S';return A.hasHtf?(L?'htf':'htfS'):(L?'aboveE50':'belowE50')}
 function learnRun(k,A,fee,dir){const g=learnFullGen(k,A,fee,dir);let r;do{r=g.next()}while(!r.done);return r.value}
 // a learned side is used only when the recent period it never saw had 20+ trades and averaged +0.1R or more
-const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=3;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
-function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i]));if(!now.length)return{state:'none',learnedOnly:true};
+const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=4;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
+function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
-const rrTxt=(rr,sk,dir)=>rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='931407ea21';
+const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
+const LOGIC_ID='1190004920';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];
-for(const x of s.list){if(!x||!Array.isArray(x.cb)||!x.cb.length||x.cb.length>3||!x.cb.every(id=>ids.has(id)))return null;if(!(x.reg==null||x.reg==='trend'||x.reg==='range'))return null;if(x.sk===SKC?!RRS.includes(x.rr):(!STOPS.includes(x.sk)||!(x.rr===0||RRS.includes(x.rr)||x.rr===-2||x.rr===-3)))return null;
+for(const x of s.list){if(!x||!Array.isArray(x.cb)||!x.cb.length||x.cb.length>3||!x.cb.every(id=>ids.has(id)))return null;if(!(x.reg==null||x.reg==='trend'||x.reg==='range'))return null;if(x.sk===SKC?!(RRS.includes(x.rr)||FXR.includes(x.rr)):(!STOPS.includes(x.sk)||!(x.rr===0||RRS.includes(x.rr)||x.rr===-2||x.rr===-3)))return null;
 const o=x.oos,a=x.all;if(!o||!a||![o.n,o.w,o.l,o.wr,o.ev,a.n,a.wr,a.ev,x.score].every(fin))return null;if(!Array.isArray(x.win)||x.win.length>8)return null;
 const win=x.win.map(w=>Array.isArray(w)&&fin(w[0])?[w[0],fin(w[1])?w[1]:null]:[0,null]);
 const mk=mkValid(x.mk);list.push({cb:x.cb.slice(),reg:x.reg||null,sk:x.sk,rr:x.rr,score:x.score,oos:{n:o.n,w:o.w,l:o.l,wr:o.wr,ev:o.ev},all:{n:a.n,wr:a.wr,ev:a.ev},win,...(mk?{mk}:{})})}
@@ -277,11 +291,11 @@ const liqFirst=liq!=null&&(L?liq>=s:liq<=s);const liqNear=liq!=null&&!liqFirst&&
 return{rr,qty,cut,notional,margin,loss,gain,liq,liqFirst,liqNear,lossPct:margin?loss/margin*100:null,gainPct:margin?gain/margin*100:null,stopPct:risk/e*100,tgtPct:reward/e*100}}
 const matchesNow=(A,cb,i)=>cb.every(id=>A.F[id][i]);
 // limit-order guide: values to copy into the exchange app by hand (no order is placed here)
-function orderPlan(k,A,i,b,dir,tf,o={}){const a=A.atr[i];if(!b||!a)return null;const L=dir!=='S',e=k[i].c,skv=b.sk===SKC?conflD(k,A,L)[i]:b.sk,s=L?e-skv*a:e+skv*a,dist=Math.abs(e-s),rr=Math.abs(b.rr)||3,t=L?e+rr*dist:e-rr*dist,t1=b.rr<0?(L?e+dist:e-dist):null,cur=k[k.length-1].c;
+function orderPlan(k,A,i,b,dir,tf,o={}){const a=A.atr[i];if(!b||!a)return null;const L=dir!=='S',PX=planPx(k,A,i,b,L),e=PX.e,s=PX.s,dist=PX.dist,t=PX.t,t1=b.rr<0?(L?e+dist:e-dist):null,cur=k[k.length-1].c,fxMiss=isFx(b.rr)&&PX.rr==null;
 let qty=null;if(o.cap>0&&o.riskp>0){const P=position(dir,e,s,t,o.cap,o.riskp,o.fee||0,o.lev||1,o.mmr||0.005,false,o.slip||0);if(!P.bad)qty=P.qty}
-const until=k[i].t+2*TF_MS[tf];return{dir,e,s,t,t1,trail:!b.rr,qty,until,lo:e-dist/2,hi:e+dist/2,cur,skip:Math.abs(cur-e)>dist/2}}
+const until=k[i].t+2*TF_MS[tf];return{dir,e,s,t,t1,trail:!b.rr,fx:isFx(b.rr)?fxExt(b.rr):null,fxMiss,qty,until,lo:e-dist/2,hi:e+dist/2,cur,skip:Math.abs(cur-e)>dist/2}}
 function orderLines(p,tfmt,unit){if(!p)return[];const out=[`바이낸스 앱에 적을 값: 지정가 ${fmt(p.e)} · 손절(SL) ${fmt(p.s)} · 익절(TP) ${fmt(p.t)}${p.trail?' (참고값)':''}${p.qty?` · 수량 ${p.qty} ${unit||''}`.trimEnd():''}`];if(p.t1!=null)out.push(`${fmt(p.t1)}(1R)에 닿으면 수량 절반을 익절하고 손절을 진입가 ${fmt(p.e)}로 옮기세요. 나머지 절반은 ${fmt(p.t)}까지 둬요.`);
-if(p.trail)out.push('추세 따라가기 신호라 익절은 참고값이에요. 가격이 유리하게 가면 손절선을 같이 옮겨 주세요.');
+if(p.trail)out.push('추세 따라가기 신호라 익절은 참고값이에요. 가격이 유리하게 가면 손절선을 같이 옮겨 주세요.');if(p.fx)out.push(p.fxMiss?`지금은 맞는 피보나치 ${p.fx} 확장 자리가 없어서 익절을 1:2로 넣었어요. 학습은 그 자리가 있을 때만 시험했으니 이번엔 넘기는 걸 권해요.`:`익절은 직전 파동의 피보나치 ${p.fx} 확장 자리예요.`);
 out.push(`신호는 ${tfmt(p.until)}(다음 캔들 마감)까지만 써요. 그때까지 체결 안 되면 주문을 취소하세요.`);
 out.push(p.skip?`지금 가격 ${fmt(p.cur)}이 진입가에서 손절 거리의 절반 넘게 벗어났어요. 쫓아가지 말고 이번 신호는 넘기세요.`:`지금 가격이 ${fmt(p.lo)}~${fmt(p.hi)} 밖으로 나가면(손절 거리의 절반) 쫓아가지 말고 넘기세요.`);return out}
 const rsiBucket=v=>v==null?null:v<30?0:v<45?1:v<55?2:v<70?3:4;
@@ -348,7 +362,7 @@ for(const d of['L','S']){const s=it.sides[d],nm=d==='L'?'롱':'숏';if(!s.ok){ou
 out.push(`  ${nm}: 시험 ${s.tested}개 중 ${s.survived}개 살아남음 · 다음 조각 평균 기대값 ${s.sel.map(q=>sgn(q.ev)).join(' / ')}`);
 if(s.hold&&!s.hold.n)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 못 함 (앞부분만으로 ${s.hold.survived?'살아남은 조건이 그 기간에 안 맞음':'살아남은 조건 없음'}) → 페이지 판정에 안 씀`);else if(s.hold)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 ${s.hold.n}번, 승률 ${(s.hold.wr*100).toFixed(0)}%, 기대값 ${sgn(s.hold.ev)}${holdPass(s.hold)?' → 통과, 페이지 판정에 씀':s.hold.n>=HOLD_N&&s.hold.ev>0?' → +0.1R 미만이라 페이지 판정에 안 씀':' → 페이지 판정에 안 씀'}`);
 if(s.strict)out.push(`  ${nm}: 깐깐한 기준(기간 ${s.lk}개로 나눔 + 상승장·하락장·횡보장 각각 플러스)`);if(s.hold&&s.hold.mk)out.push(`  ${nm}: 최근 기간 시장별 ${mkTxt(s.hold.mk)}`);
-for(const x of s.list.slice(0,3))out.push(`    · ${x.cb.join('+')}${x.reg?' ['+x.reg+']':''} ${x.sk===SKC?'근거겹침':'ATR×'+x.sk} ${x.rr<0?'절반익절+1:'+(-x.rr):x.rr?'1:'+x.rr:'추세따라가기'} 확인 ${x.oos.n}번 ${(x.oos.wr*100).toFixed(0)}% ${sgn(x.oos.ev)}`)}
+for(const x of s.list.slice(0,3))out.push(`    · ${x.cb.join('+')}${x.reg?' ['+x.reg+']':''} ${x.sk===SKC?'근거겹침':'ATR×'+x.sk} ${isFx(x.rr)?'피보확장'+fxExt(x.rr):x.rr<0?'절반익절+1:'+(-x.rr):x.rr?'1:'+x.rr:'추세따라가기'} 확인 ${x.oos.n}번 ${(x.oos.wr*100).toFixed(0)}% ${sgn(x.oos.ev)}`)}
 return out.join('\n')}
 function mkTxt(m){return['up','down','side'].filter(t=>m[t]).map(t=>`${MKN[t]} ${m[t].n}번 ${sgn(m[t].ev)}`).join(' · ')||'-'}
 function cmpLine(d,c){const f=h=>h&&h.n?`${h.n}번, 승률 ${(h.wr*100).toFixed(0)}%, 기대값 ${sgn(h.ev)}`:'거래 없음';return`  ${d==='L'?'롱':'숏'} 추세 필터 비교 (최근 기간, 학습에 안 쓴 부분): 필터 전 ${f(c.before)} → 필터 후 ${f(c.after)}`}
@@ -416,7 +430,7 @@ if(k.length<320)return null;const n=k.length-1,i=k[n].t+TF>Date.now()?n-1:n;cons
 for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const ls=it.sides[d];if(ls&&ls.ok){const lp=learnedPick(ls,A,i);const hf=!!(lp.holdBad||lp.holdThin);if(lp.state==='good')p=lp;else if(p.state==='good')p={...p,state:'thin',miss:true,holdFail:hf};else p={...p,holdFail:hf}}P[d]=p}
 const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}
 function msg(it,r){const d=r.v.side,b=r.P[d].best,L=d==='L',e=r.k[r.n].c,atr0=r.A.atr[r.i];const lines=[];
-if(b&&atr0){lines.push(b.rr>0?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
+if(b&&atr0){lines.push(b.rr>0&&!isFx(b.rr)?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
 const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:Math.min(5,+a.lev||1)});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(op){const U=it.sym.replace(/USDT$/,''),px=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:x>=1?4:6)},qs=op.qty>0?(/^(BTC|ETH)/.test(it.sym)?(Math.floor(op.qty/0.001+1e-9)*0.001).toFixed(3):String(+(+op.qty).toPrecision(6))):null;lines.push('',`[바이낸스에 옮길 숫자] ${SN[d]} ${Math.min(5,Math.max(1,+a.lev||1))}배 격리`,`지정가 ${px(op.e)}`,`수량 ${qs||'계산기에서 확인'}${qs?' '+U:''}`,`손절가 ${px(op.s)}`,`익절가 ${px(op.t)}`);if(op.t1!=null)lines.push(`절반 익절 ${px(op.t1)}`);if(qs&&/^BTC/.test(it.sym)&&(+qs<0.001||+qs*op.e<100))lines.push('이 수량은 바이낸스 BTC 선물 최소 주문(보통 0.001 BTC, 100 USDT)보다 작아서 주문이 안 될 수 있어요.');lines.push('')}if(!(+a.cap>0))lines.push('수량도 알림에 넣으려면 한 번만 --cap 원금USDT 를 붙여 켜세요. 다음부터 기억해요.');
 lines.push(r.v.text);if(it.tf==='15m')lines.push('15분봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.');if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('주문은 직접 하세요. 과거 결과라 앞으로를 보장하지 않아요.');return lines.join('\n')}
 let hb=null,cnt=0,fails=0;

@@ -231,11 +231,14 @@ async function runReplay(){if(!S.K||S.busy){if(!S.K)toast('先載入一檔股票
 function renderRp(){const box=$('rpBox');box.textContent='';if(!S.code)return;const R=RPC[S.code];if(!R){box.append(el('p','note','還沒有模擬過這檔。按「開始模擬這檔」（大約 10~60 秒）。'));return}
  if(R.v!==E.ENGINE_V)box.append(el('p','err','規則更新過了，這是舊的模擬結果，建議重新模擬。'));
  box.append(el('p','note',`${S.code}：${ymd(R.from)} ~ ${ymd(R.to)}，本金 ${fmt(R.cap)} 元、每筆風險 ${R.riskp}%（在 ${ymd(R.at)} 模擬）。`));
- // 哪個買法最好（次數至少 20 次才算）
- let best=null;for(const m of['star2','star','all']){const x=R.modes[m];if(x.n>=20&&x.ret>0&&(!best||x.ev>R.modes[best].ev))best=m}
- const bx=el('div','rpbest'+(best?'':' bad'));bx.textContent=best?`這檔過去用「${MODEN[best]}」最好：勝率 ${pct(R.modes[best].wr)}、平均每次 ${sgR(R.modes[best].ev)}。`:'過去模擬沒有一種買法穩定賺錢（或次數太少）→ 這檔不建議買。';box.append(bx);
+ // 哪個買法最好：總報酬最高（至少 10 次、要賺錢）；一樣就選比較嚴格的
+ let best=null;for(const m of['star2','star','all']){const x=R.modes[m];if(x.n>=10&&x.ret>0&&(!best||x.ret>R.modes[best].ret+1e-9))best=m}
+ const B=best&&R.modes[best],yrsN=Math.max(1,(R.to-R.from)/(365.25*864e5));
+ const bx=el('div','rpbest'+(best?'':' bad'));bx.textContent=best?`這檔過去用「${MODEN[best]}」最好：${B.n} 次、勝率 ${pct(B.wr)}、平均每次 ${sgR(B.ev)}、總報酬 ${pct1(B.ret)}。`:'過去模擬沒有一種買法穩定賺錢（或次數太少）→ 這檔不建議買。';box.append(bx);
+ if(best&&B.n<20)box.append(el('p','note',`次數不到 20 次，參考就好。`));
+ if(best&&B.n/yrsN<3)box.append(el('p','note',`這檔平均一年只有 ${(B.n/yrsN).toFixed(1)} 次機會 → 一檔賺不多，要靠「我的最愛」放很多檔一起找訊號。`));
  const cur=$('buyMode').value||'star';const t=el('table'),hd=el('tr');for(const h of['買法','次數','勝率','平均','總報酬','最大回落','最多連虧'])hd.append(el('th','',h));t.append(hd);
- for(const m of['all','star','star2']){const x=R.modes[m];const tr=el('tr',m===cur?'sel':'');tr.append(el('td','',(m===cur?'👉 ':'')+MODEN[m]),el('td','',x.n+' 次'),el('td','',x.n?pct(x.wr):'-'),el('td',x.ev>0?'up':x.ev<0?'dn':'',x.n?sgR(x.ev):'-'),el('td',x.ret>0?'up':x.ret<0?'dn':'',pct1(x.ret)),el('td','dn',x.n?'-'+pct(x.dd):'-'),el('td','',x.n?x.maxStreak+' 次':'-'));t.append(tr)}box.append(t);
+ for(const m of['all','star','star2']){const x=R.modes[m];const tr=el('tr',m===cur?'sel':'');tr.append(el('td','',(m===cur?'👉 ':'')+MODEN[m]),el('td','',x.n+' 次'),el('td','',x.n?pct(x.wr):'-'),el('td',x.ev>0?'up':x.ev<0?'dn':'',x.n?sgR(x.ev):'-'),el('td',x.n?(x.ret>0?'up':x.ret<0?'dn':''):'',x.n?pct1(x.ret):'-'),el('td',x.n?'dn':'',x.n?'-'+pct(x.dd):'-'),el('td','',x.n?x.maxStreak+' 次':'-'));t.append(tr)}box.append(t);
  box.append(el('p','note','👉 是你在「設定」選的買法。勝率高的買法通常次數比較少。'));
  const X=R.modes[cur];const ys=Object.keys(X.yrs||{}).sort();if(ys.length){const d=el('details');d.append(el('summary','',`每年的結果（${MODEN[cur]}）`));const ty=el('table'),h2=el('tr');for(const h of['年','次數','勝率','合計'])h2.append(el('th','',h));ty.append(h2);for(const y of ys){const q=X.yrs[y],tr=el('tr');tr.append(el('td','',y),el('td','',q.n+' 次'),el('td','',pct(q.w/q.n)),el('td',q.R>=0?'up':'dn',sgR(q.R)));ty.append(tr)}d.append(ty);box.append(d)}
  if(X.last&&X.last.length){const d=el('details');d.append(el('summary','',`最近 ${X.last.length} 筆模擬交易（${MODEN[cur]}）`));const tt=el('table'),h3=el('tr');for(const h of['買進日','賣出日','結果','損益'])h3.append(el('th','',h));tt.append(h3);for(const q of X.last.slice().reverse()){const tr=el('tr');tr.append(el('td','',ymd(q.t)),el('td','',ymd(q.tx)),el('td',q.R>0?'up':'dn',`${sgR(q.R)}（${{stop:'停損',be:'保本',tgt:'到目標',time:'到期賣'}[q.x]||''}）`),el('td',q.pnl>=0?'up':'dn',fmt(q.pnl)+' 元'));tt.append(tr)}d.append(tt);box.append(d)}

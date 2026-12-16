@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 781e798c8a
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 931407ea21
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -129,7 +129,28 @@ const am=A.atrM[i],ai=A.atr[i];if(am&&ai){F.atrLo[i]=ai<0.8*am;F.atrHi[i]=ai>1.3
 const STOPS=[1,1.5,2,3],RRS=[1,1.5,2,3],H=200;
 // outcomes for each (stopK, rr): +1 target first, -1 stop first (or both same bar), 0 unresolved
 const TRH=300;
+// confluence stop ("근거 겹침", sk code SKC): per bar, the stop distance in ATR from levels that line up below (long) / above (short) the entry:
+// recent swing lows, the 100-bar low (bigger structure), high-volume price zones, the 0.618 retracement of the last leg; then kept off round numbers.
+// Uses only candles up to bar i. Falls back to the nearest swing (0.25 ATR beyond) or 1.5 ATR. Distance clipped to 0.4~3 ATR.
+const SKC=9,CF_MEMO=new WeakMap();
+function conflD(k,A,L){const key=L?'L':'S';let m=CF_MEMO.get(A);if(m&&m[key])return m[key];const n=k.length,d=new Float64Array(n).fill(1.5),P=L?A.pv.lo:A.pv.hi,Q=L?A.pv.hi:A.pv.lo;let nodes=[],pi=0,qi=0;const seen=[],seenQ=[];
+for(let i=1;i<n;i++){while(pi<P.length&&P[pi]+3<=i){seen.push(P[pi]);pi++}while(qi<Q.length&&Q[qi]+3<=i){seenQ.push(Q[qi]);qi++}
+if(i%12===0&&i>=120){const lo0=Math.min(...k.slice(i-120,i).map(b=>b.l)),hi0=Math.max(...k.slice(i-120,i).map(b=>b.h)),B=30,w=(hi0-lo0)/B||1,h=new Float64Array(B);for(let j=i-120;j<i;j++){const b=k[j],tp=(b.h+b.l+b.c)/3;h[Math.min(B-1,Math.max(0,Math.floor((tp-lo0)/w)))]+=b.v||0}const mv=h.reduce((x,y)=>x+y,0)/B;nodes=[];for(let q=0;q<B;q++)if(mv>0&&h[q]>=1.5*mv)nodes.push(lo0+(q+0.5)*w)}
+const a=A.atr[i];if(!a||i<60)continue;const e=k[i].c,inR=x=>L?(x<=e-0.4*a&&x>=e-3*a):(x>=e+0.4*a&&x<=e+3*a),lv=[];
+for(let t=seen.length-1;t>=0&&i-seen[t]<=40;t--){const x=L?k[seen[t]].l:k[seen[t]].h;if(inR(x))lv.push([x,'pv'])}
+{let x=L?Infinity:-Infinity;for(let j=Math.max(0,i-100);j<i;j++)x=L?Math.min(x,k[j].l):Math.max(x,k[j].h);if(inR(x))lv.push([x,'big'])}
+for(const x of nodes)if(inR(x))lv.push([x,'vol']);
+{const qe=seenQ.length?seenQ[seenQ.length-1]:-1;let ps=-1;for(let t=seen.length-1;t>=0;t--)if(seen[t]<qe){ps=seen[t];break}if(qe>=0&&ps>=0&&i-qe<=60){const lo=L?k[ps].l:k[qe].l,hi=L?k[qe].h:k[ps].h,x=L?hi-0.618*(hi-lo):lo+0.618*(hi-lo);if(hi>lo&&inR(x))lv.push([x,'fib'])}}
+lv.sort((x,y)=>L?y[0]-x[0]:x[0]-y[0]);let edge=null;
+for(const[x]of lv){const cl=lv.filter(z=>Math.abs(z[0]-x)<=0.3*a);if(new Set(cl.map(z=>z[1])).size>=2){const ex=L?Math.min(...cl.map(z=>z[0])):Math.max(...cl.map(z=>z[0]));edge=L?ex-0.25*a:ex+0.25*a;break}}
+if(edge==null){const pv=lv.find(z=>z[1]==='pv');if(pv)edge=L?pv[0]-0.25*a:pv[0]+0.25*a}if(edge==null)continue;
+const st=Math.pow(10,Math.floor(Math.log10(e))-2)*5;if(st>0){const R=L?Math.ceil(edge/st)*st:Math.floor(edge/st)*st;if(Math.abs(R-edge)<=0.3*a)edge=L?R-0.4*a:R+0.4*a}
+d[i]=Math.min(3,Math.max(0.4,Math.abs(e-edge)/a))}
+if(!m){m={};CF_MEMO.set(A,m)}m[key]=d;return d}
+const skAt=(o,i)=>o.d?o.d[i]:o.sk;
+function feeOf(o,k,A,fee,feeRs){if(!o.d)return feeRs[STOPS.indexOf(o.sk)];if(o._fr&&o._frf===fee)return o._fr;const n=k.length,a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=A.atr[i]?2*fee*k[i].c/(o.d[i]*A.atr[i]):0;o._fr=a;o._frf=fee;return a}
 function outcomes(k,A,dir='L',opts={}){const n=k.length,P=[],L=dir!=='S';for(const sk of STOPS)for(const rr of RRS){const res=new Int8Array(n),ex=new Int32Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,sp=L?e-sk*a:e+sk*a,tp=L?e+rr*sk*a:e-rr*sk*a;let j=i+1,r=0;for(;j<n&&j<=i+H;j++){if(L?k[j].l<=sp:k[j].h>=sp){r=-1;break}if(L?k[j].h>=tp:k[j].l<=tp){r=1;break}}res[i]=r;ex[i]=r?j:i+1}P.push({sk,rr,res,ex})}
+{const D=conflD(k,A,L);for(const rr of RRS){const res=new Int8Array(n),ex=new Int32Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,dd=D[i]*a,sp=L?e-dd:e+dd,tp=L?e+rr*dd:e-rr*dd;let j=i+1,r=0;for(;j<n&&j<=i+H;j++){if(L?k[j].l<=sp:k[j].h>=sp){r=-1;break}if(L?k[j].h>=tp:k[j].l<=tp){r=1;break}}res[i]=r;ex[i]=r?j:i+1}P.push({sk:SKC,rr,res,ex,d:D})}}
 // trend following: no target, stop trails the best price since entry by the same ATR distance; time exit after TRH bars
 if(opts.trail)for(const sk of STOPS){const res=new Int8Array(n),ex=new Int32Array(n),rv=new Float64Array(n);for(let i=0;i<n-1;i++){const a=A.atr[i];if(a==null){ex[i]=i+1;continue}const e=k[i].c,r=sk*a;let st=L?e-r:e+r,bx=e,j=i+1,x=null;
 for(;j<n&&j<=i+TRH;j++){const b=k[j];if(L?b.l<=st:b.h>=st){x=L?Math.min(st,b.o):Math.max(st,b.o);break}if(L){if(b.h>bx)bx=b.h;st=Math.max(st,bx-r)}else{if(b.l<bx)bx=b.l;st=Math.min(st,bx+r)}}
@@ -139,7 +160,7 @@ if(opts.trail)for(const sk of STOPS)for(const rr of[2,3]){const res=new Int8Arra
 for(;j<n&&j<=i+H;j++){const b=k[j];if(L?b.l<=st:b.h>=st){R=half?0.5:-1;break}if(!half){if(L?b.h>=t1:b.l<=t1){half=true;st=e;if(L?b.h>=tp:b.l<=tp){R=0.5+0.5*rr;break}}}else if(L?b.h>=tp:b.l<=tp){R=0.5+0.5*rr;break}}
 if(R==null&&half&&j===i+H+1){j=i+H;R=0.5+0.5*(L?(k[j].c-e):(e-k[j].c))/r}if(R==null){ex[i]=i+1;continue}rv[i]=R;res[i]=R>0?1:-1;ex[i]=j}P.push({sk,rr:-rr,res,ex,rv})}
 // funding: a long pays (a short receives) the sum of funding rates while the trade is open, in R of the stop distance
-if(A.cf){const cf=A.cf,sg=L?1:-1;for(const o of P){const rv=o.rv||new Float64Array(n);for(let i=0;i<n-1;i++){const r=o.res[i];if(!r)continue;const a=A.atr[i];const base=o.rv?o.rv[i]:(r>0?o.rr:-1);rv[i]=a?base-sg*(cf[o.ex[i]]-cf[i])*k[i].c/(o.sk*a):base}o.rv=rv}}return P}
+if(A.cf){const cf=A.cf,sg=L?1:-1;for(const o of P){const rv=o.rv||new Float64Array(n);for(let i=0;i<n-1;i++){const r=o.res[i];if(!r)continue;const a=A.atr[i];const base=o.rv?o.rv[i]:(r>0?o.rr:-1);rv[i]=a?base-sg*(cf[o.ex[i]]-cf[i])*k[i].c/(skAt(o,i)*a):base}o.rv=rv}}return P}
 const RV=(o,i,r)=>o.rv?o.rv[i]:(r>0?o.rr:-1);
 function walk(mask,o,from,to,feeR){let w=0,l=0,sumR=0,i=from;while(i<to){if(!mask[i]||!o.res[i]){i++;continue}const r=o.res[i];const fr=feeR[i];if(r>0)w++;else l++;sumR+=RV(o,i,r)-fr;i=o.ex[i]+1}return{w,l,n:w+l,wr:w+l?w/(w+l):0,ev:w+l?sumR/(w+l):0}}
 function walkIdx(idx,o,from,to,feeR){let w=0,l=0,sumR=0,next=from;for(let p=0;p<idx.length;p++){const i=idx[p];if(i<next)continue;if(i>=to)break;const r=o.res[i];if(!r)continue;const fr=feeR[i];if(r>0)w++;else l++;sumR+=RV(o,i,r)-fr;next=o.ex[i]+1}return{w,l,n:w+l,wr:w+l?w/(w+l):0,ev:w+l?sumR/(w+l):0}}
@@ -149,7 +170,7 @@ const feeRs=STOPS.map(sk=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=
 const combos=[];for(let a=0;a<ids.length;a++){combos.push([ids[a]]);for(let b=a+1;b<ids.length;b++){combos.push([ids[a],ids[b]]);for(let c=b+1;c<ids.length;c++)combos.push([ids[a],ids[b],ids[c]])}}
 const minTrain=opts.minTrain||30;const out=[];const mask=new Uint8Array(n);const rg=opts.regime;
 for(const cb of combos){let any=0;for(let i=0;i<n;i++){let m=rg&&A.reg[i]!==rg?0:1;if(m)for(const id of cb)if(!F[id][i]){m=0;break}mask[i]=m;any+=m}if(any<minTrain)continue;const idx=[];for(let i=start;i<end;i++)if(mask[i])idx.push(i);if(idx.length<minTrain)continue;
-for(let p=0;p<O.length;p++){const o=O[p];const fr=feeRs[STOPS.indexOf(o.sk)];const tr=walkIdx(idx,o,start,split,fr);if(tr.n<minTrain||tr.ev<=0)continue;const te=walkIdx(idx,o,split,end,fr);out.push({cb,sk:o.sk,rr:o.rr,tr,te,dir})}}
+for(let p=0;p<O.length;p++){const o=O[p];const fr=feeOf(o,k,A,fee,feeRs);const tr=walkIdx(idx,o,start,split,fr);if(tr.n<minTrain||tr.ev<=0)continue;const te=walkIdx(idx,o,split,end,fr);out.push({cb,sk:o.sk,rr:o.rr,tr,te,dir})}}
 return{ok:true,list:out,split,start,end,n,dir,regime:rg||null,trainBars:split-start,testBars:end-split}}
 
 // ---- long learning: anchored walk-forward over LK chronological pieces ----
@@ -173,7 +194,7 @@ const combos=[];for(let a=0;a<ids.length;a++){combos.push([ids[a]]);for(let b=a+
 const W=LK-2,sel=Array.from({length:W},()=>({c:0,n:0,s:0}));const surv=[];let tested=0;const pairC=new Map();
 for(let ci=0;ci<combos.length;ci++){const cb=combos[ci];let ix;if(cb.length===1)ix=base[cb[0]];else if(cb.length===2){ix=isect(base[cb[0]],base[cb[1]]);pairC.set(cb.join(),ix)}else ix=isect(pairC.get(cb[0]+','+cb[1])||isect(base[cb[0]],base[cb[1]]),base[cb[2]]);
 if(ix.length>=30)for(const rg of LREG){const idx=rg?isect(ix,RI[rg]):ix;if(idx.length<30)continue;const P=B.map(b=>lbound(idx,b));
-for(const o of O){const fr=feeRs[STOPS.indexOf(o.sk)];const sg=[];for(let j=0;j<LK;j++)sg.push(walkSeg(idx,P[j],o,B[j],B[j+1],fr,end));tested++;
+for(const o of O){const fr=feeOf(o,k,A,fee,feeRs);const sg=[];for(let j=0;j<LK;j++)sg.push(walkSeg(idx,P[j],o,B[j],B[j+1],fr,end));tested++;
 let cw=sg[0].w+sg[1].w,cl=sg[0].l+sg[1].l,cs=sg[0].s+sg[1].s,allSel=true,pass=0,lastPass=false;const on={w:0,l:0,s:0,q:0},win=[];
 for(let j=2;j<LK;j++){const t=sg[j],tn=t.w+t.l,picked=cw+cl>=30&&cs>0;if(picked){const q=sel[j-2];q.c++;q.n+=tn;q.s+=t.s;on.w+=t.w;on.l+=t.l;on.s+=t.s;on.q+=t.q}else allSel=false;const ok=picked&&tn>=3&&t.s>0;if(ok)pass++;if(j===LK-1)lastPass=ok;win.push(tn?[tn,+(t.s/tn).toFixed(3)]:[0,null]);cw+=t.w;cl+=t.l;cs+=t.s}
 const on_n=on.w+on.l;if(allSel&&pass>=W-1&&lastPass&&on_n>=CONF_N&&on.s>0){const aw=sg.reduce((x,t)=>x+t.w,0),al=sg.reduce((x,t)=>x+t.l,0),as=sg.reduce((x,t)=>x+t.s,0);
@@ -185,7 +206,7 @@ const list=[...seen.values()].sort((a,b)=>(b.score-a.score)||(b.oos.n-a.oos.n)).
 return{ok:true,dir,tested,survived:seen.size,list,...(opts.mk?{strict:true,lk:LK}:{}),sel:sel.map(q=>q.n?{c:q.c,n:q.n,ev:+(q.s/q.n).toFixed(3)}:{c:q.c,n:0,ev:null}),from:k[start].t,to:k[end].t,bars:n,pieces:B.slice(1).map(b=>k[Math.min(b,n-1)].t)}}
 // hidden recent part: learn without it, then use the page's own rule (best-scored matching survivor) bar by bar on it
 function holdoutSim(k,A,fee,dir,list,O,from,to,mk){const by={};let w=0,l=0,s=0,i=from;while(i<to){let x=null;for(const c of list)if((c.reg==null||c.reg===A.reg[i])&&c.cb.every(id=>A.F[id][i])){x=c;break}
-if(!x||!A.atr[i]){i++;continue}const o=O.find(q=>q.sk===x.sk&&q.rr===x.rr);const r=o.res[i];if(!r){i++;continue}const fr=2*fee*k[i].c/(x.sk*A.atr[i]),v=RV(o,i,r)-fr;if(r>0)w++;else l++;s+=v;if(mk){const t=mk[i]||'side',q=by[t]||(by[t]={n:0,w:0,s:0});q.n++;if(r>0)q.w++;q.s+=v}i=o.ex[i]+1}
+if(!x||!A.atr[i]){i++;continue}const o=O.find(q=>q.sk===x.sk&&q.rr===x.rr);const r=o.res[i];if(!r){i++;continue}const fr=2*fee*k[i].c/(skAt(o,i)*A.atr[i]),v=RV(o,i,r)-fr;if(r>0)w++;else l++;s+=v;if(mk){const t=mk[i]||'side',q=by[t]||(by[t]={n:0,w:0,s:0});q.n++;if(r>0)q.w++;q.s+=v}i=o.ex[i]+1}
 const n=w+l,res={n,w,l,wr:n?w/n:0,ev:n?s/n:0};if(mk){res.mk={};for(const t in by){const q=by[t];res.mk[t]={n:q.n,wr:+(q.w/q.n).toFixed(3),ev:+(q.s/q.n).toFixed(3)}}}return res}
 const HOLD=0.15;
 function* learnFullGen(k,A,fee,dir,opts={}){const go={lk:opts.lk,mk:opts.mk};const O=outcomes(k,A,dir,{trail:true});const sc=function*(g,a,b){let r;for(;;){r=g.next();if(r.done)return r.value;yield a+(b-a)*r.value}};
@@ -195,17 +216,17 @@ if(opts.cmp){const tid=trendId(A,dir,opts.tf);const fl=part.list.map(c=>({...c,c
 function trendId(A,dir,tf){const L=dir!=='S';return A.hasHtf?(L?'htf':'htfS'):(L?'aboveE50':'belowE50')}
 function learnRun(k,A,fee,dir){const g=learnFullGen(k,A,fee,dir);let r;do{r=g.next()}while(!r.done);return r.value}
 // a learned side is used only when the recent period it never saw had 20+ trades and averaged +0.1R or more
-const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=2;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
+const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=3;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i]));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='781e798c8a';
+const LOGIC_ID='931407ea21';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];
-for(const x of s.list){if(!x||!Array.isArray(x.cb)||!x.cb.length||x.cb.length>3||!x.cb.every(id=>ids.has(id)))return null;if(!(x.reg==null||x.reg==='trend'||x.reg==='range'))return null;if(!STOPS.includes(x.sk)||!(x.rr===0||RRS.includes(x.rr)||x.rr===-2||x.rr===-3))return null;
+for(const x of s.list){if(!x||!Array.isArray(x.cb)||!x.cb.length||x.cb.length>3||!x.cb.every(id=>ids.has(id)))return null;if(!(x.reg==null||x.reg==='trend'||x.reg==='range'))return null;if(x.sk===SKC?!RRS.includes(x.rr):(!STOPS.includes(x.sk)||!(x.rr===0||RRS.includes(x.rr)||x.rr===-2||x.rr===-3)))return null;
 const o=x.oos,a=x.all;if(!o||!a||![o.n,o.w,o.l,o.wr,o.ev,a.n,a.wr,a.ev,x.score].every(fin))return null;if(!Array.isArray(x.win)||x.win.length>8)return null;
 const win=x.win.map(w=>Array.isArray(w)&&fin(w[0])?[w[0],fin(w[1])?w[1]:null]:[0,null]);
 const mk=mkValid(x.mk);list.push({cb:x.cb.slice(),reg:x.reg||null,sk:x.sk,rr:x.rr,score:x.score,oos:{n:o.n,w:o.w,l:o.l,wr:o.wr,ev:o.ev},all:{n:a.n,wr:a.wr,ev:a.ev},win,...(mk?{mk}:{})})}
@@ -256,7 +277,7 @@ const liqFirst=liq!=null&&(L?liq>=s:liq<=s);const liqNear=liq!=null&&!liqFirst&&
 return{rr,qty,cut,notional,margin,loss,gain,liq,liqFirst,liqNear,lossPct:margin?loss/margin*100:null,gainPct:margin?gain/margin*100:null,stopPct:risk/e*100,tgtPct:reward/e*100}}
 const matchesNow=(A,cb,i)=>cb.every(id=>A.F[id][i]);
 // limit-order guide: values to copy into the exchange app by hand (no order is placed here)
-function orderPlan(k,A,i,b,dir,tf,o={}){const a=A.atr[i];if(!b||!a)return null;const L=dir!=='S',e=k[i].c,s=L?e-b.sk*a:e+b.sk*a,dist=Math.abs(e-s),rr=Math.abs(b.rr)||3,t=L?e+rr*dist:e-rr*dist,t1=b.rr<0?(L?e+dist:e-dist):null,cur=k[k.length-1].c;
+function orderPlan(k,A,i,b,dir,tf,o={}){const a=A.atr[i];if(!b||!a)return null;const L=dir!=='S',e=k[i].c,skv=b.sk===SKC?conflD(k,A,L)[i]:b.sk,s=L?e-skv*a:e+skv*a,dist=Math.abs(e-s),rr=Math.abs(b.rr)||3,t=L?e+rr*dist:e-rr*dist,t1=b.rr<0?(L?e+dist:e-dist):null,cur=k[k.length-1].c;
 let qty=null;if(o.cap>0&&o.riskp>0){const P=position(dir,e,s,t,o.cap,o.riskp,o.fee||0,o.lev||1,o.mmr||0.005,false,o.slip||0);if(!P.bad)qty=P.qty}
 const until=k[i].t+2*TF_MS[tf];return{dir,e,s,t,t1,trail:!b.rr,qty,until,lo:e-dist/2,hi:e+dist/2,cur,skip:Math.abs(cur-e)>dist/2}}
 function orderLines(p,tfmt,unit){if(!p)return[];const out=[`바이낸스 앱에 적을 값: 지정가 ${fmt(p.e)} · 손절(SL) ${fmt(p.s)} · 익절(TP) ${fmt(p.t)}${p.trail?' (참고값)':''}${p.qty?` · 수량 ${p.qty} ${unit||''}`.trimEnd():''}`];if(p.t1!=null)out.push(`${fmt(p.t1)}(1R)에 닿으면 수량 절반을 익절하고 손절을 진입가 ${fmt(p.e)}로 옮기세요. 나머지 절반은 ${fmt(p.t)}까지 둬요.`);
@@ -327,7 +348,7 @@ for(const d of['L','S']){const s=it.sides[d],nm=d==='L'?'롱':'숏';if(!s.ok){ou
 out.push(`  ${nm}: 시험 ${s.tested}개 중 ${s.survived}개 살아남음 · 다음 조각 평균 기대값 ${s.sel.map(q=>sgn(q.ev)).join(' / ')}`);
 if(s.hold&&!s.hold.n)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 못 함 (앞부분만으로 ${s.hold.survived?'살아남은 조건이 그 기간에 안 맞음':'살아남은 조건 없음'}) → 페이지 판정에 안 씀`);else if(s.hold)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 ${s.hold.n}번, 승률 ${(s.hold.wr*100).toFixed(0)}%, 기대값 ${sgn(s.hold.ev)}${holdPass(s.hold)?' → 통과, 페이지 판정에 씀':s.hold.n>=HOLD_N&&s.hold.ev>0?' → +0.1R 미만이라 페이지 판정에 안 씀':' → 페이지 판정에 안 씀'}`);
 if(s.strict)out.push(`  ${nm}: 깐깐한 기준(기간 ${s.lk}개로 나눔 + 상승장·하락장·횡보장 각각 플러스)`);if(s.hold&&s.hold.mk)out.push(`  ${nm}: 최근 기간 시장별 ${mkTxt(s.hold.mk)}`);
-for(const x of s.list.slice(0,3))out.push(`    · ${x.cb.join('+')}${x.reg?' ['+x.reg+']':''} ATR×${x.sk} ${x.rr<0?'절반익절+1:'+(-x.rr):x.rr?'1:'+x.rr:'추세따라가기'} 확인 ${x.oos.n}번 ${(x.oos.wr*100).toFixed(0)}% ${sgn(x.oos.ev)}`)}
+for(const x of s.list.slice(0,3))out.push(`    · ${x.cb.join('+')}${x.reg?' ['+x.reg+']':''} ${x.sk===SKC?'근거겹침':'ATR×'+x.sk} ${x.rr<0?'절반익절+1:'+(-x.rr):x.rr?'1:'+x.rr:'추세따라가기'} 확인 ${x.oos.n}번 ${(x.oos.wr*100).toFixed(0)}% ${sgn(x.oos.ev)}`)}
 return out.join('\n')}
 function mkTxt(m){return['up','down','side'].filter(t=>m[t]).map(t=>`${MKN[t]} ${m[t].n}번 ${sgn(m[t].ev)}`).join(' · ')||'-'}
 function cmpLine(d,c){const f=h=>h&&h.n?`${h.n}번, 승률 ${(h.wr*100).toFixed(0)}%, 기대값 ${sgn(h.ev)}`:'거래 없음';return`  ${d==='L'?'롱':'숏'} 추세 필터 비교 (최근 기간, 학습에 안 쓴 부분): 필터 전 ${f(c.before)} → 필터 후 ${f(c.after)}`}

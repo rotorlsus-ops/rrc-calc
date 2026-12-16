@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID ff59059d1e
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID eb39b8b136
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -12,8 +12,8 @@ const pivots=(k,P=3)=>{const lo=[],hi=[];for(let i=P;i<k.length-P;i++){let isL=t
 const divAt=(k,osc,pv,at,P=3,recent=20,span=60)=>{const res={bull:null,bear:null};const pick=list=>{const v=[];let hiIdx=list.length-1;while(hiIdx>=0&&list[hiIdx]+P>at)hiIdx--;for(let x=hiIdx;x>=0&&v.length<2;x--){const p=list[x];if(at-p>span)break;if(osc[p]==null)continue;if(v.length&&v[0]-p<5)continue;v.push(p)}return v};
 const L=pick(pv.lo);if(L.length===2){const[b,a]=L;if(at-b<=recent&&k[b].l<k[a].l&&osc[b]>osc[a])res.bull=[a,b]}
 const H=pick(pv.hi);if(H.length===2){const[b,a]=H;if(at-b<=recent&&k[b].h>k[a].h&&osc[b]<osc[a])res.bear=[a,b]}return res};
-const TF_MS={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
-const HTF={'15m':'1h','1h':'4h','4h':'1d','1d':null};
+const TF_MS={'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
+const HTF={'5m':'1h','15m':'1h','1h':'4h','4h':'1d','1d':null};
 function adxCalc(k,p=14){const n=k.length,out=new Array(n).fill(null);if(n<2*p+1)return out;let tr=0,pd=0,md=0;const dx=new Array(n).fill(null);
 for(let i=1;i<n;i++){const up=k[i].h-k[i-1].h,dn=k[i-1].l-k[i].l;const P=up>dn&&up>0?up:0,M=dn>up&&dn>0?dn:0;const T=Math.max(k[i].h-k[i].l,Math.abs(k[i].h-k[i-1].c),Math.abs(k[i].l-k[i-1].c));
 if(i<=p){tr+=T;pd+=P;md+=M}else{tr=tr-tr/p+T;pd=pd-pd/p+P;md=md-md/p+M}if(i>=p){const pi=tr?100*pd/tr:0,mi=tr?100*md/tr:0;dx[i]=pi+mi?100*Math.abs(pi-mi)/(pi+mi):0}}
@@ -234,9 +234,9 @@ const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=4;const holdPass=h=>!!h&&h.n>=HOLD
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='ff59059d1e';
+const LOGIC_ID='eb39b8b136';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];

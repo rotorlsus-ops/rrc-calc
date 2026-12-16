@@ -158,7 +158,7 @@ details.more.big>summary{font-size:16px}
 <button class="btn" id="load">불러오기</button>
 </div>
 <div class="seg" id="coinQ" style="margin-top:8px" aria-label="코인 고르기"><button data-v="BTCUSDT" aria-pressed="false">BTC</button><button data-v="ETHUSDT" aria-pressed="false">ETH</button><button data-v="XRPUSDT" aria-pressed="false">XRP</button></div>
-<div class="seg" id="tf" style="margin-top:8px"><button data-v="15m" aria-pressed="false">15분</button><button data-v="1h" aria-pressed="true">1시간</button><button data-v="4h" aria-pressed="false">4시간</button><button data-v="1d" aria-pressed="false">1일</button></div>
+<div class="seg" id="tf" style="margin-top:8px"><button data-v="5m" aria-pressed="false">5분</button><button data-v="15m" aria-pressed="false">15분</button><button data-v="1h" aria-pressed="true">1시간</button><button data-v="4h" aria-pressed="false">4시간</button><button data-v="1d" aria-pressed="false">1일</button></div>
 <div class="pricebar"><div class="price"><span class="big num" id="last">-</span><span class="status" id="chg"></span></div><div class="quick"><button class="btn acc" id="qGo">롱 숏 제안받기</button><div class="alarm" id="alBox"><button class="btn ghost" id="alGo">신호 알림 켜기</button><p class="note" id="alNote">켜 두면 신호가 날 때 소리·진동으로 알려요. 이 화면이 켜져 있어야 해요.</p><div id="alLog"></div></div><div class="qout" id="qOut" aria-live="polite"></div></div></div>
 <p class="webnote" id="webNote" hidden>이 파일은 저절로 안 바뀌어요. <a href="https://rotorlsus-ops.github.io/rrc-calc/">웹주소로 열기</a> 를 누르고 Chrome 메뉴에서 "홈 화면에 추가"를 하면 고칠 때마다 새 버전으로 열려요.</p>
 <div class="status" id="src">시세를 불러오는 중이에요.</div>
@@ -322,8 +322,8 @@ const pivots=(k,P=3)=>{const lo=[],hi=[];for(let i=P;i<k.length-P;i++){let isL=t
 const divAt=(k,osc,pv,at,P=3,recent=20,span=60)=>{const res={bull:null,bear:null};const pick=list=>{const v=[];let hiIdx=list.length-1;while(hiIdx>=0&&list[hiIdx]+P>at)hiIdx--;for(let x=hiIdx;x>=0&&v.length<2;x--){const p=list[x];if(at-p>span)break;if(osc[p]==null)continue;if(v.length&&v[0]-p<5)continue;v.push(p)}return v};
 const L=pick(pv.lo);if(L.length===2){const[b,a]=L;if(at-b<=recent&&k[b].l<k[a].l&&osc[b]>osc[a])res.bull=[a,b]}
 const H=pick(pv.hi);if(H.length===2){const[b,a]=H;if(at-b<=recent&&k[b].h>k[a].h&&osc[b]<osc[a])res.bear=[a,b]}return res};
-const TF_MS={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
-const HTF={'15m':'1h','1h':'4h','4h':'1d','1d':null};
+const TF_MS={'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
+const HTF={'5m':'1h','15m':'1h','1h':'4h','4h':'1d','1d':null};
 function adxCalc(k,p=14){const n=k.length,out=new Array(n).fill(null);if(n<2*p+1)return out;let tr=0,pd=0,md=0;const dx=new Array(n).fill(null);
 for(let i=1;i<n;i++){const up=k[i].h-k[i-1].h,dn=k[i-1].l-k[i].l;const P=up>dn&&up>0?up:0,M=dn>up&&dn>0?dn:0;const T=Math.max(k[i].h-k[i].l,Math.abs(k[i].h-k[i-1].c),Math.abs(k[i].l-k[i-1].c));
 if(i<=p){tr+=T;pd+=P;md+=M}else{tr=tr-tr/p+T;pd=pd-pd/p+P;md=md-md/p+M}if(i>=p){const pi=tr?100*pd/tr:0,mi=tr?100*md/tr:0;dx[i]=pi+mi?100*Math.abs(pi-mi)/(pi+mi):0}}
@@ -544,9 +544,9 @@ const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=4;const holdPass=h=>!!h&&h.n>=HOLD
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='ff59059d1e';
+const LOGIC_ID='eb39b8b136';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];
@@ -649,7 +649,7 @@ let mcpP=null;
 function getMcp(){if(mcpP)return mcpP;mcpP=(window.claude&&typeof window.claude.use==='function')?Promise.race([Promise.resolve().then(()=>window.claude.use('mcp')).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),15000))]):Promise.resolve(null);return mcpP}
 const SERVER='Crypto.com';
 const cdcSym=s=>{const m=s.match(/^(.+?)(USDT|USDC|USD|BTC|ETH)$/);return m?`${m[1]}_${m[2]}`:s};
-const cdcTf={'15m':'15m','1h':'1h','4h':'4h','1d':'1D'};
+const cdcTf={'5m':'5m','15m':'15m','1h':'1h','4h':'4h','1d':'1D'};
 function buildInput(schema,sym,tf){const props=(schema&&schema.properties)||{};const keys=Object.keys(props);if(!keys.length)return{instrument_name:cdcSym(sym),timeframe:cdcTf[tf]};const inp={};
 for(const key of keys){const p=props[key]||{};const en=Array.isArray(p.enum)?p.enum:null;if(/instrument|symbol|pair|market|ticker/i.test(key))inp[key]=cdcSym(sym);else if(/time.?frame|interval|period|resolution|granularity/i.test(key)){let want=cdcTf[tf];if(en){const hit=en.find(x=>String(x).toLowerCase()===want.toLowerCase())||en.find(x=>String(x).toLowerCase()===tf);if(hit!=null)want=hit}inp[key]=want}else if(/count|limit|depth|size/i.test(key))inp[key]=Math.min(1000,p.maximum||300)}return inp}
 function findCandles(x,d=0){if(d>6||x==null)return null;if(typeof x==='string'){try{return findCandles(JSON.parse(x),d+1)}catch(e){return null}}
@@ -739,7 +739,7 @@ if(bwr!=null)c.append(el('p','',`비슷한 상황 기대값 ${sg(bwr*rr-(1-bwr))
 c.append(el('p','',p.state==='good'?`과거에 이득이던 조합: ${condTxt(p.best.cb)}`:p.state==='thin'?`맞는 조합은 있지만 확인 표본 ${p.best.te.n}번뿐이에요`:p.state==='bad'?'맞는 조합이 확인 구간에서 손해였어요':p.state==='none'?'지금 맞는 과거 조합이 없어요':'조합 시험 전이에요'));
 if(d==='S'&&S.mkt==='coin')c.append(el('p','note','숏은 선물에서만 할 수 있어요.'));
 const b=el('button','btn '+(win?'acc':'ghost'),`${SN[d]} 가격을 계산기에 넣기`);b.onclick=()=>{setDir(d);putSug(g);toEntry()};c.append(b);sd.append(c)}
-if(v.kind==='win'&&S.tf==='15m')box.append(el('p','note','15분봉 신호예요. 수수료와 잡음 영향이 커서 4시간·1일봉보다 믿기 어려워요. 들어간다면 수량을 줄이세요.'));$('vNote').textContent=S.live?'(마지막 완성 캔들 기준)':'';renderPre();renderQuick();moodMaybe()}
+if(S.tf==='5m')box.append(el('p','note','5분봉은 학습하지 않아요. 수수료와 잡음이 너무 커서 판정에는 안 쓰고, 오를·내릴 확률과 지표만 보는 용도예요.'));if(v.kind==='win'&&S.tf==='15m')box.append(el('p','note','15분봉 신호예요. 수수료와 잡음 영향이 커서 4시간·1일봉보다 믿기 어려워요. 들어간다면 수량을 줄이세요.'));$('vNote').textContent=S.live?'(마지막 완성 캔들 기준)':'';renderPre();renderQuick();moodMaybe()}
 // quick long/short answer next to the price, shown after the button is pressed
 function renderQuick(){const o=$('qOut');if(!o||!S.quickOn)return;o.textContent='';o.className='qout';
 const v=S.verdict,X=S.sides,k=S.k,n=k.length-1;if(!v||!X||!S.A){o.append(el('p','note',S.k.length?'캔들이 부족해서 아직 비교를 못 했어요.':'시세를 받으면 롱과 숏을 비교해요.'));return}
@@ -947,7 +947,7 @@ const skTxt=sk=>sk===SKC?'근거 겹침 자리':`ATR×${sk}`;
 const rrS=rr=>isFx(rr)?`피보나치 ${fxExt(rr)} 확장 자리`:`1:${rr}`;
 
 // ---- long learning (walk-forward) ----
-const TFN={'15m':'15분','1h':'1시간','4h':'4시간','1d':'1일'};
+const TFN={'5m':'5분','15m':'15분','1h':'1시간','4h':'4시간','1d':'1일'};
 const LR={map:{},run:false,stop:false,clr:0};
 const lKey=(sym,tf)=>sym+'|'+tf;
 const lrnGet=()=>S.mkt==='coin'?LR.map[lKey(S.sym,S.tf)]||null:null;
@@ -1135,7 +1135,7 @@ $('jcopy').addEventListener('click',async()=>{const t=jText(),ta=$('jtext');let 
 $('usePaste').addEventListener('click',()=>{const k0=parsePaste($('paste').value);const k=k0.filter(c=>[c.o,c.h,c.l,c.c].every(x=>isFinite(x)&&x>0)&&isFinite(c.v)&&c.v>=0&&c.h>=Math.max(c.o,c.c,c.l)&&c.l<=Math.min(c.o,c.c)).map((c,i)=>Object.assign({},c,{t:i}));const bad=k0.length-k.length;if(k.length<2){$('src').textContent=bad?`가격이 0 이하이거나 고가·저가가 맞지 않는 줄이 ${bad}개 있어요. 시가·고가·저가·종가가 모두 0보다 크고, 고가가 가장 높고 저가가 가장 낮아야 해요.`:'캔들을 2줄 이상 넣어 주세요.';return}reset();S.k=k;S.htf=null;S.src='paste';S.live=false;$('src').textContent='';$('src').append(bold('붙여넣은 캔들'),` · ${k.length}개`+(bad?` (맞지 않는 줄 ${bad}개는 뺐어요)`:''));compute(true)});
 $('auto').addEventListener('change',()=>store.set('auto',$('auto').checked));
 setInterval(()=>{if($('auto').checked&&S.live&&S.mkt==='coin'&&!document.hidden)load(true)},30000);
-{const v=store.get('in',null);if(v)for(const k in v)if($(k)&&typeof v[k]==='string')$(k).value=v[k];const sy=store.get('sym',null);if(typeof sy==='string'&&/^[A-Z0-9_.-]+$/.test(sy)){$('sym').value=sy;S.sym=sy}const tf=store.get('tf',null);if(['15m','1h','4h','1d'].includes(tf)){S.tf=tf;setSeg('tf',tf)}$('auto').checked=store.get('auto',true)!==false}
+{const v=store.get('in',null);if(v)for(const k in v)if($(k)&&typeof v[k]==='string')$(k).value=v[k];const sy=store.get('sym',null);if(typeof sy==='string'&&/^[A-Z0-9_.-]+$/.test(sy)){$('sym').value=sy;S.sym=sy}const tf=store.get('tf',null);if(['5m','15m','1h','4h','1d'].includes(tf)){S.tf=tf;setSeg('tf',tf)}$('auto').checked=store.get('auto',true)!==false}
 $('lrnGo').addEventListener('click',lrnStart);
 $('lrnStop').addEventListener('click',()=>{LR.stop=true;$('lrnMsg').textContent='멈추는 중이에요.'});
 $('lrnSave').addEventListener('click',async()=>{if(!Object.keys(LR.map).length){$('lrnIo').textContent='아직 저장할 학습 결과가 없어요.';return}const fn=`손익비_학습결과_${ymd(Date.now()).replace(/\./g,'')}.json`,txt=lrnExport();

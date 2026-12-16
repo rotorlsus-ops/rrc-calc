@@ -342,13 +342,13 @@ const HELP=`손익비 계산기 길게 학습 (페이지와 같은 계산법)
   --check   결과 파일만 검사: node rrc_learn.js --check 파일.json
   --watch   학습 결과에서 통과한 종목·시간 단위를 계속 보다가 롱·숏 우세가 뜨면 휴대폰으로 알려요
             node rrc_learn.js --watch   (처음 켜면 휴대폰 ntfy 앱에 넣을 알림 이름을 알려 줘요)
-            기본은 BTC만 봐요. --sym all 이면 통과한 코인 전부, --cap 원금(USDT) --risk 1 --lev 3 을 한 번 주면 알림에 수량도 넣고 다음부터 기억해요, --in 파일.json (기본 rrc_learn_all.json), --test (시험 알림만 보내고 끝), --new-topic (알림 이름 새로 만들기)
+            기본은 BTC만 봐요. --sym XRP,ETH 처럼 고르면 다음부터 기억해요. --sym all 이면 통과한 코인 전부, --cap 원금(USDT) --risk 1 --lev 3 을 한 번 주면 알림에 수량도 넣고 다음부터 기억해요, --in 파일.json (기본 rrc_learn_all.json), --test (시험 알림만 보내고 끝), --new-topic (알림 이름 새로 만들기)
   --deep    비트코인 전체 기간 깐깐한 학습: BTCUSDT를 바이낸스 상장(2017년)부터 전부 받아서,
             8개 기간으로 나눠 앞에서 고른 조건이 뒤 기간에서 계속 맞는지 보고(6개 중 5개 이상 + 마지막 기간 통과),
             상승장·하락장·횡보장 각각에서도 플러스여야만 통과로 쳐요. 큰 시간 단위 추세 필터 전후 비교도 보여 줘요.
             node rrc_learn.js --deep   (--tf 로 시간 단위 고르기, 기본 15m,1h,4h,1d, 결과는 rrc_learn_all.json에 합쳐 저장)
   --phone   --deep 과 같이 쓰면 15분봉은 최근 2년만 받아요 (휴대폰 메모리용)
-            --watch 는 비트코인 학습 결과가 30일 넘으면 저절로 --deep --phone 으로 다시 학습해요
+            --watch 는 보고 있는 코인 학습 결과가 30일 넘거나 새 전략이 나오면 저절로 --deep --phone 으로 다시 학습해요
             (--relearn-days 날수로 바꾸기, --no-relearn 이면 안 함). 통과한 조건이 없어도 꺼지지 않고 기다려요.
   --update  새 버전이 있으면 받아서 바꿔요 (--watch 는 켤 때와 2시간마다 저절로 확인하고, 새 전략이 들어 있으면 바로 다시 학습해요, 끄려면 --no-update)
   --compare 큰 시간 단위 추세 필터를 넣기 전과 후의 최근 기간 성과를 같이 보여 줘요
@@ -403,7 +403,7 @@ console.log(`\n저장했어요: ${path.resolve(out)}\n페이지의 "학습 결�
 async function watchMain(a,fetchFn,hosts,wait){const crypto=require('crypto');const SN={L:'롱',S:'숏'};
 const autoUpd=!a.once&&!a.test&&!a.offline&&!a['no-update'];if(autoUpd&&await selfUpdate(a,true)){console.log('새 버전으로 다시 켤게요.');relaunch()}let updAt=Date.now();
 const inF=String(a.in||'rrc_learn_all.json');const conf='rrc_watch.json';let cf={};try{cf=JSON.parse(fs.readFileSync(conf,'utf8'))||{}}catch(e){}
-{const sv=['cap','risk','lev'];let ch=false;for(const x of sv){if(a[x]!=null&&a[x]!==true&&isFinite(+a[x])&&+a[x]>0){if(cf[x]!==+a[x]){cf[x]=+a[x];ch=true}}else if(cf[x]>0)a[x]=String(cf[x])}if(+a.lev>5)a.lev='5';if(ch)try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}if(+a.cap>0)console.log(`알림 수량 계산: 원금 ${a.cap} USDT · 한 번 위험 ${a.risk||1}% · ${a.lev||1}배 (다음부터 저절로 기억해요)`)}
+{const sv=['cap','risk','lev'];let ch=false;for(const x of sv){if(a[x]!=null&&a[x]!==true&&isFinite(+a[x])&&+a[x]>0){if(cf[x]!==+a[x]){cf[x]=+a[x];ch=true}}else if(cf[x]>0)a[x]=String(cf[x])}if(+a.lev>5)a.lev='5';{const sy=a.sym;if(typeof sy==='string'&&/^[A-Za-z0-9_.,-]{2,80}$/.test(sy)){if(cf.sym!==sy){cf.sym=sy;ch=true}}else if(sy==null&&typeof cf.sym==='string'){a.sym=cf.sym;console.log(`볼 코인: ${cf.sym} (지난번 그대로. 바꾸려면 --sym BTC 처럼 붙이세요)`)}}if(ch)try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}if(+a.cap>0)console.log(`알림 수량 계산: 원금 ${a.cap} USDT · 한 번 위험 ${a.risk||1}% · ${a.lev||1}배 (다음부터 저절로 기억해요)`)}
 if(a['new-topic']||typeof cf.topic!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(cf.topic)){cf.topic='rrc-'+crypto.randomBytes(8).toString('hex');fs.writeFileSync(conf,JSON.stringify(cf))}
 const topic=cf.topic,base=String(a['push-url']||'https://ntfy.sh').replace(/\/+$/,''),fee=(a.fee!=null&&isFinite(+a.fee)?+a.fee:0.1)/100+(a.slip!=null&&isFinite(+a.slip)&&+a.slip>=0&&+a.slip<1?+a.slip:0.05)/200;
 const push=async(title,message,priority=4,tags=[])=>{for(let t=0;t<3;t++){try{const r=await fetch(base+'/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,title,message,priority,tags}),signal:AbortSignal.timeout(15000)});if(r.ok)return true}catch(e){}await wait(3000)}console.log('  휴대폰 알림을 못 보냈어요 (인터넷 연결 확인).');return false};
@@ -411,14 +411,15 @@ const tz=a.tz?String(a.tz):(Intl.DateTimeFormat().resolvedOptions().timeZone==='
 console.log(`\n휴대폰 알림 이름: ${topic}\n휴대폰 ntfy 앱에서 + 를 누르고 이 이름을 그대로 넣어 구독하세요. (이 이름을 아는 사람은 알림을 볼 수 있으니 남에게 알려 주지 마세요.)`);
 if(a.test){const ok=await push('손익비 계산기 알림 시험','이 알림이 보이면 연결된 거예요.',3,['white_check_mark']);console.log(ok?'시험 알림을 보냈어요. 휴대폰에 왔는지 보세요.':'');return}
 const rlDays=a['no-relearn']?0:(a['relearn-days']!=null&&isFinite(+a['relearn-days'])?+a['relearn-days']:30);const rlOn=rlDays>0&&!a.once&&!a.offline&&!a.in;
-const newer=its=>its.filter(x=>x.sym==='BTCUSDT').some(x=>(x.sv||1)<STRAT_V);const stale=its=>{const b=its.filter(x=>x.sym==='BTCUSDT');return !b.length||newer(its)||Date.now()-Math.max(...b.map(x=>x.at||0))>rlDays*864e5};const why0=its=>!its.length?'학습 결과가 없어서':newer(its)?'새 전략(펀딩비·시간대·변동성·절반 익절)이 추가돼서':`학습한 지 ${rlDays}일이 지나서`;
-const relearn=async(why)=>{console.log(`\n${why} 비트코인을 다시 학습할게요 (--deep, 휴대폰용: 15분봉은 최근 2년). 몇 분 걸려요. 그동안 알림은 잠깐 쉬어요.`);await push('손익비 계산기 다시 학습 중',`${why} 다시 학습하고 있어요. 끝나면 알려 드려요.`,2,['hourglass']);
-const r=require('child_process').spawnSync(process.execPath,[__filename,'--deep','--phone','--out',inF,...(a.fee!=null?['--fee',String(a.fee)]:[]),...(a.slip!=null?['--slip',String(a.slip)]:[]),...(a.host?['--host',String(a.host)]:[]),...(a.cache?['--cache',String(a.cache)]:[])],{stdio:'inherit'});const its=readItems(inF);
-const np=its.filter(x=>x.sym==='BTCUSDT').reduce((n,it)=>n+['L','S'].filter(d=>it.sides[d].ok&&holdPass(it.sides[d].hold)).length,0);
+const only=a.sym===true||String(a.sym||'').toLowerCase()==='all'?null:String(a.sym||'BTC').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean).map(x=>/USDT$/.test(x)?x:x+'USDT');
+const WS=only||['BTCUSDT'],wsN=WS.map(x=>x.replace(/USDT$/,'')).join('·');
+const newer=its=>its.filter(x=>WS.includes(x.sym)).some(x=>(x.sv||1)<STRAT_V);const stale=its=>{const b=its.filter(x=>WS.includes(x.sym));return WS.some(w=>!b.some(x=>x.sym===w))||newer(its)||Date.now()-Math.max(...b.map(x=>x.at||0))>rlDays*864e5};const why0=its=>!its.length?'학습 결과가 없어서':newer(its)?'새 전략(펀딩비·시간대·변동성·절반 익절)이 추가돼서':`학습한 지 ${rlDays}일이 지나서`;
+const relearn=async(why)=>{console.log(`\n${why} ${wsN} 학습을 다시 할게요 (--deep, 휴대폰용: 15분봉은 최근 2년). 몇 분 걸려요. 그동안 알림은 잠깐 쉬어요.`);await push('손익비 계산기 다시 학습 중',`${why} 다시 학습하고 있어요. 끝나면 알려 드려요.`,2,['hourglass']);
+const r=require('child_process').spawnSync(process.execPath,[__filename,'--deep','--phone','--sym',WS.join(','),'--out',inF,...(a.fee!=null?['--fee',String(a.fee)]:[]),...(a.slip!=null?['--slip',String(a.slip)]:[]),...(a.host?['--host',String(a.host)]:[]),...(a.cache?['--cache',String(a.cache)]:[])],{stdio:'inherit'});const its=readItems(inF);
+const np=its.filter(x=>WS.includes(x.sym)).reduce((n,it)=>n+['L','S'].filter(d=>it.sides[d].ok&&holdPass(it.sides[d].hold)).length,0);
 await push('손익비 계산기 학습 끝',r.status===0?(np?`통과한 조건 ${np}개로 감시를 이어 가요.`:'통과한 조건이 없어요. 계속 쉬기이고, 통과한 조건이 생기면 알려 드려요.'):'학습이 중간에 멈췄어요. 6시간 뒤 다시 해 볼게요.',2,['white_check_mark']);return r.status===0};
 let items=readItems(inF);if(rlOn&&stale(items)){await relearn(why0(items));items=readItems(inF)}
 if(!items.length){console.log(`\n학습 결과 파일이 없어요: ${path.resolve(inF)}\n먼저 node rrc_learn.js 로 학습하세요.`);process.exitCode=1;return}
-const only=a.sym===true||String(a.sym||'').toLowerCase()==='all'?null:String(a.sym||'BTC').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean).map(x=>/USDT$/.test(x)?x:x+'USDT');
 const W=items.filter(it=>(!only||only.includes(it.sym))&&['L','S'].some(d=>it.sides[d].ok&&holdPass(it.sides[d].hold)));
 if(!W.length){console.log(`\n${only?only.join(', ')+'에는 ':'학습 결과에 '}최근 기간 시험을 통과한 시간 단위가 없어서 지금은 볼 게 없어요.`);if(!rlOn||a.test)return;console.log(`꺼지지 않고 기다려요. ${rlDays}일마다 저절로 다시 학습하고, 통과한 조건이 생기면 그때부터 지켜봐요. 끝내려면 Ctrl+C.`)}
 if(items.some(it=>!sameLogic(it.logic)))console.log('\n주의: 학습 결과 중 지금 계산법과 다른 버전이 있어요. 학습을 다시 돌리는 걸 권해요.');
@@ -431,7 +432,7 @@ for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const
 const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}
 function msg(it,r){const d=r.v.side,b=r.P[d].best,L=d==='L',e=r.k[r.n].c,atr0=r.A.atr[r.i];const lines=[];
 if(b&&atr0){lines.push(b.rr>0&&!isFx(b.rr)?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
-const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:Math.min(5,+a.lev||1)});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(op){const U=it.sym.replace(/USDT$/,''),px=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:x>=1?4:6)},qs=op.qty>0?(/^(BTC|ETH)/.test(it.sym)?(Math.floor(op.qty/0.001+1e-9)*0.001).toFixed(3):String(+(+op.qty).toPrecision(6))):null;lines.push('',`[바이낸스에 옮길 숫자] ${SN[d]} ${Math.min(5,Math.max(1,+a.lev||1))}배 격리`,`지정가 ${px(op.e)}`,`수량 ${qs||'계산기에서 확인'}${qs?' '+U:''}`,`손절가 ${px(op.s)}`,`익절가 ${px(op.t)}`);if(op.t1!=null)lines.push(`절반 익절 ${px(op.t1)}`);if(qs&&/^BTC/.test(it.sym)&&(+qs<0.001||+qs*op.e<100))lines.push('이 수량은 바이낸스 BTC 선물 최소 주문(보통 0.001 BTC, 100 USDT)보다 작아서 주문이 안 될 수 있어요.');lines.push('')}if(!(+a.cap>0))lines.push('수량도 알림에 넣으려면 한 번만 --cap 원금USDT 를 붙여 켜세요. 다음부터 기억해요.');
+const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:Math.min(5,+a.lev||1)});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(op){const U=it.sym.replace(/USDT$/,''),px=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:x>=1?4:6)},qs=op.qty>0?(/^(BTC|ETH)/.test(it.sym)?(Math.floor(op.qty/0.001+1e-9)*0.001).toFixed(3):/^XRP/.test(it.sym)?(Math.floor(op.qty/0.1+1e-9)*0.1).toFixed(1):String(+(+op.qty).toPrecision(6))):null;lines.push('',`[바이낸스에 옮길 숫자] ${SN[d]} ${Math.min(5,Math.max(1,+a.lev||1))}배 격리`,`지정가 ${px(op.e)}`,`수량 ${qs||'계산기에서 확인'}${qs?' '+U:''}`,`손절가 ${px(op.s)}`,`익절가 ${px(op.t)}`);if(op.t1!=null)lines.push(`절반 익절 ${px(op.t1)}`);if(qs&&/^BTC/.test(it.sym)&&(+qs<0.001||+qs*op.e<100))lines.push('이 수량은 바이낸스 BTC 선물 최소 주문(보통 0.001 BTC, 100 USDT)보다 작아서 주문이 안 될 수 있어요.');lines.push('')}if(!(+a.cap>0))lines.push('수량도 알림에 넣으려면 한 번만 --cap 원금USDT 를 붙여 켜세요. 다음부터 기억해요.');
 lines.push(r.v.text);if(it.tf==='15m')lines.push('15분봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.');if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('주문은 직접 하세요. 과거 결과라 앞으로를 보장하지 않아요.');return lines.join('\n')}
 let hb=null,cnt=0,fails=0;
 await push('손익비 계산기 감시 시작',W.length?`지켜볼 것: ${list.join(', ')}\n롱·숏 우세가 뜨면 바로 알려 드려요.`:`지금은 통과한 조건이 없어서 기다려요. ${rlDays}일마다 저절로 다시 학습해요.`,2,['eyes']);let rlAt=Date.now();

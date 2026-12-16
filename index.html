@@ -879,8 +879,8 @@ function jText(){const L=[...J.list].sort((a,b)=>a.ts-b.ts).map((tr,i)=>[`#${i+1
 
 // ---- order kit: copy numbers by hand into the Binance app (no order is placed here) ----
 const pxStr=v=>{const a=Math.abs(v);const d=a>=1000?1:a>=10?2:a>=1?4:6;return(+v).toFixed(d)};
-const qStep=sym=>/^BTC/.test(sym||'')?0.001:/^ETH/.test(sym||'')?0.001:null;
-function qStr(q,sym){if(q==null||!(q>0))return null;const st=qStep(sym);if(st){const n=Math.floor(q/st+1e-9)*st;return n.toFixed(3)}return String(+(+q).toPrecision(6))}
+const qStep=sym=>/^BTC/.test(sym||'')?0.001:/^ETH/.test(sym||'')?0.001:/^XRP/.test(sym||'')?0.1:null;
+function qStr(q,sym){if(q==null||!(q>0))return null;const st=qStep(sym);if(st){const n=Math.floor(q/st+1e-9)*st;return n.toFixed(st<0.01?3:1)}return String(+(+q).toPrecision(6))}
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}}
 function bnUrl(sym){const s=encodeURIComponent(sym||'BTCUSDT'),web=`https://www.binance.com/ko/futures/${s}`;return /Android/i.test(navigator.userAgent||'')?`intent://www.binance.com/ko/futures/${s}#Intent;scheme=https;package=com.binance.dev;S.browser_fallback_url=${encodeURIComponent(web)};end`:web}
 function orderKit(o){if(!o||S.mkt!=='coin')return null;const L=o.dir!=='S',sym=o.sym||S.sym,lev=o.lev||1,q=qStr(o.qty,sym),U=String(sym).replace(/USDT$|USDC$|BUSD$/,'');
@@ -891,7 +891,7 @@ const all=[`${L?'롱':'숏'} ${sym} ${lev}배 (격리)`,`지정가 ${pxStr(o.e)}
 const act=el('div','row kitact');const ab=el('button','btn ghost','4개 한 번에 복사');ab.type='button';ab.onclick=async()=>{const ok=await copyTxt(all.join('\n'));msg.textContent=ok?'네 숫자를 한 번에 복사했어요. 메모처럼 보면서 옮기세요.':'복사가 막혔어요. 숫자를 길게 눌러 복사해 주세요.'};
 const ob=el('a','btn acc','바이낸스 열기');ob.href=bnUrl(sym);ob.target='_blank';ob.rel='noopener noreferrer';act.append(ab,ob);box.append(act,msg);
 const warn=[];if(q==null)warn.push('수량은 위 계산기에 전체 돈과 잃어도 되는 %를 넣으면 나와요.');else if(/^BTC/.test(sym)){const qn=+q;if(qn<0.001)warn.push('바이낸스 BTC 선물은 보통 0.001 BTC보다 적게는 주문이 안 돼요. 이 돈과 위험 %로는 수량이 너무 작아요.');else if(qn*o.e<100)warn.push(`주문 금액이 ${fmt(qn*o.e)} USDT예요. 바이낸스 BTC 선물은 보통 100 USDT보다 작은 주문을 받지 않아요. 앱 화면에서 최소 금액을 확인하세요.`)}
-if(q&&+q>=0.001&&o.qty-(+q)>1e-9&&qStep(sym))warn.push(`수량은 바이낸스 단위(0.001)에 맞춰 내림했어요.`);for(const w of warn)box.append(el('p','note kitwarn',w));
+if(q&&+q>=0.001&&o.qty-(+q)>1e-9&&qStep(sym))warn.push(`수량은 바이낸스 단위(${qStep(sym)})에 맞춰 내림했어요.`);for(const w of warn)box.append(el('p','note kitwarn',w));
 const st=el('ol','kitsteps');for(const t of[`바이낸스 앱 아래 "선물"을 누르고, 위에 ${sym} 무기한이 맞는지 보세요.`,`"교차"를 눌러 "격리"로 바꾸고, 옆 레버리지 숫자를 ${lev}배로 맞추세요.`,'주문 종류에서 "지정가"를 고르세요.',`가격 칸에 지정가 ${pxStr(o.e)} 붙여 넣으세요.`,`수량 칸 단위를 ${U}로 바꾸고 수량 ${q||'(계산기 값)'} 붙여 넣으세요.`,`"TP/SL"에 체크하고 익절(TP) ${pxStr(o.t)}, 손절(SL) ${pxStr(o.s)} 붙여 넣으세요.`,`${L?'"매수/롱"':'"매도/숏"'}을 누르기 전에 네 숫자가 여기와 같은지 다시 보세요.`])st.append(el('li','',t));
 const tip=el('p','note','삼성 키보드는 복사한 것이 클립보드에 차례로 남아요. 여기서 네 숫자를 차례로 누른 뒤, 바이낸스에서 키보드의 클립보드 버튼으로 골라 붙이면 왔다 갔다 안 해도 돼요.');
 const extra=[st,tip];if(o.t1!=null)extra.push(el('p','note',`${pxStr(o.t1)}(1R)에 닿으면 절반 익절은 직접 하세요. 앱의 TP/SL은 한 가격만 걸려요.`));box.append(fold('kit','바이낸스 앱 입력 순서 보기',...extra));return box}
@@ -950,7 +950,7 @@ function lrnP(v,t){$('lrnBar').value=Math.max(0,Math.min(1,v));$('lrnMsg').textC
 function autoNote(t){let p=$('autoLrn');if(!p){const s=$('src');if(!s)return;p=el('p','note');p.id='autoLrn';s.after(p)}p.textContent=t;p.hidden=!t}
 // relearn by itself when there is no result yet, a new strategy version came out, or the last learning is 30+ days old
 const LRN_DAYS=30;function lrnStaleWhy(sym){const its=Object.values(LR.map).filter(x=>x.sym===sym);if(!its.length)return'학습 결과가 없어서';if(its.some(x=>(x.sv||1)<STRAT_V))return'새 전략이 추가돼서';const at=Math.max(...its.map(x=>x.at||0));return Date.now()-at>LRN_DAYS*864e5?`학습한 지 ${LRN_DAYS}일이 지나서`:''}
-function lrnAuto(){if(!LR.ready||LR.run||LR.autoTried||S.mkt!=='coin'||!S.live||document.hidden)return;const why=lrnStaleWhy(S.sym);if(!why)return;const last=+store.get('autoLrn',0)||0;if(Date.now()-last<6*36e5)return;LR.autoTried=true;store.set('autoLrn',Date.now());LR.auto=why;lrnStart({currentTarget:{id:'lrnDeep'}})}
+function lrnAuto(){if(!LR.ready||LR.run||(LR.autoTried&&LR.autoTried[S.sym])||S.mkt!=='coin'||!S.live||document.hidden)return;const why=lrnStaleWhy(S.sym);if(!why)return;const ak='autoLrn_'+S.sym,last=+store.get(ak,0)||0;if(Date.now()-last<6*36e5)return;(LR.autoTried||(LR.autoTried={}))[S.sym]=true;store.set(ak,Date.now());LR.auto=why;lrnStart({currentTarget:{id:'lrnDeep'}})}
 async function lrnStart(ev){const deep=!!(ev&&ev.currentTarget&&ev.currentTarget.id==='lrnDeep');if(LR.run)return;if(S.mkt!=='coin'){$('lrnMsg').textContent='길게 학습은 코인(바이낸스)만 돼요. 주식은 붙여넣은 캔들로 시험해요.';return}
 const tfs=deep?['1d','4h','1h','15m']:[...document.querySelectorAll('#lrnTfs input:checked')].map(x=>x.value).filter(tf=>TF_MS[tf]);const FIRST=Date.UTC(2017,7,14),dpg=tf=>tf==='15m'?Math.ceil(2*365*864e5/TF_MS[tf]/1000):Math.ceil((Date.now()-FIRST)/TF_MS[tf]/1000)+1,pg=tf=>deep?dpg(tf):LPAGES[tf];let wl=null;try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}if(!tfs.length){$('lrnMsg').textContent='시간 단위를 하나 이상 골라 주세요.';return}
 LR.run=true;LR.stop=false;lrnUi(true);if(deep){const d=$('lrnGo').closest('details');if(d)d.open=true}const fee=costF(),sym=S.sym,done=[],short=[];let fund;const N=tfs.length;

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>使用說明 · 台股買進計算機</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#14110f">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14110f);--ink:light-dark(#111,#f3eeea);--mut:light-dark(#5c5c5c,#b5aca6);--card:light-dark(#f4f3f1,#201a17);--acc:light-dark(#d62828,#ff5a4a);--hair:light-dark(#e6e2de,#3a302b)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--acc);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 16px}
+header a{color:#fff}
+.in,main{max-width:720px;margin:0 auto}
+h1{font-size:26px;margin:0 0 4px}
+main{padding:0 16px 40px}
+h2{font-size:19px;margin:24px 0 8px;padding-top:12px;border-top:1px solid var(--hair)}
+p,li{margin:6px 0}
+ol,ul{padding-left:22px}
+.box{background:var(--card);border-radius:12px;padding:10px 14px;margin:10px 0}
+.warn{border-left:4px solid var(--acc)}
+b.r{color:#e0302f}
+.back{display:inline-block;margin-top:8px;background:#fff;color:#d62828;font-weight:800;text-decoration:none;border-radius:10px;padding:8px 14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--hair);padding:6px 4px;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>台股買進計算機 使用說明</h1>
+<p>只做買進（做多）。沒有下單功能，下單請用自己的券商 App。</p>
+<a class="back" href="./">← 回到計算機</a>
+</div></header>
+<main>
+
+<h2>一、第一次使用</h2>
+<ol>
+<li>用 iPhone 的 Safari 打開計算機網址。</li>
+<li>按下方「分享」→「加入主畫面」。</li>
+<li>以後都從主畫面的「台股買進」圖示打開。這樣學習結果、我的最愛和模擬日誌才會一直留在手機裡。</li>
+</ol>
+
+<h2>二、看一檔股票</h2>
+<ol>
+<li>在「選股」輸入代號或名稱（例如 <b>2330</b> 或 <b>台積電</b>），按「載入」。上市、上櫃、ETF 都可以。</li>
+<li>第一次載入會自動抓 2008 年到今天的日 K，然後<b>自動學習</b>，大約幾秒。請保持畫面開著。</li>
+<li>之後每 30 天、或程式規則更新時，會再自動學習一次。</li>
+<li>按「更新」會重新抓最新資料。收盤資料通常傍晚才有。</li>
+</ol>
+<div class="box">股價是<b>收盤後的日 K</b>，不是即時報價。盤中看到的價格以券商 App 為準。</div>
+
+<h2>三、上面的選單</h2>
+<table>
+<tr><th>選單</th><th>做什麼</th></tr>
+<tr><td>選股</td><td>輸入股票、看今天收盤價和漲跌。按名稱旁的 ☆ 加入我的最愛。</td></tr>
+<tr><td>判斷</td><td>今天能不能買、上漲/下跌機率、進場前確認、K 線圖。</td></tr>
+<tr><td>下單參考</td><td>明天的限價、停損、停利、股數、成本。數字點「複製」就能貼到券商 App。</td></tr>
+<tr><td>我的最愛</td><td>存起來的股票清單，可以一次全部檢查。</td></tr>
+<tr><td>模擬日誌</td><td>不用真錢的練習紀錄，結果會自動判斷。</td></tr>
+<tr><td>學習</td><td>這檔股票哪些條件通過測試、測試成績。</td></tr>
+<tr><td>試算</td><td>自己填買進價、停損價、目標價，算股數和損益。</td></tr>
+<tr><td>設定</td><td>本金、每筆風險、手續費折扣、滑價、資料來源。</td></tr>
+</table>
+
+<h2>四、判斷怎麼看</h2>
+<ul>
+<li><b class="r">買進訊號 (63% ★)</b>：今天出現了「通過嚴格測試」的條件。63% 是這個條件過去的勝率。</li>
+<li><b>★</b>：條件通過，而且下面 4 項也都通過：收盤在 150 日均線之上、今天不是接近漲停、最近沒有連續 4 次停損、期望值 ≥ +0.15R。<b>只建議在 ★ 時考慮。</b></li>
+<li><b>☆</b>：有買進訊號，但上面 4 項有一項沒過。比較弱，建議不買。</li>
+<li><b>觀望（休息）</b>：今天沒有通過的條件，或這檔股票根本沒有通過的條件。不要買。</li>
+<li><b>上漲機率 / 下跌機率</b>：過去類似情況下，之後 10 天內先漲 1 個 ATR 還是先跌 1 個 ATR 的比例。只是參考，接近 50% 時沒什麼意義。</li>
+<li><b>進場前確認</b>：全部打勾才顯示「全部通過」；有 ✗ 就顯示「先不要買」。</li>
+</ul>
+<div class="box"><b>R 是什麼？</b> 1R = 你設定的一筆最多虧的錢。+0.5R 代表賺了那個金額的一半，-1R 代表剛好停損。</div>
+
+<h2>五、下單參考</h2>
+<ul>
+<li>訊號用<b>今天收盤</b>判斷，<b>明天</b>用「限價買進」的價格掛單。沒成交就不要追高。</li>
+<li><b>停損</b>：跌到這裡就賣。<b>停利 1</b>（有的話）：漲 1R 先賣一半，剩下的停損移到買進價。<b>停利 2</b>：剩下的全部賣。</li>
+<li>最多抱 20 個交易日，到期還沒碰到停損或停利就收盤賣。</li>
+<li><b>建議股數</b>是照「設定」裡的本金和風險 % 算的。不到 1,000 股要用<b>零股</b>下單（盤中零股 9:00~13:30）。</li>
+<li>「停損時最多虧」「到目標時賺」都已經扣掉手續費和證交稅。</li>
+<li>按「全部複製」會一次複製股票、限價、停損、停利、股數。</li>
+</ul>
+
+<h2>六、成本（已經算進去）</h2>
+<ul>
+<li>手續費：買、賣各 0.1425% × 折扣（在「設定」填，例如 2.8 折填 0.28），最低 20 元（零股很多券商是 1 元，可以改）。</li>
+<li>證交稅：賣出時股票 0.3%、ETF 0.1%。</li>
+<li>滑價：預設 0.1%。</li>
+<li>改了手續費或滑價後，到「學習」按「重新學習這檔」。</li>
+</ul>
+
+<h2>七、我的最愛</h2>
+<ol>
+<li>載入股票後，按名稱旁的 <b>☆</b>，變成 ★ 就存好了。再按一次就移除。</li>
+<li>到「我的最愛」按 <b>全部檢查</b>，會一檔一檔更新資料、需要時自動學習、然後判斷。</li>
+<li>有買進訊號的會排在最上面。按「打開」看那檔的詳細內容。</li>
+</ol>
+<div class="box">資料來源 FinMind 不登入每小時大約可以查 300 次。我的最愛很多檔時，如果出現「查詢次數用完」，晚一點再按就好。</div>
+
+<h2>八、模擬日誌（先練習）</h2>
+<ol>
+<li>在「下單參考」按 <b>加入模擬交易</b>，會記下限價、停損、停利、股數。不是真的錢。</li>
+<li>之後載入那檔股票、或按「更新全部結果」，會用新的 K 棒自動判斷：等成交、持有中、停損、到目標、到期賣、沒成交。</li>
+<li>上面會顯示勝率和合計 R。<b>建議至少 30 筆、30 天</b>再考慮真的買。</li>
+<li>連續 2 次虧損，建議股數自動減半；連續 3 次虧損，進場前確認會叫你先休息。</li>
+</ol>
+
+<h2>九、學習是怎麼做的</h2>
+<ul>
+<li>拿這檔股票過去的資料，試大約 980 個條件 × 18 種停損停利方式。</li>
+<li>前 75% 的資料挑條件：至少 50 次、平均每次 ≥ +0.1R、不同時期和上漲/下跌/盤整都不能虧。</li>
+<li>最近 25% 的資料另外再測試一次，也要賺錢才算「通過」。</li>
+<li>只有「通過」的條件會用來判斷。很多股票會沒有通過的條件，那就一直是「觀望」，這是正常的。</li>
+</ul>
+
+<h2>十、抓不到資料時</h2>
+<ul>
+<li>到「設定 → 資料來源」按 <b>檢查資料來源</b>，看哪裡出問題。</li>
+<li>FinMind 不行時會自動改試 Yahoo。</li>
+<li>都不行的話，可以在同一個地方貼上 K 線（每行：日期,開,高,低,收,量，至少 600 行才能學習）。</li>
+</ul>
+
+<h2>十一、重要提醒</h2>
+<div class="box warn">
+<p>這是用過去資料做的統計，<b>不保證未來會賺錢</b>。</p>
+<p>台股一天最多漲跌 10%。開盤跳空跌破停損、或跌停賣不掉時，虧損會比計算的多。</p>
+<p>這個工具只算買進。融券（放空）要信用帳戶，這裡不計算。</p>
+<p>每筆風險建議 1% 以下，先用模擬日誌練習。</p>
+</div>
+
+<p style="margin-top:24px"><a href="./">← 回到計算機</a></p>
+</main>
+</body>
+</html>

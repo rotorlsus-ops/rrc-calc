@@ -65,6 +65,7 @@ label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 .rpbest{background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700}.rpbest.bad{color:var(--dn)}tr.sel td{font-weight:800}
 .why{background:var(--card);border-radius:12px;padding:8px 12px;margin-top:8px}.chk.pl li::before{color:var(--up)}.chk.mi li::before{color:var(--dn)}
 table{border-collapse:collapse;width:100%;font-size:14px}
+td.sel{font-weight:800;outline:2px solid var(--acc);outline-offset:-2px}
 table.ind td{padding:4px 6px;border-bottom:1px solid var(--hair)}table.ind td:first-child{white-space:nowrap;color:var(--mut);width:30%}
 .fill{margin:10px 0}.fill input{width:150px;display:inline-block}.sell{margin:10px 0;padding:10px 12px;background:var(--card);border-radius:12px}.sell ol{margin:6px 0 0 18px;padding:0;font-size:14px;display:grid;gap:4px}.sub{font-weight:700;margin:10px 0 4px}
 td,th{padding:6px 4px;border-bottom:1px solid var(--hair);text-align:left;vertical-align:top}
@@ -150,20 +151,27 @@ svg text{font-size:11px;fill:var(--mut)}
 <div class="row"><button class="btn acc" id="rpGo">開始模擬這檔</button></div>
 <p id="rpProg" class="note" role="status"></p>
 <div id="rpBox"></div>
+<h3>我的最愛一起模擬</h3>
+<p class="note">一檔股票一年的機會很少。把我的最愛放在同一個帳戶一起買賣，看整體賺不賺，並比較兩種學習方式。</p>
+<div class="row"><button class="btn acc" id="rpAll">模擬我的最愛（一起）</button></div>
+<p id="rpAllProg" class="note" role="status"></p>
+<div id="rpAllBox"></div>
 </section>
 
 <section id="sec-learn">
 <h2>學習</h2>
+<div id="poolNote"></div>
 <div id="learnBox"><p class="note">載入股票後會自動學習（沒有結果、超過 30 天或規則更新時）。</p></div>
-<div class="row" style="margin-top:8px"><button class="btn ghost" id="relearn">重新學習這檔</button></div>
+<div class="row" style="margin-top:8px"><button class="btn ghost" id="relearn">重新學習這檔</button><button class="btn ghost" id="poolGo">我的最愛一起學習</button></div>
+<p id="prog2" class="note" role="status"></p>
 <details><summary>學習的標準</summary>
 <ul class="note">
 <li>用這檔股票約 2008 年起的日 K（已還原除權息、減資、分割，抓不到資料時會註明）。</li>
 <li>候選：11 個常見策略＋26 個條件（含 KD、OBV、外資、投信、大盤）的 2~3 個組合，共約 2,900 個；每個再試 18 種出場（停損 1.5/2/3 倍 ATR、目標 1.5/2/3R、是否 1R 先賣一半），最多抱 20 天。</li>
 <li>訊號在收盤出現 → 隔天掛限價（收盤＋0.3 ATR）買進，買不到就不買；接近漲停不買；跳空跌破停損用開盤價出場；跌停鎖死隔天才賣。</li>
 <li>成本算進去：手續費（買賣各 0.1425% × 折扣）、證交稅（股票 0.3%、ETF 0.1%）、滑價。</li>
-<li>前 75% 的資料挑條件：至少 50 次、期望值 ≥ +0.1R、分 6 段最多 1 段虧、上漲/下跌/盤整狀態都不能虧、t 值 ≥ 2.5。</li>
-<li>最近 25% 的資料另外測試：至少 10 次、期望值 ≥ +0.1R、t 值 ≥ 1 才算「通過」。只有通過的條件會用在判斷。沒有就「觀望」。</li>
+<li>前 75% 的資料挑條件：至少 50 次、期望值 ≥ +0.1R、分 6 段最多 1 段虧、上漲/下跌/盤整狀態都不能虧、t 值 ≥ 2.5（一起學要 ≥ 3）。</li>
+<li>最近 25% 的資料另外測試：至少 10 次、期望值 ≥ +0.1R、t 值 ≥ 1 才算「通過」（一起學要 20 次、t 值 ≥ 1.5；條件在某檔自己過去平均虧，那檔不用）。只有通過的條件會用在判斷。沒有就「觀望」。</li>
 <li>★：通過的條件＋周線趨勢向上＋大盤在 60 日線之上＋成交金額夠＋不是接近漲停＋沒有連續 4 次停損＋期望值 ≥ +0.15R。☆：其中有一項沒過。</li>
 </ul></details>
 </section>
@@ -186,7 +194,8 @@ svg text{font-size:11px;fill:var(--mut)}
 <div><label for="disc">手續費折扣（2.8 折填 0.28）</label><input id="disc" type="number" inputmode="decimal" step="0.01" value="1"></div>
 <div><label for="minFee">最低手續費（元）</label><input id="minFee" type="number" inputmode="decimal" value="20"></div>
 <div><label for="slip">滑價 %</label><input id="slip" type="number" inputmode="decimal" step="0.01" value="0.1"></div>
-<div><label for="buyMode">買法（勝率高低）</label><select id="buyMode"><option value="star">只買 ★（建議）</option><option value="star2">只買 ★ 且同時 2 個以上條件（次數少、較嚴格）</option><option value="all">全部買進訊號（含 ☆）</option></select></div>
+<div><label for="buyMode">買法（勝率高低）</label><select id="buyMode"><option value="star">只買 ★（建議）</option><option value="star2">只買 ★ 且同時 2 個以上條件（次數少、較嚴格）</option><option value="inst">只買 ★ 且外資＋投信 5 天合計買超</option><option value="all">全部買進訊號（含 ☆）</option></select></div>
+<div><label for="learnMode">學習方式</label><select id="learnMode"><option value="single">每檔自己學</option><option value="pool">我的最愛一起學（樣本多、訊號多）</option></select></div>
 </div>
 <p class="note">零股的最低手續費很多券商是 1 元，可以改成 1。手續費和滑價改了之後，按「重新學習這檔」讓測試也用新的成本。</p>
 <details><summary>資料來源</summary>
@@ -208,7 +217,7 @@ svg text{font-size:11px;fill:var(--mut)}
 </section>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="engine.js?v=3"></script>
-<script src="app.js?v=4"></script>
+<script src="engine.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

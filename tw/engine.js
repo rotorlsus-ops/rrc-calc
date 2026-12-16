@@ -1,7 +1,7 @@
 /* 台股買進計算機 — 計算核心（頁面與測試共用）。只做買進（做多）。沒有下單功能。 */
 "use strict";
 (function(G){
-const ENGINE_V = 3; // 策略或規則改變時加一 → 手機會自動重新學習
+const ENGINE_V = 4; // 策略或規則改變時加一 → 手機會自動重新學習
 
 // ---------- 小工具 ----------
 const sma=(a,n)=>{const r=new Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)r[i]=s/n}return r};
@@ -117,30 +117,38 @@ function stats(tr){const n=tr.length;if(!n)return{n:0,wr:0,ev:0,sum:0,pf:0,maxSt
 // ---------- 學習（嚴格測試） ----------
 // 1) 前 75% 資料挑候選：次數≥50、期望值≥+0.1R、訓練期 6 段中有交易（≥3 筆）的段落全部為正（最多容許 1 段）、上漲/下跌/盤整各狀態（≥5 筆）都為正
 // 2) 最近 25% 資料另外測試：次數≥10 且期望值≥+0.1R 才「通過」
-const CRIT={minN:50,minEv:0.1,segs:6,segMin:3,segFailMax:1,regMin:5,testFrac:0.25,testMinN:10,testMinEv:0.1,top:12,trainT:2.5,testT:1};
-function learn(K,opt){opt=opt||{};const t0=Date.now();const A=opt.A||analyze(K);const N=K.c.length;const cost=costRates(opt.cost||{});const onp=opt.onProgress||(()=>{});
- if(N<600)return{ok:false,why:'short',N};
- const split=Math.floor(N*(1-CRIT.testFrac)),st=260,segLen=(split-st)/CRIT.segs;
+const CRIT={minN:50,minEv:0.1,segs:6,segMin:3,segFailMax:1,regMin:5,testFrac:0.25,testMinN:10,testMinEv:0.1,top:12,trainT:2.5,testT:1,poolTrainT:3,poolTestT:1.5,poolTestMinN:20};
+function learn(K,opt){opt=opt||{};if(K.c.length<600)return{ok:false,why:'short',N:K.c.length};const r=learnPool([{K,A:opt.A}],opt);return r}
+// 一起學：很多檔放在一起找條件（樣本多 → 比較不會是運氣）。用日期切訓練／測試，所有股票同一天切。
+function learnPool(items,opt){opt=opt||{};const t0=Date.now();const cost=costRates(opt.cost||{});const onp=opt.onProgress||(()=>{});const st=260;
+ const it=items.filter(x=>x.K&&x.K.c.length>=st+200).map(x=>({K:x.K,A:x.A||analyze(x.K),code:x.code}));
+ const totN=it.reduce((s,x)=>s+x.K.c.length,0);if(!it.length||totN<600)return{ok:false,why:'short',N:totN};
+ // 訓練用日期（每檔第 260 天以後）→ 第 75% 那天切開
+ const ds=[];for(const x of it)for(let i=st;i<x.K.t.length;i++)ds.push(x.K.t[i]);ds.sort((a,b)=>a-b);
+ const splitT=ds[Math.floor(ds.length*(1-CRIT.testFrac))];const trD=ds.filter(t=>t<splitT);const bnd=[];for(let g=0;g<=CRIT.segs;g++)bnd.push(g===CRIT.segs?splitT:trD[Math.floor(trD.length*g/CRIT.segs)]);
+ for(const x of it){let k=x.K.t.findIndex(t=>t>=splitT);x.split=k<0?x.K.t.length:k}
+ const multi=it.length>1,trT=multi?CRIT.poolTrainT:CRIT.trainT,teT=multi?CRIT.poolTestT:CRIT.testT,teN=multi?CRIT.poolTestMinN:CRIT.testMinN;
  const rules=[];for(const k of KNOWN)rules.push({known:k.id});
  const cf=COMBO_F;for(let a=0;a<cf.length;a++)for(let b=a+1;b<cf.length;b++){rules.push({cb:[cf[a],cf[b]]});for(let d=b+1;d<cf.length;d++)rules.push({cb:[cf[a],cf[b],cf[d]]})}
+ const bt=(x,sig,ex,from,to)=>backtest(x.K,x.A,sig,ex,cost,from,to).map(t=>(t.t=x.K.t[t.i],t.code=x.code||x.K.code||'',t));const byT=(a,b)=>a.t-b.t;
  const cands=[];let tested=0;
- for(let ri=0;ri<rules.length;ri++){const r=rules[ri];const sig=ruleSig(r,K,A);let cnt=0;for(let i=st;i<split;i++)cnt+=sig[i];if(cnt<CRIT.minN*0.6){if(ri%50===0)onp(ri/rules.length);continue}
-  for(const ex of EXITS){tested++;const tr=backtest(K,A,sig,ex,cost,st,split);if(tr.length<CRIT.minN)continue;const s=stats(tr);if(s.ev<CRIT.minEv||s.t<CRIT.trainT)continue;
-   // 分段
-   let segFail=0,segUsed=0;for(let g=0;g<CRIT.segs;g++){const lo=st+g*segLen,hi=st+(g+1)*segLen;const x=tr.filter(t=>t.i>=lo&&t.i<hi);if(x.length<CRIT.segMin)continue;segUsed++;if(stats(x).ev<=0)segFail++}
+ for(let ri=0;ri<rules.length;ri++){const r=rules[ri];const sigs=it.map(x=>ruleSig(r,x.K,x.A));let cnt=0;it.forEach((x,q)=>{const sg=sigs[q];for(let i=st;i<x.split;i++)cnt+=sg[i]});if(cnt<CRIT.minN*0.6){if(ri%50===0)onp(ri/rules.length);continue}
+  for(const ex of EXITS){tested++;let tr=[];it.forEach((x,q)=>{tr=tr.concat(bt(x,sigs[q],ex,st,x.split))});if(tr.length<CRIT.minN)continue;tr.sort(byT);const s=stats(tr);if(s.ev<CRIT.minEv||s.t<trT)continue;
+   let segFail=0,segUsed=0;for(let g=0;g<CRIT.segs;g++){const lo=bnd[g],hi=bnd[g+1];const y=tr.filter(t=>t.t>=lo&&t.t<hi);if(y.length<CRIT.segMin)continue;segUsed++;if(stats(y).ev<=0)segFail++}
    if(segUsed<4||segFail>CRIT.segFailMax)continue;
-   let regOk=true,regs={};for(const g of['U','D','S']){const x=tr.filter(t=>t.reg===g);regs[g]=x.length?{n:x.length,ev:stats(x).ev}:{n:0,ev:null};if(x.length>=CRIT.regMin&&regs[g].ev<=0)regOk=false}
+   let regOk=true,regs={};for(const g of['U','D','S']){const y=tr.filter(t=>t.reg===g);regs[g]=y.length?{n:y.length,ev:stats(y).ev}:{n:0,ev:null};if(y.length>=CRIT.regMin&&regs[g].ev<=0)regOk=false}
    if(!regOk)continue;cands.push({rule:r,ex,train:s,segFail,segUsed,regs})}
   if(ri%50===0)onp(ri/rules.length)}
- // 同一條件只留最好的出場方式，再取前幾名去最近期間測試（避免挑太多 → 過度擬合）
  const best={};for(const x of cands){const key=x.rule.known||x.rule.cb.join('+');if(!best[key]||x.train.ev>best[key].train.ev)best[key]=x}
  const top=Object.values(best).sort((a,b)=>b.train.ev*Math.sqrt(b.train.n)-a.train.ev*Math.sqrt(a.train.n)).slice(0,CRIT.top);
- const passed=[],failed=[];for(const x of top){const sig=ruleSig(x.rule,K,A);const tt=backtest(K,A,sig,x.ex,cost,split,N);const ts=stats(tt);const all=backtest(K,A,sig,x.ex,cost,st,N);x.test=ts;x.all=stats(all);x.recent=all.slice(-20).map(t=>+t.R.toFixed(2));x.lastR=all.length?all[all.length-1].R:null;
-  if(ts.n>=CRIT.testMinN&&ts.ev>=CRIT.testMinEv&&ts.t>=CRIT.testT)passed.push(x);else failed.push(x)}
+ const passed=[],failed=[];for(const x of top){let tt=[],all=[];it.forEach(y=>{const sig=ruleSig(x.rule,y.K,y.A);tt=tt.concat(bt(y,sig,x.ex,y.split,y.K.c.length));all=all.concat(bt(y,sig,x.ex,st,y.K.c.length))});tt.sort(byT);all.sort(byT);
+  const ts=stats(tt);x.test=ts;x.all=stats(all);if(multi){const bc={};for(const t of all){const q=bc[t.code]||(bc[t.code]={n:0,s:0});q.n++;q.s+=t.R}x.byCode={};for(const k in bc)x.byCode[k]={n:bc[k].n,ev:+(bc[k].s/bc[k].n).toFixed(3)}}x.recent=all.slice(-20).map(t=>+t.R.toFixed(2));x.lastR=all.length?all[all.length-1].R:null;
+  if(ts.n>=teN&&ts.ev>=CRIT.testMinEv&&ts.t>=teT)passed.push(x);else failed.push(x)}
  passed.sort((a,b)=>b.all.ev-a.all.ev);
- return{ok:true,v:ENGINE_V,N,from:K.t[0],to:K.t[N-1],split:K.t[split],at:Date.now(),ms:Date.now()-t0,rulesN:rules.length,tested,candN:cands.length,topN:top.length,
+ const from=Math.min(...it.map(x=>x.K.t[0])),to=Math.max(...it.map(x=>x.K.t[x.K.t.length-1]));
+ return{ok:true,v:ENGINE_V,N:totN,from,to,split:splitT,at:Date.now(),ms:Date.now()-t0,rulesN:rules.length,tested,candN:cands.length,topN:top.length,pool:it.length>1?it.map(x=>x.code||''):null,
   passed:passed.map(slim),failed:failed.map(slim),costCfg:opt.cost||{}}}
-const slim=x=>({rule:x.rule,ex:x.ex,train:pick(x.train),test:pick(x.test),all:pick(x.all),regs:x.regs,segFail:x.segFail,segUsed:x.segUsed,recent:x.recent});
+const slim=x=>({byCode:x.byCode,rule:x.rule,ex:x.ex,train:pick(x.train),test:pick(x.test),all:pick(x.all),regs:x.regs,segFail:x.segFail,segUsed:x.segUsed,recent:x.recent});
 const pick=s=>({t:+(s.t||0).toFixed(2),n:s.n,wr:+s.wr.toFixed(4),ev:+s.ev.toFixed(4),pf:+(s.pf||0).toFixed(3),maxStreak:s.maxStreak,dd:+s.dd.toFixed(3)});
 
 
@@ -149,37 +157,55 @@ const pick=s=>({t:+(s.t||0).toFixed(2),n:s.n,wr:+s.wr.toFixed(4),ev:+s.ev.toFixe
 const RP={start:1000,step:250};
 function sliceK(K,n){const o={};for(const k of Object.keys(K)){o[k]=Array.isArray(K[k])?K[k].slice(0,n):K[k]}return o}
 function replaySegs(K){const N=K.c.length,seg=[];for(let s=RP.start;s<N-1;s+=RP.step)seg.push([s,Math.min(N-1,s+RP.step)]);return seg}
+// 法人（外資＋投信）最近 5 天合計買超？資料沒有 → null
+function instBuy(K,i){const f=K.fi,t=K.it;if(!f&&!t)return null;let s=0,ok=false;for(let j=i-4;j<=i;j++){if(j<0)continue;const a=f&&f[j],b=t&&t[j];if(a!=null){s+=a;ok=true}if(b!=null){s+=b;ok=true}}return ok?s>0:null}
 // 學一段，回傳這一段每天的判斷（只記有訊號的天）
-function replaySeg(K,A,seg,cost){const[s,e]=seg;const Ks=sliceK(K,s);const L=learn(Ks,{cost});const sig=[];
- if(L.ok)for(let i=s;i<e;i++){const v=verdict(K,A,L,i);if(v.kind==='buy')sig.push({i,star:v.star,hits:v.hits.length,ex:v.best.ex,name:ruleName(v.best.rule),wr:v.wr})}
- return{seg,passed:L.ok?L.passed.length:0,sig}}
-// 照訊號買賣。mode：'all' 全部訊號、'star' 只買 ★、'star2' 只買 ★ 且同時 2 個以上條件
-function simulate(K,A,sigs,mode,cfg){const {o,h,l,c}=K,N=c.length,cost=costRates(cfg),tr=[];let eq=cfg.cap||1e6,peak=eq,dd=0,busyTo=-1;const r0=(cfg.riskp||1)/100;
- for(const x of sigs){const i=x.i;if(i<=busyTo||i>=N-1)continue;if(mode==='star'&&!x.star)continue;if(mode==='star2'&&!(x.star&&x.hits>=2))continue;
-  const a=A.atr[i];if(!a)continue;const ex=x.ex;const lim=c[i]+ENTRY_K*a;let e,intra=false;if(o[i+1]<=lim)e=o[i+1];else if(l[i+1]<=lim){e=lim;intra=true}else continue;if(e>=c[i]*1.095)continue;
-  const risk=ex.sk*a;let stop=e-risk;if(stop<=0)continue;const tgt=e+ex.rr*risk,t1=e+risk;
-  const per=e*(1+cost.buy)-stop*(1-cost.sell);let sh=Math.floor(eq*r0/per);sh=Math.min(sh,Math.floor(eq/(e*(1+cost.buy))));if(sh<1)continue;
-  let rem=sh,cash=-(e*sh+tradeCost(e,sh,'buy',cfg).total),j=i+1,out=null,half=false,exitJ=null;const sell=(px,q)=>{cash+=px*q-tradeCost(px,q,'sell',cfg).total;rem-=q};
-  for(;j<Math.min(N,i+1+MAXHOLD);j++){const lockedDown=h[j]===l[j]&&l[j]<=c[j-1]*0.905;
-   if(l[j]<=stop){if(lockedDown&&j+1<N){sell(o[j+1],rem);exitJ=j+1}else{sell(Math.min(o[j],stop),rem);exitJ=j}out=half?'be':'stop';break}
-   if(intra&&j===i+1)continue;
-   if(ex.half&&!half&&h[j]>=t1){const q=Math.floor(sh/2);if(q>0)sell(t1,q);half=true;stop=Math.max(stop,e)}
-   if(h[j]>=tgt){sell(tgt,rem);exitJ=j;out='tgt';break}}
-  if(rem>0){if(j>=N){break}sell(c[j-1],rem);exitJ=j-1;out='time'}
-  const pnl=cash,R=pnl/(per*sh);eq+=pnl;if(eq>peak)peak=eq;if((peak-eq)/peak>dd)dd=(peak-eq)/peak;
-  tr.push({t:K.t[i+1],tx:K.t[exitJ],e,x:out,R,pnl:Math.round(pnl),eq:Math.round(eq),name:x.name,star:x.star});busyTo=exitJ}
- const st=stats(tr);const start=cfg.cap||1e6;const yrs={};for(const t of tr){const y=new Date(t.t+8*36e5).getUTCFullYear();(yrs[y]=yrs[y]||{n:0,w:0,R:0}).n++;if(t.R>0)yrs[y].w++;yrs[y].R+=t.R}
+function sigsFor(K,A,L,s,e){const sig=[];if(L&&L.ok)for(let i=s;i<e;i++){const v=verdict(K,A,L,i);if(v.kind==='buy')sig.push({i,t:K.t[i],star:v.star,hits:v.hits.length,ex:v.best.ex,name:ruleName(v.best.rule),wr:v.wr,inst:instBuy(K,i)})}return sig}
+function replaySeg(K,A,seg,cost){const[s,e]=seg;const Ks=sliceK(K,s);const L=learn(Ks,{cost});return{seg,passed:L.ok?L.passed.length:0,sig:sigsFor(K,A,L,s,e)}}
+// 一起學的模擬：每年用「那天以前」全部股票的資料一起學，再判斷之後一年
+function poolDates(items){const firsts=items.filter(x=>x.K.c.length>RP.start).map(x=>x.K.t[RP.start]).sort((a,b)=>a-b);if(!firsts.length)return[];const d0=firsts[Math.floor((firsts.length-1)/2)];const end=Math.max(...items.map(x=>x.K.t[x.K.t.length-1]));const out=[];for(let d=d0;d<end;d+=365*864e5)out.push(d);return out}
+function replayPoolSeg(items,d,cost){const d1=d+365*864e5;const sl=[];for(const x of items){const n=x.K.t.findIndex(t=>t>=d);if(n<0)continue;if(n<400)continue;sl.push({K:sliceK(x.K,n),code:x.code})}
+ const L=sl.length?learnPool(sl,{cost}):{ok:false};const out={};for(const x of items){const s=x.K.t.findIndex(t=>t>=d);if(s<0)continue;let e=x.K.t.findIndex(t=>t>=d1);if(e<0)e=x.K.c.length;out[x.code]=sigsFor(x.K,x.A,L,s,e)}
+ return{d,passed:L.ok?L.passed.length:0,n:sl.length,sig:out}}
+const MODES=['all','star','star2','inst'];
+const modeOk=(x,mode)=>mode==='all'||(mode==='star'&&x.star)||(mode==='star2'&&x.star&&x.hits>=2)||(mode==='inst'&&x.star&&x.inst===true);
+// 一筆交易（照 App 的買法），eq：當時的資金
+function execTrade(K,A,x,eq,cfg){const {o,h,l,c}=K,N=c.length,cost=costRates(cfg);const i=x.i;if(i>=N-1)return null;const r0=(cfg.riskp||1)/100;
+ const a=A.atr[i];if(!a)return null;const ex=x.ex;const lim=c[i]+ENTRY_K*a;let e,intra=false;if(o[i+1]<=lim)e=o[i+1];else if(l[i+1]<=lim){e=lim;intra=true}else return null;if(e>=c[i]*1.095)return null;
+ const risk=ex.sk*a;let stop=e-risk;if(stop<=0)return null;const tgt=e+ex.rr*risk,t1=e+risk;
+ const per=e*(1+cost.buy)-stop*(1-cost.sell);let sh=Math.floor(eq*r0/per);sh=Math.min(sh,Math.floor(eq/(e*(1+cost.buy))));if(sh<1)return null;
+ let rem=sh,cash=-(e*sh+tradeCost(e,sh,'buy',cfg).total),j=i+1,out=null,half=false,exitJ=null;const sell=(px,q)=>{cash+=px*q-tradeCost(px,q,'sell',cfg).total;rem-=q};
+ for(;j<Math.min(N,i+1+MAXHOLD);j++){const lockedDown=h[j]===l[j]&&l[j]<=c[j-1]*0.905;
+  if(l[j]<=stop){if(lockedDown&&j+1<N){sell(o[j+1],rem);exitJ=j+1}else{sell(Math.min(o[j],stop),rem);exitJ=j}out=half?'be':'stop';break}
+  if(intra&&j===i+1)continue;
+  if(ex.half&&!half&&h[j]>=t1){const q=Math.floor(sh/2);if(q>0)sell(t1,q);half=true;stop=Math.max(stop,e)}
+  if(h[j]>=tgt){sell(tgt,rem);exitJ=j;out='tgt';break}}
+ if(rem>0){if(j>=N)return null;sell(c[j-1],rem);exitJ=j-1;out='time'}
+ const pnl=cash;return{t:K.t[i+1],tx:K.t[exitJ],exitJ,e,x:out,R:pnl/(per*sh),pnl:Math.round(pnl),amt:e*sh,name:x.name,star:x.star}}
+function finish(mode,tr,start,eq,dd){const st=stats(tr);const yrs={};for(const t of tr){const y=new Date(t.t+8*36e5).getUTCFullYear();(yrs[y]=yrs[y]||{n:0,w:0,R:0}).n++;if(t.R>0)yrs[y].w++;yrs[y].R+=t.R}
  return{mode,tr,n:st.n,wr:st.wr,ev:st.ev,sumR:st.sum,maxStreak:st.maxStreak,ret:eq/start-1,dd,end:Math.round(eq),yrs}}
+// 照訊號買賣（一檔）
+function simulate(K,A,sigs,mode,cfg){const tr=[];const start=cfg.cap||1e6;let eq=start,peak=eq,dd=0,busyTo=-1;
+ for(const x of sigs){if(x.i<=busyTo||!modeOk(x,mode))continue;const r=execTrade(K,A,x,eq,cfg);if(!r)continue;eq+=r.pnl;if(eq>peak)peak=eq;if((peak-eq)/peak>dd)dd=(peak-eq)/peak;r.eq=Math.round(eq);tr.push(r);busyTo=r.exitJ}
+ return finish(mode,tr,start,eq,dd)}
+// 很多檔一起買賣：同時最多 maxPos 檔，每筆風險用「已實現」資金算
+function simulatePort(items,sigBy,mode,cfg,maxPos){maxPos=maxPos||5;const start=cfg.cap||1e6;let real=start,peak=start,dd=0;const all=[];
+ for(const x of items){for(const s of(sigBy[x.code]||[]))if(modeOk(s,mode))all.push({x,s})}all.sort((a,b)=>a.s.t-b.s.t);
+ const open=[],busy={},tr=[];const settle=t=>{open.sort((a,b)=>a.tx-b.tx);while(open.length&&open[0].tx<t){const r=open.shift();real+=r.pnl;if(real>peak)peak=real;if((peak-real)/peak>dd)dd=(peak-real)/peak}};
+ for(const {x,s} of all){settle(s.t);if((busy[x.code]||0)>=s.t)continue;if(open.length>=maxPos)continue;const r=execTrade(x.K,x.A,s,real,cfg);if(!r)continue;r.code=x.code;busy[x.code]=r.tx;open.push(r);tr.push(r)}
+ settle(Infinity);return finish(mode,tr,start,real,dd)}
 
 // ---------- 判斷 ----------
 // i：要判斷的那天（通常是最後一根）。回傳 kind: 'buy' | 'wait' | 'none'
 function verdict(K,A,L,i){if(i==null)i=K.c.length-1;if(!L||!L.ok)return{kind:'none',why:L&&L.why==='short'?'資料太少（至少要 600 天）':'還沒有學習結果'};
- const hits=L.passed.filter(x=>ruleMatch(x.rule,K,A,i));if(!L.passed.length)return{kind:'wait',why:'這檔股票沒有通過嚴格測試的條件',hits:[]};if(!hits.length)return{kind:'wait',why:'今天沒有符合通過測試的條件',hits:[]};
+ const hits=L.passed.filter(x=>ruleMatch(x.rule,K,A,i)&&!poolBad(x,K));if(!L.passed.length)return{kind:'wait',why:'這檔股票沒有通過嚴格測試的條件',hits:[]};if(!hits.length)return{kind:'wait',why:'今天沒有符合通過測試的條件',hits:[]};
  const b=hits.slice().sort((a,b)=>b.all.ev-a.all.ev)[0];const c=K.c[i],chg=i>0?c/K.c[i-1]-1:0;
  const t20=A.turn20[i];const checks=[['周線趨勢向上（收盤在 150 日均線之上）',A.ma150[i]!=null&&c>A.ma150[i]],
   A.mkUp[i]==null?['大盤在 60 日線之上（大盤資料抓不到，先不算）',true]:['大盤（加權指數）在 60 日線之上',A.mkUp[i]===1],
   [`成交量夠（20 日平均成交金額 ${t20==null?'-':Math.round(t20/1e6).toLocaleString()} 百萬 ≥ ${LIQ/1e6} 百萬）`,t20!=null&&t20>=LIQ],['今天不是接近漲停（漲幅 < 9%）',chg<0.09],['最近 20 筆裡沒有連續 4 次停損',!(b.recent&&tailLoss(b.recent)>=4)],['期望值 ≥ +0.15R',b.all.ev>=0.15]];
  const star=checks.every(x=>x[1]);return{kind:'buy',best:b,hits,star,checks,wr:b.all.wr,liq:t20}}
+// 一起學的條件：在這檔自己過去至少 5 次、平均是虧的 → 這檔不用
+const poolBad=(x,K)=>{const b=x.byCode&&K.code&&x.byCode[K.code];return!!(b&&b.n>=5&&b.ev<0)};
 const LIQ=2e7;// 20 日平均成交金額至少 2,000 萬元，不然買賣價差和滑價會很大
 const tailLoss=a=>{let s=0;for(let j=a.length-1;j>=0&&a[j]<=0;j--)s++;return s};
 
@@ -223,6 +249,6 @@ function judgeTrade(tr,K){const N=K.c.length;let idx=0;while(idx<N&&K.t[idx]<=tr
  if(j>=f+MAXHOLD){const px=K.c[j-1];got+=rem*px;return{state:'done',R:(got-e)/R,exit:px,out:'time',at:K.t[j-1],fill:e,fillAt:K.t[f]}}
  return{state:'open',half,fill:e,fillAt:K.t[f],held:N-f}}
 
-const API={RP,sliceK,replaySegs,replaySeg,simulate,LIQ,ENTRY_K,addTradingDays,ENGINE_V,kdi,obvi,sma,ema,rsi,atr,adx,isEtf,tick,roundTick,limits,costRates,tradeCost,analyze,FEATS,FNAME,KNOWN,COMBO_F,EXITS,MAXHOLD,CRIT,ruleSig,ruleMatch,ruleName,backtest,stats,learn,verdict,upOdds,plan,worst,judgeTrade};
+const API={learnPool,instBuy,sigsFor,poolDates,replayPoolSeg,MODES,modeOk,execTrade,simulatePort,RP,sliceK,replaySegs,replaySeg,simulate,LIQ,ENTRY_K,addTradingDays,ENGINE_V,kdi,obvi,sma,ema,rsi,atr,adx,isEtf,tick,roundTick,limits,costRates,tradeCost,analyze,FEATS,FNAME,KNOWN,COMBO_F,EXITS,MAXHOLD,CRIT,ruleSig,ruleMatch,ruleName,backtest,stats,learn,verdict,upOdds,plan,worst,judgeTrade};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else G.TWE=API;
 })(typeof window!=='undefined'?window:globalThis);

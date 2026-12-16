@@ -202,8 +202,8 @@ details.more.big>summary{font-size:16px}
 </div>
 <div class="tabp" data-tab="l" hidden><section>
 <h2>길게 학습 <span class="note" id="lrnNote"></span></h2>
-<div class="row" style="margin:8px 0"><button class="btn acc" id="lrnPick">학습 결과 파일 넣기</button></div>
-<p class="note" id="lrnHint">컴퓨터에서 만든 rrc_learn_all.json 파일을 넣으면 판정에 반영돼요.</p>
+<div class="row" style="margin:8px 0"><button class="btn acc" id="lrnDeep">휴대폰에서 바로 학습</button><button class="btn ghost" id="lrnPick">학습 결과 파일 넣기</button></div>
+<p class="note" id="lrnHint">컴퓨터 없이 이 버튼 하나로 학습해요. 컴퓨터의 --deep과 같은 기준이에요(15분봉만 휴대폰 메모리 때문에 최근 2년). 끝나면 이 기기에 저장돼서 다시 열어도 남아 있어요. 화면을 켜 두세요.</p>
 <details class="more"><summary>여기서 직접 학습하기, 학습 방법 설명</summary>
 <p class="note">컴퓨터에서 받은 파일로 열면 바이낸스에서 최근 1~3년 캔들을 나눠 받아 시험해요. 기간을 6조각으로 나누고, 앞 조각들로 고른 조건이 바로 다음 조각에서도 이득이었는지 4번 차례로 확인해요. 4번 중 3번 이상, 그리고 가장 최근 조각에서도 플러스였던 조건만 남겨요. 학습한 시간 단위는 최종 판정에 바로 반영돼요.</p>
 <p class="note">완벽한 예측은 없어요. 데이터가 많을수록 추정이 믿을 만해질 뿐이에요.</p>
@@ -780,33 +780,37 @@ const LR={map:{},run:false,stop:false,clr:0};
 const lKey=(sym,tf)=>sym+'|'+tf;
 const lrnGet=()=>S.mkt==='coin'?LR.map[lKey(S.sym,S.tf)]||null:null;
 const ymd=t=>{const d=new Date(t);return`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`};
-function lrnInit(){const m=store.get('learn',null);if(m&&typeof m==='object')for(const key of Object.keys(m)){const v=lrnValid(m[key]);if(v)LR.map[lKey(v.sym,v.tf)]=v}renderLearn()}
-const lrnPersist=()=>store.set('learn',LR.map);
+function lrnAdd(m){let n=0;if(m&&typeof m==='object')for(const key of Object.keys(m)){const v=lrnValid(m[key]);if(v){const kk=lKey(v.sym,v.tf),o=LR.map[kk];if(!o||(v.at||0)>(o.at||0)){LR.map[kk]=v;n++}}}return n}
+function lrnInit(){lrnAdd(store.get('learn',null));renderLearn();IDB.get('learn').then(m=>{if(lrnAdd(m)){try{localStorage.setItem('rrc:learn',JSON.stringify(LR.map))}catch(e){}if(S.A)renderVerdict();else renderLearn();if(typeof alRender==='function')alRender()}})}
+const IDB={db:null,open(){return new Promise(r=>{try{if(!window.indexedDB)return r(null);if(IDB.db)return r(IDB.db);const q=indexedDB.open('rrc',1);q.onupgradeneeded=()=>{try{q.result.createObjectStore('kv')}catch(e){}};q.onsuccess=()=>{IDB.db=q.result;r(IDB.db)};q.onerror=()=>r(null)}catch(e){r(null)}})},
+async get(k){const db=await IDB.open();if(!db)return null;return new Promise(r=>{try{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result==null?null:q.result);q.onerror=()=>r(null)}catch(e){r(null)}})},
+async set(k,v){const db=await IDB.open();if(!db)return false;return new Promise(r=>{try{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(true);t.onerror=()=>r(false)}catch(e){r(false)}})}};
+function lrnPersist(){let ok=false;try{const j=JSON.stringify(LR.map);localStorage.setItem('rrc:learn',j);ok=localStorage.getItem('rrc:learn')===j}catch(e){ok=false}LR.saved=ok;IDB.set('learn',JSON.parse(JSON.stringify(LR.map))).then(b=>{LR.savedIdb=b;if(!ok&&!b){const m=$('lrnIo');if(m)m.textContent='이 기기에 저장하지 못했어요. 브라우저 저장 공간이 꽉 찼거나 비밀(시크릿) 모드일 수 있어요.'}});try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}return ok}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const bfetch=u=>fetch(u,{signal:AbortSignal.timeout(15000)});
 const fetchLong=(sym,tf,pages,onp)=>fetchLongWith(bfetch,sym,tf,pages,onp,()=>LR.stop);
-function lrnUi(on){$('lrnGo').hidden=on;$('lrnStop').hidden=!on;$('lrnBar').hidden=!on;for(const x of document.querySelectorAll('#lrnTfs input'))x.disabled=on}
+function lrnUi(on){if($('lrnDeep'))$('lrnDeep').disabled=on;$('lrnGo').hidden=on;$('lrnStop').hidden=!on;$('lrnBar').hidden=!on;for(const x of document.querySelectorAll('#lrnTfs input'))x.disabled=on}
 function lrnP(v,t){$('lrnBar').value=Math.max(0,Math.min(1,v));$('lrnMsg').textContent=t}
-async function lrnStart(){if(LR.run)return;if(S.mkt!=='coin'){$('lrnMsg').textContent='길게 학습은 코인(바이낸스)만 돼요. 주식은 붙여넣은 캔들로 시험해요.';return}
-const tfs=[...document.querySelectorAll('#lrnTfs input:checked')].map(x=>x.value).filter(tf=>TF_MS[tf]);if(!tfs.length){$('lrnMsg').textContent='시간 단위를 하나 이상 골라 주세요.';return}
-LR.run=true;LR.stop=false;lrnUi(true);const fee=(num('fee')||0)/100,sym=S.sym,done=[],short=[];const N=tfs.length;
+async function lrnStart(ev){const deep=!!(ev&&ev.currentTarget&&ev.currentTarget.id==='lrnDeep');if(LR.run)return;if(S.mkt!=='coin'){$('lrnMsg').textContent='길게 학습은 코인(바이낸스)만 돼요. 주식은 붙여넣은 캔들로 시험해요.';return}
+const tfs=deep?['1d','4h','1h','15m']:[...document.querySelectorAll('#lrnTfs input:checked')].map(x=>x.value).filter(tf=>TF_MS[tf]);const FIRST=Date.UTC(2017,7,14),dpg=tf=>tf==='15m'?Math.ceil(2*365*864e5/TF_MS[tf]/1000):Math.ceil((Date.now()-FIRST)/TF_MS[tf]/1000)+1,pg=tf=>deep?dpg(tf):LPAGES[tf];let wl=null;try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}if(!tfs.length){$('lrnMsg').textContent='시간 단위를 하나 이상 골라 주세요.';return}
+LR.run=true;LR.stop=false;lrnUi(true);if(deep){const d=$('lrnGo').closest('details');if(d)d.open=true}const fee=(num('fee')||0)/100,sym=S.sym,done=[],short=[];const N=tfs.length;
 try{for(let t=0;t<N;t++){const tf=tfs[t],pre=`${TFN[tf]}봉 (${t+1}/${N})`;lrnP(t/N,`${pre} 캔들 받는 중`);
-const k=await fetchLong(sym,tf,LPAGES[tf],(p,P)=>lrnP((t+0.3*p/P)/N,`${pre} 캔들 받는 중 ${p}/${P}`));
-let htf=null;const ht=HTF[tf];if(ht){lrnP((t+0.31)/N,`${pre} 큰 시간 단위(${TFN[ht]}봉) 받는 중`);try{htf={tf:ht,k:await fetchLong(sym,ht,Math.ceil(LPAGES[tf]*TF_MS[tf]/TF_MS[ht])+1,null)}}catch(e){if(e.message==='stop')throw e}}
+const k=await fetchLong(sym,tf,pg(tf),(p,P)=>lrnP((t+0.3*p/P)/N,`${pre} 캔들 받는 중 ${p}/${P}`));
+let htf=null;const ht=HTF[tf];if(ht){lrnP((t+0.31)/N,`${pre} 큰 시간 단위(${TFN[ht]}봉) 받는 중`);try{htf={tf:ht,k:await fetchLong(sym,ht,Math.ceil(pg(tf)*TF_MS[tf]/TF_MS[ht])+1,null)}}catch(e){if(e.message==='stop')throw e}}
 lrnP((t+0.33)/N,`${pre} 지표 계산 중 (캔들 ${k.length.toLocaleString('ko-KR')}개)`);await sleep(20);if(LR.stop)throw new Error('stop');
-const A=analyze(k,htf,tf);const sides={};
-for(const[si,dir]of[[0,'L'],[1,'S']]){const g=learnFullGen(k,A,fee,dir);let r,last=performance.now();for(;;){r=g.next();if(r.done)break;if(performance.now()-last>45){lrnP((t+0.35+0.32*si+0.32*r.value)/N,`${pre} ${SN[dir]} 조건 시험 중 ${Math.round(r.value*100)}%`);await sleep(0);if(LR.stop)throw new Error('stop');last=performance.now()}}sides[dir]=r.value}
+const A=analyze(k,htf,tf);const sides={};const lo=deep?{lk:8,mk:mkType(k,tf),cmp:true,tf}:{};
+for(const[si,dir]of[[0,'L'],[1,'S']]){const g=learnFullGen(k,A,fee,dir,lo);let r,last=performance.now();for(;;){r=g.next();if(r.done)break;if(performance.now()-last>45){lrnP((t+0.35+0.32*si+0.32*r.value)/N,`${pre} ${SN[dir]} 조건 시험 중 ${Math.round(r.value*100)}%`);await sleep(0);if(LR.stop)throw new Error('stop');last=performance.now()}}sides[dir]=r.value}
 const res=lrnItem(sym,tf,fee,k,A,sides);
 if(res&&res.sides.L.ok){LR.map[lKey(sym,tf)]=res;lrnPersist();done.push(tf)}else short.push(tf)}
-lrnP(1,`${sym} ${done.map(x=>TFN[x]).join('·')}봉 학습을 마쳤어요.${short.length?` ${short.map(x=>TFN[x]).join('·')}봉은 캔들이 부족해서 못 했어요.`:''} 결과는 이 브라우저에 저장했어요.`)}
+const np=done.reduce((a,tf)=>a+['L','S'].filter(d=>{const x=LR.map[lKey(sym,tf)].sides[d];return x.ok&&holdPass(x.hold)}).length,0);lrnP(1,`${sym} ${done.map(x=>TFN[x]).join('·')}봉 학습을 마쳤어요. ${np?`최근 시험을 통과한 조건 ${np}개가 판정과 알림에 쓰여요.`:'최근 시험을 통과한 조건은 없어요. 판정은 쉬기, 알림은 오지 않아요.'}${short.length?` ${short.map(x=>TFN[x]).join('·')}봉은 캔들이 부족해서 못 했어요.`:''} 결과는 이 브라우저에 저장했어요.`)}
 catch(e){$('lrnMsg').textContent=e.message==='stop'?`멈췄어요.${done.length?` 끝난 ${done.map(x=>TFN[x]).join('·')}봉은 저장했어요.`:''}`:e.bad?e.message:(e instanceof TypeError&&!/fetch|network|load/i.test(e.message))?'계산하다 문제가 생겼어요: '+e.message:'바이낸스에 연결하지 못했어요. claude.ai 안의 화면에서는 바깥 시세를 받을 수 없어요. 이 페이지를 파일로 받아 컴퓨터 크롬에서 열고 학습한 뒤, 결과를 "학습 결과 옮기기"로 가져오세요.'}
-finally{LR.run=false;lrnUi(false);if(S.A)renderVerdict();else renderLearn()}}
+finally{try{wl&&wl.release()}catch(e){}LR.run=false;lrnUi(false);if(typeof alRender==='function')alRender();if(S.A)renderVerdict();else renderLearn()}}
 const winTxt=w=>w.map(x=>x[1]==null?'-':sg(x[1])).join(' / ');
 const selTxt=s=>s.sel&&s.sel.length?s.sel.map(q=>q.ev==null?'-':sg(q.ev)).join(' / '):'-';
 function lrnLi(x,dir){const m=S.A&&matchesNow(S.A,x.cb,evalIdx())&&(x.reg==null||S.A.reg[evalIdx()]===x.reg);const li=el('li');
 li.append(`${m?'✓ 지금 맞음 · ':''}${condTxt(x.cb)}${x.reg?` · ${REGN[x.reg]}에서만`:''} · 손절 ATR×${x.sk}, ${rrTxt(x.rr,x.sk,dir)} · 확인 ${x.oos.n}번 승률 ${pct(x.oos.wr)}, 기대값 ${sg(x.oos.ev)} · 조각별 ${winTxt(x.win)} `);
 if(S.A){const b=el('button','btn ghost','계산기에 넣기');b.style.minHeight='34px';b.style.padding='0 10px';b.addEventListener('click',()=>fillStrat({dir,cb:x.cb,sk:x.sk,rr:x.rr,te:x.oos,tr:x.all}));li.append(b)}return li}
-function renderLearn(){const now=$('lrnNow'),sum=$('lrnSum');if(!now)return;now.textContent='';sum.textContent='';const lr=lrnGet();$('lrnNote').textContent=lr?`${TFN[lr.tf]}봉 학습 반영 중`:'';
+function renderLearn(){const now=$('lrnNow'),sum=$('lrnSum');if(!now)return;{const h=$('lrnHint'),its=Object.values(LR.map);if(h){if(its.length){const at=Math.max(...its.map(x=>x.at||0)),days=Math.floor((Date.now()-at)/864e5);h.textContent=`학습 결과 ${its.length}개가 이 기기에 저장돼 있어요 (${new Date(at).toLocaleDateString('ko-KR')} 학습). 다시 열어도 남아 있으니 또 넣을 필요 없어요.${days>=30?` 학습한 지 ${days}일 지났어요. "휴대폰에서 바로 학습"으로 새로 하면 좋아요.`:''}`}else h.textContent='컴퓨터 없이 이 버튼 하나로 학습해요. 컴퓨터의 --deep과 같은 기준이에요(15분봉만 휴대폰 메모리 때문에 최근 2년). 끝나면 이 기기에 저장돼서 다시 열어도 남아 있어요. 화면을 켜 두세요.'}}now.textContent='';sum.textContent='';const lr=lrnGet();$('lrnNote').textContent=lr?`${TFN[lr.tf]}봉 학습 반영 중`:'';
 const mine=Object.values(LR.map).filter(x=>S.mkt==='coin'&&x.sym===S.sym).sort((a,b)=>TF_MS[a.tf]-TF_MS[b.tf]);
 if(!mine.length){now.append(el('p','note',S.mkt==='coin'?`${S.sym}은 아직 길게 학습한 결과가 없어요.`:'주식은 길게 학습을 쓰지 않아요.'));return}
 if(lr){const d=el('div','lrn');const days=Math.floor((Date.now()-lr.at)/864e5);
@@ -839,7 +843,7 @@ try{if(window.Notification&&Notification.permission==='granted')new Notification
 AL.log.unshift({ts:Date.now(),title,lines,sym:it.sym,tf:it.tf,d});AL.log=AL.log.slice(0,5);alFlash(title);alRender()}
 let alFt=null;function alFlash(t){clearInterval(alFt);const base=document.title.replace(/^🔔 .*? · /,'');let k=0;alFt=setInterval(()=>{document.title=(k++%2?'🔔 '+t+' · ':'')+base;if(k>40){clearInterval(alFt);document.title=base}},1000)}
 function alRender(){const n=$('alNote'),lg=$('alLog'),g=$('alGo');if(!n)return;g.textContent=AL.on?'신호 알림 끄기':'신호 알림 켜기';g.className='btn '+(AL.on?'acc':'ghost');
-if(AL.on){const its=alItems();n.textContent=`켜짐 · ${its.map(alName).join(', ')} 지켜보는 중${AL.last?` · 마지막 확인 ${new Date(AL.last).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}`:''}${AL.wl?' · 화면 켜 둠':' · 화면이 꺼지면 멈춰요'}${AL.err?' · '+AL.err:''}`}
+if(AL.on){const its=alItems();n.textContent=`켜짐 · ${its.length?its.map(alName).join(', ')+' 지켜보는 중':`지금 ${S.sym.replace(/USDT$/,'')}는 최근 시험을 통과한 조건이 없어서 기다리는 중이에요. 새로 학습해서 통과한 조건이 생기면 바로 지켜봐요`}${AL.last?` · 마지막 확인 ${new Date(AL.last).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}`:''}${AL.wl?' · 화면 켜 둠':' · 화면이 꺼지면 멈춰요'}${AL.err?' · '+AL.err:''}`}else n.textContent='꺼짐 · 켜 두면 신호가 날 때 소리·진동으로 알려요. 이 화면이 켜져 있어야 해요. 다시 열어도 켜고 끈 상태를 기억해요.';
 lg.textContent='';for(const x of AL.log){const c=el('div','alc '+x.d);c.append(el('b','',`${x.title} · ${new Date(x.ts).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}`));for(const t of x.lines)c.append(el('p','',t));const b=el('button','btn ghost','이 코인 보기');b.onclick=()=>alOpen(x);c.append(b);lg.append(c)}}
 function alOpen(x){S.sym=x.sym;$('sym').value=x.sym;store.set('sym',x.sym);S.tf=x.tf;setSeg('tf',x.tf);store.set('tf',x.tf);reset();S.quickOn=true;load().then(()=>{goTo('v','verdict')})}
 async function alWake(){try{if(AL.on&&navigator.wakeLock&&!AL.wl){AL.wl=await navigator.wakeLock.request('screen');AL.wl.addEventListener('release',()=>{AL.wl=null;alRender()})}}catch(e){AL.wl=null}alRender()}
@@ -848,8 +852,7 @@ for(const it of alItems()){if(!AL.on)break;const key=lKey(it.sym,it.tf),slot=Mat
 let got=null;try{got=await fromBinance(it.sym,it.tf)}catch(e){fail++;continue}const r=alEval(it,got.k,got.htf);AL.due[key]=slot;okc++;if(!r)continue;
 const side=r.v.kind==='win'?r.v.side:null,prev=AL.st[key];AL.st[key]=side;if(side&&prev!==side)alFire(it,r);await sleep(50)}
 AL.err=fail&&!okc?'시세를 못 받았어요. Claude 안에서는 안 되고, html 파일을 Chrome으로 열어야 해요.':fail?'일부 시세를 못 받아서 1분 뒤 다시 해요.':'';if(okc)AL.last=Date.now()}finally{AL.busy=false;alRender()}}
-async function alToggle(){if(AL.on){AL.on=false;try{AL.wl&&AL.wl.release()}catch(e){}AL.wl=null;alRender();return}
-if(!alItems().length){$('alNote').textContent=`넣은 학습 결과 중 ${S.sym}에는 최근 시험을 통과한 시간 단위가 없어서 볼 게 없어요. 지금 기준으로는 알림이 오지 않아요. 컴퓨터에서 node rrc_learn.js --deep 으로 다시 학습한 뒤 그 결과를 넣어 보세요.`;return}
+async function alToggle(){if(AL.on){AL.on=false;store.set('alOn',false);try{AL.wl&&AL.wl.release()}catch(e){}AL.wl=null;alRender();return}store.set('alOn',true);
 try{const C=window.AudioContext||window.webkitAudioContext;if(C&&!AL.ac)AL.ac=new C();if(AL.ac&&AL.ac.state==='suspended')AL.ac.resume()}catch(e){}
 try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission().catch(()=>{})}catch(e){}
 AL.on=true;AL.st={};AL.due={};AL.err='';await alWake();alTick()}
@@ -975,6 +978,8 @@ $('feeMode').addEventListener('change',()=>{feeApply();store.set('feeMode',{m:$(
 {const fm=store.get('feeMode',null);if(fm&&typeof fm==='object'){if([...$('feeMode').options].some(o=>o.value===fm.m))$('feeMode').value=fm.m;$('feeBnb').checked=!!fm.b}}
 $('fee').addEventListener('change',()=>{const m=$('feeMode').value;if(m&&Math.abs(+$('fee').value-(+m*($('feeBnb').checked?0.9:1)))>1e-9){$('feeMode').value='';store.set('feeMode',{m:'',b:$('feeBnb').checked})}});
 setInterval(()=>{if(AL.on&&!document.hidden)alTick()},30000);
+if(store.get('alOn',false)&&S.mkt==='coin'){AL.on=true;AL.st={};AL.due={};AL.err='';setTimeout(()=>{alWake();alTick()},1500);const un=()=>{try{const C=window.AudioContext||window.webkitAudioContext;if(C&&!AL.ac)AL.ac=new C();if(AL.ac&&AL.ac.state==='suspended')AL.ac.resume()}catch(e){}document.removeEventListener('pointerdown',un)};document.addEventListener('pointerdown',un)}
+$('lrnDeep').addEventListener('click',lrnStart);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AL.on){alWake();alTick()}});
 calc();jInit();lrnInit();load();
 }

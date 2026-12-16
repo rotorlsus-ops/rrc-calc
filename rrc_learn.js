@@ -278,6 +278,9 @@ const HELP=`손익비 계산기 길게 학습 (페이지와 같은 계산법)
             8개 기간으로 나눠 앞에서 고른 조건이 뒤 기간에서 계속 맞는지 보고(6개 중 5개 이상 + 마지막 기간 통과),
             상승장·하락장·횡보장 각각에서도 플러스여야만 통과로 쳐요. 큰 시간 단위 추세 필터 전후 비교도 보여 줘요.
             node rrc_learn.js --deep   (--tf 로 시간 단위 고르기, 기본 15m,1h,4h,1d, 결과는 rrc_learn_all.json에 합쳐 저장)
+  --phone   --deep 과 같이 쓰면 15분봉은 최근 2년만 받아요 (휴대폰 메모리용)
+            --watch 는 비트코인 학습 결과가 30일 넘으면 저절로 --deep --phone 으로 다시 학습해요
+            (--relearn-days 날수로 바꾸기, --no-relearn 이면 안 함). 통과한 조건이 없어도 꺼지지 않고 기다려요.
   --update  새 버전이 있으면 받아서 바꿔요 (--watch 는 켤 때와 6시간마다 저절로 확인해요, 끄려면 --no-update)
   --compare 큰 시간 단위 추세 필터를 넣기 전과 후의 최근 기간 성과를 같이 보여 줘요
 결과 파일은 페이지의 "학습 결과 옮기기"에서 파일 고르기나 붙여넣기로 불러와요.
@@ -302,7 +305,7 @@ const items=j&&j.app==='rrc-learn'&&Array.isArray(j.items)?j.items:[];const ok=i
 const syms=String(a.sym||(a.deep?'BTCUSDT':'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT')).toUpperCase().split(',').map(x=>x.trim()).filter(Boolean);if(!syms.length||!syms.every(x=>/^[A-Z0-9_.-]{2,20}$/.test(x))){console.log('종목 이름이 이상해요.');process.exitCode=1;return}
 const tfs=String(a.tf||'15m,1h,4h,1d').split(',').map(x=>x.trim()).filter(x=>TF_MS[x]);if(!tfs.length){console.log('시간 단위는 15m,1h,4h,1d 중에서 골라 주세요.');process.exitCode=1;return}
 const fee=(a.fee!=null&&isFinite(+a.fee)?+a.fee:0.1)/100;const out=String(a.out||(a.deep?'rrc_learn_all.json':syms.length===1?`rrc_learn_${syms[0]}.json`:'rrc_learn_all.json'));const cache=String(a.cache||'rrc_cache');fs.mkdirSync(cache,{recursive:true});
-const hosts=a.host?[String(a.host)]:BHOSTS;const FIRST=Date.UTC(2017,7,14);const pagesFor=tf=>a.deep&&!a.years?Math.ceil((Date.now()-FIRST)/TF_MS[tf]/1000)+1:a.years?Math.max(1,Math.min(150,Math.ceil(+a.years*365*864e5/TF_MS[tf]/1000))):LPAGES[tf];
+const hosts=a.host?[String(a.host)]:BHOSTS;const FIRST=Date.UTC(2017,7,14);const pagesFor=tf=>a.deep&&!a.years?(a.phone&&tf==='15m'?Math.ceil(2*365*864e5/TF_MS[tf]/1000):Math.ceil((Date.now()-FIRST)/TF_MS[tf]/1000)+1):a.years?Math.max(1,Math.min(150,Math.ceil(+a.years*365*864e5/TF_MS[tf]/1000))):LPAGES[tf];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 // network hiccups and rate limits: try again a few times before giving up
 const fetchFn=async u=>{let last;for(let t=0;t<6;t++){if(t){const ms=Math.min(30000,2000*2**(t-1));process.stdout.write(`\n  연결이 끊겨서 ${Math.round(ms/1000)}초 뒤 다시 받아요 (${t}/5)   `);await wait(ms)}
@@ -335,10 +338,17 @@ const push=async(title,message,priority=4,tags=[])=>{for(let t=0;t<3;t++){try{co
 const tz=a.tz?String(a.tz):(Intl.DateTimeFormat().resolvedOptions().timeZone==='UTC'&&!process.env.TZ?'Asia/Taipei':undefined);const hm=()=>new Date().toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit',timeZone:tz});const tfm=t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:tz});
 console.log(`\n휴대폰 알림 이름: ${topic}\n휴대폰 ntfy 앱에서 + 를 누르고 이 이름을 그대로 넣어 구독하세요. (이 이름을 아는 사람은 알림을 볼 수 있으니 남에게 알려 주지 마세요.)`);
 if(a.test){const ok=await push('손익비 계산기 알림 시험','이 알림이 보이면 연결된 거예요.',3,['white_check_mark']);console.log(ok?'시험 알림을 보냈어요. 휴대폰에 왔는지 보세요.':'');return}
-const items=readItems(inF);if(!items.length){console.log(`\n학습 결과 파일이 없어요: ${path.resolve(inF)}\n먼저 node rrc_learn.js 로 학습하세요.`);process.exitCode=1;return}
+const rlDays=a['no-relearn']?0:(a['relearn-days']!=null&&isFinite(+a['relearn-days'])?+a['relearn-days']:30);const rlOn=rlDays>0&&!a.once&&!a.offline&&!a.in;
+const stale=its=>{const b=its.filter(x=>x.sym==='BTCUSDT');return !b.length||Date.now()-Math.max(...b.map(x=>x.at||0))>rlDays*864e5};
+const relearn=async(why)=>{console.log(`\n${why} 비트코인을 다시 학습할게요 (--deep, 휴대폰용: 15분봉은 최근 2년). 몇 분 걸려요. 그동안 알림은 잠깐 쉬어요.`);await push('손익비 계산기 다시 학습 중',`${why} 끝나면 알려 드려요.`,2,['hourglass']);
+const r=require('child_process').spawnSync(process.execPath,[__filename,'--deep','--phone','--out',inF,...(a.fee!=null?['--fee',String(a.fee)]:[]),...(a.host?['--host',String(a.host)]:[]),...(a.cache?['--cache',String(a.cache)]:[])],{stdio:'inherit'});const its=readItems(inF);
+const np=its.filter(x=>x.sym==='BTCUSDT').reduce((n,it)=>n+['L','S'].filter(d=>it.sides[d].ok&&holdPass(it.sides[d].hold)).length,0);
+await push('손익비 계산기 학습 끝',r.status===0?(np?`통과한 조건 ${np}개로 감시를 이어 가요.`:'통과한 조건이 없어요. 계속 쉬기이고, 통과한 조건이 생기면 알려 드려요.'):'학습이 중간에 멈췄어요. 6시간 뒤 다시 해 볼게요.',2,['white_check_mark']);return r.status===0};
+let items=readItems(inF);if(rlOn&&stale(items)){await relearn(items.length?`학습한 지 ${rlDays}일이 지나서`:'학습 결과가 없어서');items=readItems(inF)}
+if(!items.length){console.log(`\n학습 결과 파일이 없어요: ${path.resolve(inF)}\n먼저 node rrc_learn.js 로 학습하세요.`);process.exitCode=1;return}
 const only=a.sym===true||String(a.sym||'').toLowerCase()==='all'?null:String(a.sym||'BTC').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean).map(x=>/USDT$/.test(x)?x:x+'USDT');
 const W=items.filter(it=>(!only||only.includes(it.sym))&&['L','S'].some(d=>it.sides[d].ok&&holdPass(it.sides[d].hold)));
-if(!W.length){console.log(`\n${only?only.join(', ')+'에는 ':'학습 결과에 '}최근 기간 시험을 통과한 시간 단위가 없어서 볼 게 없어요. 지금 규칙으로는 알림이 오지 않아요.`);return}
+if(!W.length){console.log(`\n${only?only.join(', ')+'에는 ':'학습 결과에 '}최근 기간 시험을 통과한 시간 단위가 없어서 지금은 볼 게 없어요.`);if(!rlOn||a.test)return;console.log(`꺼지지 않고 기다려요. ${rlDays}일마다 저절로 다시 학습하고, 통과한 조건이 생기면 그때부터 지켜봐요. 끝내려면 Ctrl+C.`)}
 if(items.some(it=>!sameLogic(it.logic)))console.log('\n주의: 학습 결과 중 지금 계산법과 다른 버전이 있어요. 학습을 다시 돌리는 걸 권해요.');
 const list=W.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`);console.log(`\n지켜볼 것 ${W.length}개: ${list.join(', ')}\n각 캔들이 끝날 때마다 확인해요. 이 창을 닫거나 컴퓨터가 잠들면 알림이 멈춰요. 끝내려면 Ctrl+C.`);
 const st=new Map(),due=new Map();
@@ -351,7 +361,7 @@ if(b&&a){lines.push(b.rr?`손익비 1:${b.rr}`:rrTxt(0,b.sk,d),`과거 승률 ${
 const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:+a.lev||1});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(!(+a.cap>0))lines.push('수량은 계산기에서 확인하세요 (--cap 원금USDT 를 주면 여기서도 계산해요).');
 lines.push(r.v.text);if(it.tf==='15m')lines.push('15분봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.');if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('주문은 직접 하세요. 과거 결과라 앞으로를 보장하지 않아요.');return lines.join('\n')}
 let hb=null,cnt=0,fails=0;
-await push('손익비 계산기 감시 시작',`지켜볼 것: ${list.join(', ')}\n롱·숏 우세가 뜨면 바로 알려 드려요.`,2,['eyes']);
+await push('손익비 계산기 감시 시작',W.length?`지켜볼 것: ${list.join(', ')}\n롱·숏 우세가 뜨면 바로 알려 드려요.`:`지금은 통과한 조건이 없어서 기다려요. ${rlDays}일마다 저절로 다시 학습해요.`,2,['eyes']);let rlAt=Date.now();
 for(;;){const now=Date.now();
 for(const it of W){const key=it.sym+'|'+it.tf,TF=TF_MS[it.tf],slot=Math.floor((now-15000)/TF);if(due.get(key)===slot)continue;
 try{const r=await check(it);due.set(key,slot);fails=0;if(!r)continue;const side=r.v.kind==='win'?r.v.side:null,prev=st.get(key);st.set(key,side);
@@ -360,6 +370,6 @@ if(side&&prev!==side){cnt++;process.stdout.write('\x07');const title=`${name} ${
 catch(e){fails++;console.log(`  ${hm()} ${it.sym} ${it.tf} 시세를 못 받았어요 (${e&&e.message||e}). 1분 뒤 다시 해요.`)}
 await wait(400)}
 const dt=new Date();const day=dt.toDateString();if(dt.getHours()>=9&&hb!==day){if(hb!==null)await push('손익비 계산기 감시 중',`어제부터 신호 ${cnt}번. 계속 지켜보고 있어요.`,1,['eyes']);hb=day;cnt=0}
-if(a.once)return;if(autoUpd&&Date.now()-updAt>6*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}
+if(a.once)return;if(rlOn&&Date.now()-rlAt>6*3600e3){rlAt=Date.now();if(stale(readItems(inF))){if(await relearn(`학습한 지 ${rlDays}일이 지나서`))relaunch()}}if(autoUpd&&Date.now()-updAt>6*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}
 
 main().catch(e=>{console.log('\n멈췄어요: '+(e&&e.message||e)+(e&&e.bad?'':'\n인터넷 연결이나 바이낸스 접속을 확인해 주세요.'));process.exitCode=1});

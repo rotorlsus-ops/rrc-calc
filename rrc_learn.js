@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID eb39b8b136
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 930638d5a1
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -12,8 +12,8 @@ const pivots=(k,P=3)=>{const lo=[],hi=[];for(let i=P;i<k.length-P;i++){let isL=t
 const divAt=(k,osc,pv,at,P=3,recent=20,span=60)=>{const res={bull:null,bear:null};const pick=list=>{const v=[];let hiIdx=list.length-1;while(hiIdx>=0&&list[hiIdx]+P>at)hiIdx--;for(let x=hiIdx;x>=0&&v.length<2;x--){const p=list[x];if(at-p>span)break;if(osc[p]==null)continue;if(v.length&&v[0]-p<5)continue;v.push(p)}return v};
 const L=pick(pv.lo);if(L.length===2){const[b,a]=L;if(at-b<=recent&&k[b].l<k[a].l&&osc[b]>osc[a])res.bull=[a,b]}
 const H=pick(pv.hi);if(H.length===2){const[b,a]=H;if(at-b<=recent&&k[b].h>k[a].h&&osc[b]<osc[a])res.bear=[a,b]}return res};
-const TF_MS={'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
-const HTF={'5m':'1h','15m':'1h','1h':'4h','4h':'1d','1d':null};
+const TF_MS={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
+const HTF={'1m':'15m','5m':'1h','15m':'1h','1h':'4h','4h':'1d','1d':null};
 function adxCalc(k,p=14){const n=k.length,out=new Array(n).fill(null);if(n<2*p+1)return out;let tr=0,pd=0,md=0;const dx=new Array(n).fill(null);
 for(let i=1;i<n;i++){const up=k[i].h-k[i-1].h,dn=k[i-1].l-k[i].l;const P=up>dn&&up>0?up:0,M=dn>up&&dn>0?dn:0;const T=Math.max(k[i].h-k[i].l,Math.abs(k[i].h-k[i-1].c),Math.abs(k[i].l-k[i-1].c));
 if(i<=p){tr+=T;pd+=P;md+=M}else{tr=tr-tr/p+T;pd=pd-pd/p+P;md=md-md/p+M}if(i>=p){const pi=tr?100*pd/tr:0,mi=tr?100*md/tr:0;dx[i]=pi+mi?100*Math.abs(pi-mi)/(pi+mi):0}}
@@ -190,7 +190,7 @@ return{ok:true,list:out,split,start,end,n,dir,regime:rg||null,trainBars:split-st
 // ---- long learning: anchored walk-forward over LK chronological pieces ----
 const LK=6,LREG=[null,'trend','range'];
 const MKN={up:'상승장',down:'하락장',side:'횡보장'};
-function mkType(k,tf){const n=k.length,bpd=TF_MS[tf]?86400000/TF_MS[tf]:1,lb=Math.round(90*bpd),out=new Array(n).fill(null);for(let i=lb;i<n;i++){const r=k[i].c/k[i-lb].c-1;out[i]=r>=0.2?'up':r<=-0.2?'down':'side'}return out}
+function mkType(k,tf){const n=k.length,bpd=TF_MS[tf]?86400000/TF_MS[tf]:1,sh=TF_MS[tf]&&TF_MS[tf]<9e5,th=sh?0.07:0.2,lb=Math.round((sh?14:90)*bpd),out=new Array(n).fill(null);for(let i=lb;i<n;i++){const r=k[i].c/k[i-lb].c-1;out[i]=r>=th?'up':r<=-th?'down':'side'}return out}
 // strict: every market type where the rule traded 10+ times must be positive, and it must have traded 10+ times in at least two of them
 const MK_N=10;function mkPass(m){if(!m)return false;let seen=0;for(const t of['up','down','side']){const q=m[t];if(q&&q.n>=MK_N){seen++;if(!(q.ev>0))return false}}return seen>=2}
 function mkTally(idx,o,from,to,feeR,lim,mk,acc){let next=from;for(let p=lbound(idx,from);p<idx.length;p++){const i=idx[p];if(i<next)continue;if(i>=to)break;const r=o.res[i];if(!r||o.ex[i]>lim)continue;const t=mk[i]||'side',q=acc[t]||(acc[t]={n:0,w:0,s:0});q.n++;if(r>0)q.w++;q.s+=RV(o,i,r)-feeR[i];next=o.ex[i]+1}return acc}
@@ -234,9 +234,9 @@ const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=4;const holdPass=h=>!!h&&h.n>=HOLD
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='eb39b8b136';
+const LOGIC_ID='930638d5a1';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];
@@ -252,7 +252,9 @@ function lrnValid(o){if(!o||typeof o!=='object')return null;if(typeof o.sym!=='s
 const L=lrnSideValid(o.sides.L,'L'),Sx=lrnSideValid(o.sides.S,'S');if(!L||!Sx)return null;const lg=typeof o.logic==='string'&&/^[A-Za-z0-9_]{1,40}$/.test(o.logic)?o.logic:'';
 return{v:1,logic:lg,sv:Number.isInteger(o.sv)&&o.sv>0&&o.sv<1000?o.sv:1,hasFund:!!o.hasFund,sym:o.sym,tf:o.tf,at:o.at,fee:o.fee,bars:o.bars,from:o.from,to:o.to,hasHtf:!!o.hasHtf,sides:{L,S:Sx}}}
 // candles from Binance's public market data, newest backwards, 1000 per request
-const LPAGES={'15m':36,'1h':27,'4h':7,'1d':4};
+// short timeframes: only recent days (1m since 2017 is millions of candles), with a 14-day market-type window
+const DEEP_DAYS={'15m':730,'5m':183,'1m':60};const SHORT_TF=['5m','1m'];
+const LPAGES={'1m':60,'5m':53,'15m':36,'1h':27,'4h':7,'1d':4};
 const BHOSTS=['https://api.binance.com','https://data-api.binance.vision'];
 async function binancePaged(fetchFn,h,sym,tf,pages,onp,stopped,gap=150){let all=[],end=null;for(let p=0;p<pages;p++){if(stopped&&stopped())throw new Error('stop');const u=`${h}/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${tf}&limit=1000${end?`&endTime=${end}`:''}`;
 const r=await fetchFn(u);if(!r.ok)throw Object.assign(new Error(r.status===400?'종목 이름을 바이낸스에서 못 찾았어요.':'바이낸스 응답 '+r.status),{bad:r.status===400});
@@ -333,7 +335,7 @@ function relaunch(){const r=require('child_process').spawnSync(process.execPath,
 const HELP=`손익비 계산기 길게 학습 (페이지와 같은 계산법)
 사용: node rrc_learn.js [--sym BTCUSDT,ETHUSDT] [--tf 15m,1h,4h,1d] [--fee 0.1] [--out 학습결과.json]
   --sym     바이낸스 종목, 쉼표로 여러 개 (기본 BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT)
-  --tf      시간 단위, 쉼표로 (15m,1h,4h,1d 중, 기본 넷 다)
+  --tf      시간 단위, 쉼표로 (1m,5m,15m,1h,4h,1d 중, 기본 15m,1h,4h,1d. 5m는 최근 6개월, 1m는 최근 60일만)
   --fee     한 번 사고팔 때 수수료 % (기본 0.1, 페이지의 수수료 칸과 같게)
   --slip    손절이 시장가로 나갈 때 밀리는 % (기본 0.05, 학습 비용에 넣어요)
   --years   몇 년치 받을지 (기본: 15분 1년, 1시간·4시간 3년, 1일 최대)
@@ -354,7 +356,7 @@ const HELP=`손익비 계산기 길게 학습 (페이지와 같은 계산법)
   --compare 큰 시간 단위 추세 필터를 넣기 전과 후의 최근 기간 성과를 같이 보여 줘요
 결과 파일은 페이지의 "학습 결과 옮기기"에서 파일 고르기나 붙여넣기로 불러와요.
 주문이나 거래소 계정 연결은 하지 않아요. 공개 시세만 받아요.`;
-const tfLabel={'15m':'15분','1h':'1시간','4h':'4시간','1d':'1일'};
+const tfLabel={'1m':'1분','5m':'5분','15m':'15분','1h':'1시간','4h':'4시간','1d':'1일'};
 const ymd2=t=>new Date(t).toISOString().slice(0,10);
 const sgn=x=>x==null?'-':(x>=0?'+':'')+x.toFixed(2)+'R';
 function summary(it){const out=[`${it.sym} ${tfLabel[it.tf]}봉  ${ymd2(it.from)}~${ymd2(it.to)}  캔들 ${it.bars}개  수수료 ${(it.fee*100).toFixed(2)}%`];
@@ -372,9 +374,9 @@ if(a.update){await selfUpdate(a,false);return}
 if(a.check){const f=String(a.check);let j;try{j=JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){console.log('파일을 읽지 못했어요: '+e.message);process.exitCode=1;return}
 const items=j&&j.app==='rrc-learn'&&Array.isArray(j.items)?j.items:[];const ok=items.map(lrnValid).filter(Boolean);console.log(`페이지가 불러올 수 있는 항목 ${ok.length}/${items.length}개 · 계산법 ${ok.every(x=>sameLogic(x.logic))?'지금 페이지와 같음':'다른 버전 섞임'}`);for(const it of ok)console.log(summary(it));if(ok.length!==items.length)process.exitCode=1;return}
 const syms=String(a.sym||(a.deep?'BTCUSDT':'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT')).toUpperCase().split(',').map(x=>x.trim()).filter(Boolean);if(!syms.length||!syms.every(x=>/^[A-Z0-9_.-]{2,20}$/.test(x))){console.log('종목 이름이 이상해요.');process.exitCode=1;return}
-const tfs=String(a.tf||'15m,1h,4h,1d').split(',').map(x=>x.trim()).filter(x=>TF_MS[x]);if(!tfs.length){console.log('시간 단위는 15m,1h,4h,1d 중에서 골라 주세요.');process.exitCode=1;return}
+const tfs=String(a.tf||'15m,1h,4h,1d').split(',').map(x=>x.trim()).filter(x=>TF_MS[x]);if(!tfs.length){console.log('시간 단위는 1m,5m,15m,1h,4h,1d 중에서 골라 주세요.');process.exitCode=1;return}
 const slip=(a.slip!=null&&isFinite(+a.slip)&&+a.slip>=0&&+a.slip<1?+a.slip:0.05)/100;const fee=(a.fee!=null&&isFinite(+a.fee)?+a.fee:0.1)/100+slip/2;const out=String(a.out||(a.deep?'rrc_learn_all.json':syms.length===1?`rrc_learn_${syms[0]}.json`:'rrc_learn_all.json'));const cache=String(a.cache||'rrc_cache');fs.mkdirSync(cache,{recursive:true});
-const hosts=a.host?[String(a.host)]:BHOSTS;const FIRST=Date.UTC(2017,7,14);const pagesFor=tf=>a.deep&&!a.years?(a.phone&&tf==='15m'?Math.ceil(2*365*864e5/TF_MS[tf]/1000):Math.ceil((Date.now()-FIRST)/TF_MS[tf]/1000)+1):a.years?Math.max(1,Math.min(150,Math.ceil(+a.years*365*864e5/TF_MS[tf]/1000))):LPAGES[tf];
+const hosts=a.host?[String(a.host)]:BHOSTS;const FIRST=Date.UTC(2017,7,14);const pagesFor=tf=>a.deep&&!a.years?((SHORT_TF.includes(tf)||a.phone&&tf==='15m')?Math.ceil(DEEP_DAYS[tf]*864e5/TF_MS[tf]/1000):Math.ceil((Date.now()-FIRST)/TF_MS[tf]/1000)+1):a.years?Math.max(1,Math.min(150,Math.ceil(+a.years*365*864e5/TF_MS[tf]/1000))):LPAGES[tf];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 // network hiccups and rate limits: try again a few times before giving up
 const fetchFn=async u=>{let last;for(let t=0;t<6;t++){if(t){const ms=Math.min(30000,2000*2**(t-1));process.stdout.write(`\n  연결이 끊겨서 ${Math.round(ms/1000)}초 뒤 다시 받아요 (${t}/5)   `);await wait(ms)}
@@ -433,7 +435,7 @@ const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}
 function msg(it,r){const d=r.v.side,b=r.P[d].best,L=d==='L',e=r.k[r.n].c,atr0=r.A.atr[r.i];const lines=[];
 if(b&&atr0){lines.push(b.rr>0&&!isFx(b.rr)?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
 const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:Math.min(5,+a.lev||1)});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(op){const U=it.sym.replace(/USDT$/,''),px=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:x>=1?4:6)},qs=op.qty>0?(/^(BTC|ETH)/.test(it.sym)?(Math.floor(op.qty/0.001+1e-9)*0.001).toFixed(3):/^XRP/.test(it.sym)?(Math.floor(op.qty/0.1+1e-9)*0.1).toFixed(1):String(+(+op.qty).toPrecision(6))):null;lines.push('',`[바이낸스에 옮길 숫자] ${SN[d]} ${Math.min(5,Math.max(1,+a.lev||1))}배 격리`,`지정가 ${px(op.lp??op.e)}`,`수량 ${qs||'계산기에서 확인'}${qs?' '+U:''}`,`손절가 ${px(op.s)}`,`익절가 ${px(op.t)}`);if(op.t1!=null)lines.push(`절반 익절 ${px(op.t1)}`);if(qs&&/^BTC/.test(it.sym)&&(+qs<0.001||+qs*(op.lp??op.e)<100))lines.push('이 수량은 바이낸스 BTC 선물 최소 주문(보통 0.001 BTC, 100 USDT)보다 작아서 주문이 안 될 수 있어요.');lines.push('')}if(!(+a.cap>0))lines.push('수량도 알림에 넣으려면 한 번만 --cap 원금USDT 를 붙여 켜세요. 다음부터 기억해요.');
-lines.push(r.v.text);if(it.tf==='15m')lines.push('15분봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.');if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('주문은 직접 하세요. 과거 결과라 앞으로를 보장하지 않아요.');return lines.join('\n')}
+lines.push(r.v.text);if(['15m','5m','1m'].includes(it.tf))lines.push(`${tfLabel[it.tf]}봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.`);if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('주문은 직접 하세요. 과거 결과라 앞으로를 보장하지 않아요.');return lines.join('\n')}
 let hb=null,cnt=0,fails=0;
 await push('손익비 계산기 감시 시작',W.length?`지켜볼 것: ${list.join(', ')}\n롱·숏 우세가 뜨면 바로 알려 드려요.`:`지금은 통과한 조건이 없어서 기다려요. ${rlDays}일마다 저절로 다시 학습해요.`,2,['eyes']);let rlAt=Date.now();
 for(;;){const now=Date.now();

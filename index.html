@@ -140,6 +140,7 @@ details.more.big>summary{font-size:16px}
 .coach{margin:8px 0 10px;padding:10px 12px;border-radius:12px;border:1px solid var(--hair,#ccc);background:var(--card)}.coach ul{margin:6px 0;padding-left:18px}.coach li{margin:3px 0}.coach li.x{color:var(--dn)}
 
 .kit,.verdict .kit,.qout .kit{background:var(--card);color:var(--ink);border-color:var(--hair,#ccc)}.kit .note,.verdict .kit .note,.qout .kit .note{color:var(--ink);opacity:.8}.kit .kitwarn,.verdict .kit .kitwarn,.qout .kit .kitwarn{color:var(--dn);opacity:1;font-weight:700}.kit .chip{color:var(--ink)}.kit details.more>summary,.verdict .kit details.more>summary,.qout .kit details.more>summary{color:var(--ink);border-color:var(--hair,#ccc);opacity:1}.kit .kitsteps,.kit li{color:var(--ink)}
+.odds{margin-top:4px}.odds .note{display:block;font-size:.78em;font-weight:400;margin-top:2px}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 </style>
 </head>
@@ -184,6 +185,7 @@ details.more.big>summary{font-size:16px}
 <section>
 <h2>지금 지표 <span class="note" id="evalNote"></span></h2>
 <p class="score" id="score">-</p>
+<p class="score odds" id="odds" hidden></p>
 <details class="more"><summary>거래량으로 진짜·가짜 움직임 보기</summary><ul class="chk" id="volck"></ul></details>
 <details class="more"><summary>롱·숏 조건 하나씩 보기</summary><div class="cols">
 <div><h3 class="sideh up">롱 (오를 때 이득) 조건</h3><ul class="chk" id="chk"></ul></div>
@@ -715,7 +717,8 @@ const nf=featsOf(S.side).length-(S.A.hasHtf?0:1);box.append(el('p','note',`${R.r
 const pct=x=>Math.round(x*100)+'%';const sg=x=>(x>=0?'+':'')+x.toFixed(2);
 
 function sideEval(dir){const i=evalIdx(),A=S.A;let p=S.search?pickSide(S.search[dir],A,i):{state:'nodata'};const lr=lrnGet();if(lr&&lr.sides[dir].ok){const lp=lpPage(lr.sides[dir],A,i,S.sym,S.tf,dir);const hf=!!(lp.holdBad||lp.holdThin);if(lp.state==='good')p=lp;else if(p.state==='good')p={...p,state:'thin',miss:true,holdFail:hf};else p={...p,holdFail:hf}}const g=suggest(S.k,A,num('minrr')||2,dir);const bt=S.k.length>=150?backtest(S.k,A,g.entry,g.stop,g.target,stateAt(S.k,A,i),dir):null;return{p,g,bt}}
-function renderVerdict(){const box=$('verdict'),sd=$('sides');if(!S.A||S.k.length<3)return;const X={L:sideEval('L'),S:sideEval('S')};S.sides=X;const v=verdict(X.L.p,X.S.p);S.verdict=v;
+function oddsRender(X){const o=$('odds');if(!o)return;const one=d=>{const p=X[d]&&X[d].p,b=p&&p.best;if(p&&p.state==='good'&&b&&b.te&&b.te.n){const rr=b.rr>0&&!isFx(b.rr)?`, 손익비 1:${b.rr}`:'';return`${SN[d]} 확률 ${pct(b.te.wr)} (같은 조건 ${b.te.n}번${rr})`}return`${SN[d]} 확률 없음 (믿을 조건 없음)`};o.textContent='';o.append(el('span','',`${one('L')} · ${one('S')}`),el('span','note',' 지금과 같은 조건일 때 과거에 익절가가 손절가보다 먼저 닿은 비율이에요. 손익비가 다르면 승률만으로 비교하지 마세요.'));o.hidden=false}
+function renderVerdict(){const box=$('verdict'),sd=$('sides');if(!S.A||S.k.length<3)return;const X={L:sideEval('L'),S:sideEval('S')};S.sides=X;const v=verdict(X.L.p,X.S.p);S.verdict=v;oddsRender(X);
 box.className='verdict'+(v.kind==='win'?' '+v.side:'');box.textContent='';box.append(el('p','vt',v.title),el('p','',v.text));{let m=null,rp=Math.max(0.1,Math.min(10,num('riskp')||2)),wr=0,wR=0,src='';if(v.kind==='win'){const b=X[v.side].p.best;if(b&&b.te.n){wr=b.te.wr;wR=b.rr>0&&!isFx(b.rr)?b.rr:Math.max(0.1,(b.te.ev+(1-wr))/Math.max(0.01,wr));src=`${SN[v.side]} 1등 조합 승률 ${pct(wr)}, 손익비 1:${wR.toFixed(2)}`}}else if(S.plan&&S.plan.qty&&S.plan.loss>0&&S.plan.cap>0){const P=S.plan,ex=planExp(P);wR=P.gain/P.loss;rp=P.loss/P.cap*100;wr=ex?ex.wr:1/(1+wR);src=`계산기 계획 승률 ${pct(wr)}${ex?'':' (본전 승률)'}, 손익비 1:${wR.toFixed(2)}`}
 if(src){m=mcFor(wr,wR,1,rp/100);box.append(el('p','worst',worstTxt(m,rp)),fold('vw','최악의 경우 자세히',el('p','',`${src}로 매매 100번의 순서를 1,000번 섞어 봤어요. 나쁜 쪽 5% 경계예요. 반토막 확률은 100번 안에 전체 돈이 절반 아래로 한 번이라도 내려간 비율이에요.`),mcTable(wr,wR,rp)))}}const vbox=box,vdet=[],vpush={append:(...n)=>vdet.push(...n)};{const box=vpush;
 for(const d of['L','S']){const p=X[d].p;box.append(el('p','',p.best?`${SN[d]}: ${p.best.learned?`길게 학습 확인 ${p.best.te.n}번 중`:`확인 구간 ${p.best.te.n}번 중`} 승률 ${p.best.te.n?pct(p.best.te.wr):'-'}, ${rrTxt(p.best.rr,p.best.sk,d)}, 기대값 ${p.best.te.n?sg(p.best.te.ev):'-'}`:`${SN[d]}: ${p.state==='nodata'?'시험 전이거나 캔들 부족':'지금 맞는 조합 없음'}`))}

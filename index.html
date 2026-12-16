@@ -143,7 +143,8 @@ details.more.big>summary{font-size:16px}
 .odds{margin-top:4px}.odds .note{display:block;font-size:.78em;font-weight:400;margin-top:2px}
 .dodds{font-size:1.15em;margin:4px 0}.dodds .up{color:var(--up)}.dodds .dn{color:var(--dn)}
 .dodds .cd{font-size:.72em;font-weight:400;opacity:.8}
-.vt .vpct{font-size:.8em}.vt .vstar{font-size:.9em;opacity:.7}.vt .vstar.on{color:#f0b90b;opacity:1}
+.vt .vpct{font-size:1em}.vt .vstar{font-size:1em}.vt .vstar.on{color:#e5303a}
+.qt .vpct{font-size:1em;color:inherit}.qt .qstar{font-size:1em;color:var(--bg)}.qt .qstar.on{color:#e5303a}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 </style>
 </head>
@@ -735,7 +736,7 @@ if(src){m=mcFor(wr,wR,1,rp/100);box.append(el('p','worst',worstTxt(m,rp)),fold('
 for(const d of['L','S']){const p=X[d].p;box.append(el('p','',p.best?`${SN[d]}: ${p.best.learned?`길게 학습 확인 ${p.best.te.n}번 중`:`확인 구간 ${p.best.te.n}번 중`} 승률 ${p.best.te.n?pct(p.best.te.wr):'-'}, ${rrTxt(p.best.rr,p.best.sk,d)}, 기대값 ${p.best.te.n?sg(p.best.te.ev):'-'}`:`${SN[d]}: ${p.state==='nodata'?'시험 전이거나 캔들 부족':'지금 맞는 조합 없음'}`))}
 if(S.src&&S.src.startsWith('Crypto.com')&&S.k.length<150)box.append(el('p','note','Claude 안에서는 Crypto.com이 캔들을 50개까지만 줘서 판정과 과거 시험을 못 해요. 판정을 보려면 손익비_계산기.html 파일을 받아 휴대폰이나 컴퓨터의 Chrome으로 여세요. 그러면 바이낸스에서 캔들을 충분히 받아요.'));
 const lrv=lrnGet();if(lrv)box.append(el('p','note',`${TFN[lrv.tf]}봉은 길게 학습(${ymd(lrv.from)}~${ymd(lrv.to)}, 캔들 ${lrv.bars.toLocaleString('ko-KR')}개)에서 여러 기간 계속 플러스였고, 학습에 안 쓴 최근 기간 시험(20번 이상)에서도 평균 +0.1R 이상인 쪽만 판정에 써요. 그런 조건이 지금 안 맞으면 최근 캔들 시험 결과는 판단 보류로 낮춰요.`));const R=S.search&&S.search.L;box.append(el('p','note',`${R&&R.ok&&R.regime?`지금과 같은 ${REGN[R.regime]} 캔들만으로 시험, `:''}수수료 뺀 결과예요. 확인 구간 표본이 20번 안 되면 판단 보류로 둬요. 과거 결과라 앞으로를 보장하지 않아요.`));}vbox.append(fold('vd','숫자와 판정 기준 보기',...vdet));
-const gs=guardState();if(gs.on)box.append(el('p','','오늘은 멈춤 기준에 닿았어요. 판정과 상관없이 쉬는 걸 권해요.'));renderStar(X,v,gs);{const t=$('verdict')&&$('verdict').querySelector('.vt'),b=v.kind==='win'&&X[v.side]&&X[v.side].p.best;if(t&&b&&b.te&&b.te.n){const st=S.star===v.side;t.textContent=v.title+' ';t.append(el('span','vpct',pct(b.te.wr)+' '),el('span','vstar'+(st?' on':''),st?'★':'☆'));t.title=st?'★ 높은 확률 자리 기준을 모두 넘었어요':'☆ 높은 확률 자리 기준 중 못 넘은 게 있어요'}}renderLearn();
+const gs=guardState();if(gs.on)box.append(el('p','','오늘은 멈춤 기준에 닿았어요. 판정과 상관없이 쉬는 걸 권해요.'));renderStar(X,v,gs);{const t=$('verdict')&&$('verdict').querySelector('.vt'),b=v.kind==='win'&&X[v.side]&&X[v.side].p.best;if(t&&b&&b.te&&b.te.n){const st=S.star===v.side;t.textContent=v.title+' ';t.append('(',el('span','vpct',pct(b.te.wr)),' ',el('span','vstar'+(st?' on':''),st?'★':'☆'),')');t.title=st?'★ 높은 확률 자리 기준을 모두 넘었어요':'☆ 높은 확률 자리 기준 중 못 넘은 게 있어요'}}renderLearn();
 sd.textContent='';for(const d of['L','S']){const x=X[d],p=x.p,g=x.g,win=v.kind==='win'&&v.side===d;const c=el('div','sidec '+d+(win?' win':''));c.append(el('h3','',`${SN[d]} 관점${win?' · 우세':''}`));const rr=Math.abs(g.target-g.entry)/Math.abs(g.entry-g.stop);
 const bt=x.bt,bwr=bt&&bt.total?bt.wins/bt.total:null;const nums=el('div','nums');for(const[a,b]of[['제안 손익비',`1:${rr.toFixed(2)}`],['비슷한 상황 승률',bwr==null?'-':pct(bwr)],['표본',bt?`${bt.total}번`:'-']]){const dd=el('div');dd.append(el('span','',a),el('b','',b));nums.append(dd)}c.append(nums);
 c.append(el('p','',`진입 ${fmt(g.entry)} · 손절 ${fmt(g.stop)} · 목표 ${fmt(g.target)}`));
@@ -750,7 +751,7 @@ const v=S.verdict,X=S.sides,k=S.k,n=k.length-1;if(!v||!X||!S.A){o.append(el('p',
 const more=()=>{const b=el('button','btn ghost','자세히 보기');b.onclick=()=>goTo('v','verdict');return b};
 const when=el('p','note',`${S.live?'마지막 완성 캔들 기준 · ':''}${new Date().toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} 계산 · 과거 결과라 앞으로를 보장하지 않아요.`);
 if(v.kind!=='win'){o.append(el('p','qt',v.title),el('p','',v.text),el('p','','지금은 롱도 숏도 들어갈 자리가 아니에요.'));if(S.src&&S.src.startsWith('Crypto.com')&&S.k.length<150)o.append(el('p','note','Claude 안에서는 캔들이 50개뿐이라 판정을 못 해요. html 파일로 여세요.'));const bx=el('div','qbtns');bx.append(more());o.append(bx,when);return}
-const d=v.side,L=d==='L',b=X[d].p.best,a=S.A.atr[n],e=k[n].c;o.classList.add(d);o.append(el('p','qt',`${S.star===d?'★ ':''}${SN[d]} 우세`));
+const d=v.side,L=d==='L',b=X[d].p.best,a=S.A.atr[n],e=k[n].c;o.classList.add(d);{const q=el('p','qt',`${SN[d]} 우세`),bb=X[d].p.best;if(bb&&bb.te&&bb.te.n){const st=S.star===d;q.append(' (',el('span','vpct',pct(bb.te.wr)),' ',el('span','qstar'+(st?' on':''),st?'★':'☆'),')')}o.append(q)}
 if(b&&a){const PX=planPx(k,S.A,n,b,L),s=PX.s,t=PX.t;
 const op=pageOrder(k,S.A,evalIdx(),b,d,S.tf,S.sym);if(!op)o.append(el('p','',`진입 ${fmt(e)} · 손절 ${fmt(s)} · ${b.rr?'목표':'참고 목표'} ${fmt(t)}`));o.append(el('p','',b.rr>0&&!isFx(b.rr)?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d)+(isFx(b.rr)&&PX.rr!=null?` · 지금은 1:${PX.rr.toFixed(2)}`:'')),el('p','',`승률 ${b.te.n?pct(b.te.wr):'-'} (${b.learned?'길게 학습 확인':'확인 구간'} ${b.te.n}번) · 기대값 ${b.te.n?sg(b.te.ev):'-'}`));
 if(S.star===d)o.append(el('p','','★ 높은 확률 자리 기준을 모두 넘었어요.'));if(op){const ob=el('div','order');for(const t of orderLines(op,tWhen,unitOf(S.sym)))ob.append(el('p','',t));o.append(ob);const kb=orderKit({...op,lev:levNow(),sym:S.sym});if(kb)o.append(kb)}}

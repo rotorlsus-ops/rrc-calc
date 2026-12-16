@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 1190004920
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID ff59059d1e
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -234,9 +234,9 @@ const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=4;const holdPass=h=>!!h&&h.n>=HOLD
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='1190004920';
+const LOGIC_ID='ff59059d1e';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];
@@ -292,9 +292,9 @@ return{rr,qty,cut,notional,margin,loss,gain,liq,liqFirst,liqNear,lossPct:margin?
 const matchesNow=(A,cb,i)=>cb.every(id=>A.F[id][i]);
 // limit-order guide: values to copy into the exchange app by hand (no order is placed here)
 function orderPlan(k,A,i,b,dir,tf,o={}){const a=A.atr[i];if(!b||!a)return null;const L=dir!=='S',PX=planPx(k,A,i,b,L),e=PX.e,s=PX.s,dist=PX.dist,t=PX.t,t1=b.rr<0?(L?e+dist:e-dist):null,cur=k[k.length-1].c,fxMiss=isFx(b.rr)&&PX.rr==null;
-let qty=null;if(o.cap>0&&o.riskp>0){const P=position(dir,e,s,t,o.cap,o.riskp,o.fee||0,o.lev||1,o.mmr||0.005,false,o.slip||0);if(!P.bad)qty=P.qty}
-const until=k[i].t+2*TF_MS[tf];return{dir,e,s,t,t1,trail:!b.rr,fx:isFx(b.rr)?fxExt(b.rr):null,fxMiss,qty,until,lo:e-dist/2,hi:e+dist/2,cur,skip:Math.abs(cur-e)>dist/2}}
-function orderLines(p,tfmt,unit){if(!p)return[];const out=[`바이낸스 앱에 적을 값: 지정가 ${fmt(p.e)} · 손절(SL) ${fmt(p.s)} · 익절(TP) ${fmt(p.t)}${p.trail?' (참고값)':''}${p.qty?` · 수량 ${p.qty} ${unit||''}`.trimEnd():''}`];if(p.t1!=null)out.push(`${fmt(p.t1)}(1R)에 닿으면 수량 절반을 익절하고 손절을 진입가 ${fmt(p.e)}로 옮기세요. 나머지 절반은 ${fmt(p.t)}까지 둬요.`);
+const ZR=0.1,z=dist*ZR,lp=L?e+z:e-z,rrW=Math.abs(lp-s)>0&&isFinite(t)?Math.abs(t-lp)/Math.abs(lp-s):null;let qty=null;if(o.cap>0&&o.riskp>0){const P=position(dir,lp,s,t,o.cap,o.riskp,o.fee||0,o.lev||1,o.mmr||0.005,false,o.slip||0);if(!P.bad)qty=P.qty}
+const until=k[i].t+2*TF_MS[tf];return{dir,e,lp,z,rrW,s,t,t1,trail:!b.rr,fx:isFx(b.rr)?fxExt(b.rr):null,fxMiss,qty,until,lo:e-dist/2,hi:e+dist/2,cur,skip:Math.abs(cur-e)>dist/2}}
+function orderLines(p,tfmt,unit){if(!p)return[];const lp=p.lp??p.e,Lg=p.dir!=='S',out=[`바이낸스 앱에 적을 값: 지정가 ${fmt(lp)} · 손절(SL) ${fmt(p.s)} · 익절(TP) ${fmt(p.t)}${p.trail?' (참고값)':''}${p.qty?` · 수량 ${p.qty} ${unit||''}`.trimEnd():''}`];if(p.lp!=null&&p.lp!==p.e)out.push(`주문하는 사이 가격이 움직이니 지정가를 신호 가격 ${fmt(p.e)}보다 ${Lg?'조금 위':'조금 아래'}(손절 거리의 10%)로 넣었어요. ${fmt(Math.min(p.e,lp))}~${fmt(Math.max(p.e,lp))} 어디서 체결돼도 손절·익절은 그대로예요.${p.rrW!=null&&!p.trail?` 가장 끝에서 체결되면 손익비는 1:${p.rrW.toFixed(2)}로 조금 줄어요.`:''} 수량은 끝에서 체결돼도 손실이 정한 %를 넘지 않게 맞췄어요.`);if(p.t1!=null)out.push(`${fmt(p.t1)}(1R)에 닿으면 수량 절반을 익절하고 손절을 체결한 가격으로 옮기세요. 나머지 절반은 ${fmt(p.t)}까지 둬요.`);
 if(p.trail)out.push('추세 따라가기 신호라 익절은 참고값이에요. 가격이 유리하게 가면 손절선을 같이 옮겨 주세요.');if(p.fx)out.push(p.fxMiss?`지금은 맞는 피보나치 ${p.fx} 확장 자리가 없어서 익절을 1:2로 넣었어요. 학습은 그 자리가 있을 때만 시험했으니 이번엔 넘기는 걸 권해요.`:`익절은 직전 파동의 피보나치 ${p.fx} 확장 자리예요.`);
 out.push(`신호는 ${tfmt(p.until)}(다음 캔들 마감)까지만 써요. 그때까지 체결 안 되면 주문을 취소하세요.`);
 out.push(p.skip?`지금 가격 ${fmt(p.cur)}이 진입가에서 손절 거리의 절반 넘게 벗어났어요. 쫓아가지 말고 이번 신호는 넘기세요.`:`지금 가격이 ${fmt(p.lo)}~${fmt(p.hi)} 밖으로 나가면(손절 거리의 절반) 쫓아가지 말고 넘기세요.`);return out}
@@ -432,7 +432,7 @@ for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const
 const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}
 function msg(it,r){const d=r.v.side,b=r.P[d].best,L=d==='L',e=r.k[r.n].c,atr0=r.A.atr[r.i];const lines=[];
 if(b&&atr0){lines.push(b.rr>0&&!isFx(b.rr)?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
-const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:Math.min(5,+a.lev||1)});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(op){const U=it.sym.replace(/USDT$/,''),px=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:x>=1?4:6)},qs=op.qty>0?(/^(BTC|ETH)/.test(it.sym)?(Math.floor(op.qty/0.001+1e-9)*0.001).toFixed(3):/^XRP/.test(it.sym)?(Math.floor(op.qty/0.1+1e-9)*0.1).toFixed(1):String(+(+op.qty).toPrecision(6))):null;lines.push('',`[바이낸스에 옮길 숫자] ${SN[d]} ${Math.min(5,Math.max(1,+a.lev||1))}배 격리`,`지정가 ${px(op.e)}`,`수량 ${qs||'계산기에서 확인'}${qs?' '+U:''}`,`손절가 ${px(op.s)}`,`익절가 ${px(op.t)}`);if(op.t1!=null)lines.push(`절반 익절 ${px(op.t1)}`);if(qs&&/^BTC/.test(it.sym)&&(+qs<0.001||+qs*op.e<100))lines.push('이 수량은 바이낸스 BTC 선물 최소 주문(보통 0.001 BTC, 100 USDT)보다 작아서 주문이 안 될 수 있어요.');lines.push('')}if(!(+a.cap>0))lines.push('수량도 알림에 넣으려면 한 번만 --cap 원금USDT 를 붙여 켜세요. 다음부터 기억해요.');
+const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:Math.min(5,+a.lev||1)});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(op){const U=it.sym.replace(/USDT$/,''),px=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:x>=1?4:6)},qs=op.qty>0?(/^(BTC|ETH)/.test(it.sym)?(Math.floor(op.qty/0.001+1e-9)*0.001).toFixed(3):/^XRP/.test(it.sym)?(Math.floor(op.qty/0.1+1e-9)*0.1).toFixed(1):String(+(+op.qty).toPrecision(6))):null;lines.push('',`[바이낸스에 옮길 숫자] ${SN[d]} ${Math.min(5,Math.max(1,+a.lev||1))}배 격리`,`지정가 ${px(op.lp??op.e)}`,`수량 ${qs||'계산기에서 확인'}${qs?' '+U:''}`,`손절가 ${px(op.s)}`,`익절가 ${px(op.t)}`);if(op.t1!=null)lines.push(`절반 익절 ${px(op.t1)}`);if(qs&&/^BTC/.test(it.sym)&&(+qs<0.001||+qs*(op.lp??op.e)<100))lines.push('이 수량은 바이낸스 BTC 선물 최소 주문(보통 0.001 BTC, 100 USDT)보다 작아서 주문이 안 될 수 있어요.');lines.push('')}if(!(+a.cap>0))lines.push('수량도 알림에 넣으려면 한 번만 --cap 원금USDT 를 붙여 켜세요. 다음부터 기억해요.');
 lines.push(r.v.text);if(it.tf==='15m')lines.push('15분봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.');if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('주문은 직접 하세요. 과거 결과라 앞으로를 보장하지 않아요.');return lines.join('\n')}
 let hb=null,cnt=0,fails=0;
 await push('손익비 계산기 감시 시작',W.length?`지켜볼 것: ${list.join(', ')}\n롱·숏 우세가 뜨면 바로 알려 드려요.`:`지금은 통과한 조건이 없어서 기다려요. ${rlDays}일마다 저절로 다시 학습해요.`,2,['eyes']);let rlAt=Date.now();

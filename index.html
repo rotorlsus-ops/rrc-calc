@@ -134,6 +134,9 @@ details.more[open]>summary{margin-bottom:8px}
 .verdict details.more>summary{border-color:currentColor;opacity:.85}
 details.more.big>summary{font-size:16px}
 .webnote{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card);font-size:14px}.webnote a{font-weight:700;color:inherit}
+.kit{margin:10px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--hair,#ccc);background:var(--card)}.kit>b{display:block;margin-bottom:8px}
+.kitrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kit .chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 10px;border-radius:10px;border:1px solid var(--hair,#ccc);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}.kit .chip span{font-size:12px;opacity:.75}.kit .chip b{font-size:16px;font-variant-numeric:tabular-nums;word-break:break-all}.kit .chip:active{transform:scale(.98)}.kit .chip:disabled{opacity:.5}
+.kitact{margin:8px 0 4px;gap:8px;flex-wrap:wrap}.kitact a.btn{text-decoration:none;display:inline-flex;align-items:center}.kitmsg{margin:4px 0}.kitwarn{color:var(--dn)}.kitsteps{margin:4px 0 6px;padding-left:20px}.kitsteps li{margin:3px 0}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 </style>
 </head>
@@ -697,7 +700,7 @@ if(v.kind!=='win'){o.append(el('p','qt',v.title),el('p','',v.text),el('p','','�
 const d=v.side,L=d==='L',b=X[d].p.best,a=S.A.atr[n],e=k[n].c;o.classList.add(d);o.append(el('p','qt',`${S.star===d?'★ ':''}${SN[d]} 우세`));
 if(b&&a){const s=L?e-b.sk*a:e+b.sk*a,rm=Math.abs(b.rr)||3,t=L?e+rm*b.sk*a:e-rm*b.sk*a;
 const op=pageOrder(k,S.A,evalIdx(),b,d,S.tf,S.sym);if(!op)o.append(el('p','',`진입 ${fmt(e)} · 손절 ${fmt(s)} · ${b.rr?'목표':'참고 목표'} ${fmt(t)}`));o.append(el('p','',b.rr>0?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d)),el('p','',`승률 ${b.te.n?pct(b.te.wr):'-'} (${b.learned?'길게 학습 확인':'확인 구간'} ${b.te.n}번) · 기대값 ${b.te.n?sg(b.te.ev):'-'}`));
-if(S.star===d)o.append(el('p','','★ 높은 확률 자리 기준을 모두 넘었어요.'));if(op){const ob=el('div','order');for(const t of orderLines(op,tWhen,unitOf(S.sym)))ob.append(el('p','',t));o.append(ob)}}
+if(S.star===d)o.append(el('p','','★ 높은 확률 자리 기준을 모두 넘었어요.'));if(op){const ob=el('div','order');for(const t of orderLines(op,tWhen,unitOf(S.sym)))ob.append(el('p','',t));o.append(ob);const kb=orderKit({...op,lev:levNow(),sym:S.sym});if(kb)o.append(kb)}}
 o.append(el('p','',v.text));{const pc=preCheck();if(pc&&pc.bad.length)o.append(el('p','qwarn','들어가지 마세요: '+pc.bad.map(x=>x[2]).join(', ')))}if(S.tf==='15m')o.append(el('p','note','15분봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.'));if(!L&&S.mkt==='coin')o.append(el('p','note','숏은 선물에서만 할 수 있어요.'));
 const bx=el('div','qbtns');if(b&&a){const f=el('button','btn','계산기에 넣기');f.onclick=()=>fillStrat({...b,dir:d});bx.append(f)}bx.append(more());o.append(bx,when)}
 
@@ -764,7 +767,7 @@ const notes=[];if(coin&&levIn>MAXLEV)notes.push(`레버리지는 최대 ${MAXLEV
 const am=atr?Math.abs(e-s)/atr:null;if(am!=null)notes.push(`손절 거리는 평균 흔들림(ATR)의 ${am.toFixed(2)}배예요${am<0.5?'. 너무 가까워서 평소 흔들림에도 걸리기 쉬워요':''}.`);
 if(coin&&(lev>1||!L))notes.push('숏과 레버리지는 선물(격리 마진) 기준 계산이에요. 청산가는 수수료·펀딩비를 뺀 대략 값이라 거래소 화면과 조금 달라요.');
 notes.push('수량은 레버리지와 상관없이 "한 번에 잃어도 되는 %" 규칙으로 정해요. 레버리지는 묶이는 증거금만 줄여요.');$('calcNote').textContent=notes.join(' ');
-S.plan={...P,dir:S.dir,e,s,t,lev,mmr,fee,cap,minrr:mr,eff,vr,atrMult:am,maxLev};riskBox(S.plan);scheduleBT();renderPre()}
+S.plan={...P,dir:S.dir,e,s,t,lev,mmr,fee,cap,minrr:mr,eff,vr,atrMult:am,maxLev};riskBox(S.plan);{const kb=orderKit({dir:S.dir,e,s,t,qty:P.qty,lev});if(kb&&$('riskBox'))$('riskBox').prepend(kb)}scheduleBT();renderPre()}
 let btT=null;function scheduleBT(){clearTimeout(btT);btT=setTimeout(runBT,250)}
 function runBT(){const box=$('bt');const e=num('entry'),s=num('stop'),t=num('target'),L=S.dir==='L';if(!S.k.length||!S.A||e==null||s==null||t==null||!(L?(s<e&&t>e):(s>e&&t<e)))return;box.textContent='';
 if(S.k.length<150){box.append(el('p','note',`캔들이 ${S.k.length}개뿐이라 과거 시험을 못 해요. 150개 이상 필요해요.`));return}
@@ -837,6 +840,27 @@ const by=new Map(),add=(k,x)=>{if(!by.has(k))by.set(k,[]);by.get(k).push(x)};for
 const rows=[...by].filter(([,a])=>a.length>=2).map(([k,a])=>[k,a.length,a.filter(x=>x.R>0).length/a.length,mean(a.map(x=>x.R))]).sort((a,b)=>b[3]-a[3]);
 if(rows.length){const t=el('table','tb');const hd=el('tr');for(const h of['이유별 (2건 이상)','건수','승률','기대값'])hd.append(el('th','',h));t.append(hd);for(const r of rows.slice(0,12)){const row=el('tr');row.append(el('td','',r[0]),el('td','n',String(r[1])),el('td','n',pct(r[2])),el('td','n',sg(r[3])+'R'));t.append(row)}box.append(t)}}
 function jText(){const L=[...J.list].sort((a,b)=>a.ts-b.ts).map((tr,i)=>[`#${i+1}${tr.star?' ★':''} ${dt(tr.ts)} ${tr.sym} ${tr.tf} ${SN[tr.dir]}${tr.lev>1?` ${tr.lev}배`:''}`,`계획: 진입 ${fmt(tr.e)} / 손절 ${fmt(tr.s)} / 목표 ${fmt(tr.t)} / 손익비 1:${tr.rr.toFixed(2)} / 한 번 위험 ${tr.risk!=null?tr.risk.toFixed(2):'-'}%${tr.liq!=null?` / 청산가 약 ${fmt(tr.liq)}`:''}`,`판정: ${tr.verdict?tr.verdict.t:'-'} / 시장: ${tr.reg?REGN[tr.reg]:'-'}`,`진입 이유: ${tr.why.entry}`,`손절 이유: ${tr.why.stop}`,`익절 이유: ${tr.why.tp}`,tr.status==='closed'?`결과: ${fmt(tr.exit)}에서 끝 (${HOW[tr.how]}), ${sg(tr.R)}R, ${tr.pnl>=0?'+':'-'}${fmt(Math.abs(tr.pnl))} ${tr.unit}`:'결과: 진행 중',`피드백: ${(tr.status==='closed'?(tr.fb||[]):(tr.flags||[])).join(' ')||'-'}`,`메모: ${tr.memo||'-'}`].join('\n'));return '매매 일지 (손익비 계산기)\n\n'+L.join('\n\n')}
+
+// ---- order kit: copy numbers by hand into the Binance app (no order is placed here) ----
+const pxStr=v=>{const a=Math.abs(v);const d=a>=1000?1:a>=10?2:a>=1?4:6;return(+v).toFixed(d)};
+const qStep=sym=>/^BTC/.test(sym||'')?0.001:/^ETH/.test(sym||'')?0.001:null;
+function qStr(q,sym){if(q==null||!(q>0))return null;const st=qStep(sym);if(st){const n=Math.floor(q/st+1e-9)*st;return n.toFixed(3)}return String(+(+q).toPrecision(6))}
+async function copyTxt(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}}
+function bnUrl(sym){const s=encodeURIComponent(sym||'BTCUSDT'),web=`https://www.binance.com/ko/futures/${s}`;return /Android/i.test(navigator.userAgent||'')?`intent://www.binance.com/ko/futures/${s}#Intent;scheme=https;package=com.binance.dev;S.browser_fallback_url=${encodeURIComponent(web)};end`:web}
+function orderKit(o){if(!o||S.mkt!=='coin')return null;const L=o.dir!=='S',sym=o.sym||S.sym,lev=o.lev||1,q=qStr(o.qty,sym),U=String(sym).replace(/USDT$|USDC$|BUSD$/,'');
+const box=el('div','kit');box.append(el('b','',`바이낸스에 옮겨 적기 (${L?'롱':'숏'}${lev>1?` · ${lev}배`:''})`));const msg=el('p','note kitmsg','숫자를 누르면 복사돼요.');
+const vals=[['지정가',pxStr(o.e)],['수량',q,q?` ${U}`:''],['손절가',pxStr(o.s)],['익절가',pxStr(o.t)]];const row=el('div','kitrow');
+for(const[n,v,u]of vals){const b=el('button','chip');b.type='button';if(v==null){b.disabled=true;b.append(el('span','',n),el('b','','-'))}else{b.append(el('span','',n),el('b','',v+(u||'')));b.onclick=async()=>{const ok=await copyTxt(v);msg.textContent=ok?`${n} ${v} 복사했어요. 바이낸스 ${n==='지정가'?'가격':n==='수량'?'수량':n==='손절가'?'손절(SL)':'익절(TP)'} 칸에 붙여 넣으세요.`:'복사가 막혔어요. 숫자를 길게 눌러 복사해 주세요.'}}row.append(b)}box.append(row);
+const all=[`${L?'롱':'숏'} ${sym} ${lev}배 (격리)`,`지정가 ${pxStr(o.e)}`,`수량 ${q||'-'}${q?' '+U:''}`,`손절가 ${pxStr(o.s)}`,`익절가 ${pxStr(o.t)}`];if(o.t1!=null)all.push(`절반 익절 ${pxStr(o.t1)}`);
+const act=el('div','row kitact');const ab=el('button','btn ghost','4개 한 번에 복사');ab.type='button';ab.onclick=async()=>{const ok=await copyTxt(all.join('\n'));msg.textContent=ok?'네 숫자를 한 번에 복사했어요. 메모처럼 보면서 옮기세요.':'복사가 막혔어요. 숫자를 길게 눌러 복사해 주세요.'};
+const ob=el('a','btn acc','바이낸스 열기');ob.href=bnUrl(sym);ob.target='_blank';ob.rel='noopener noreferrer';act.append(ab,ob);box.append(act,msg);
+const warn=[];if(q==null)warn.push('수량은 위 계산기에 전체 돈과 잃어도 되는 %를 넣으면 나와요.');else if(/^BTC/.test(sym)){const qn=+q;if(qn<0.001)warn.push('바이낸스 BTC 선물은 보통 0.001 BTC보다 적게는 주문이 안 돼요. 이 돈과 위험 %로는 수량이 너무 작아요.');else if(qn*o.e<100)warn.push(`주문 금액이 ${fmt(qn*o.e)} USDT예요. 바이낸스 BTC 선물은 보통 100 USDT보다 작은 주문을 받지 않아요. 앱 화면에서 최소 금액을 확인하세요.`)}
+if(q&&+q>=0.001&&o.qty-(+q)>1e-9&&qStep(sym))warn.push(`수량은 바이낸스 단위(0.001)에 맞춰 내림했어요.`);for(const w of warn)box.append(el('p','note kitwarn',w));
+const st=el('ol','kitsteps');for(const t of[`바이낸스 앱 아래 "선물"을 누르고, 위에 ${sym} 무기한이 맞는지 보세요.`,`"교차"를 눌러 "격리"로 바꾸고, 옆 레버리지 숫자를 ${lev}배로 맞추세요.`,'주문 종류에서 "지정가"를 고르세요.',`가격 칸에 지정가 ${pxStr(o.e)} 붙여 넣으세요.`,`수량 칸 단위를 ${U}로 바꾸고 수량 ${q||'(계산기 값)'} 붙여 넣으세요.`,`"TP/SL"에 체크하고 익절(TP) ${pxStr(o.t)}, 손절(SL) ${pxStr(o.s)} 붙여 넣으세요.`,`${L?'"매수/롱"':'"매도/숏"'}을 누르기 전에 네 숫자가 여기와 같은지 다시 보세요.`])st.append(el('li','',t));
+const tip=el('p','note','삼성 키보드는 복사한 것이 클립보드에 차례로 남아요. 여기서 네 숫자를 차례로 누른 뒤, 바이낸스에서 키보드의 클립보드 버튼으로 골라 붙이면 왔다 갔다 안 해도 돼요.');
+const extra=[st,tip];if(o.t1!=null)extra.push(el('p','note',`${pxStr(o.t1)}(1R)에 닿으면 절반 익절은 직접 하세요. 앱의 TP/SL은 한 가격만 걸려요.`));box.append(fold('kit','바이낸스 앱 입력 순서 보기',...extra));return box}
+
+const levNow=()=>S.mkt==='coin'?Math.min(MAXLEV,Math.max(1,num('lev')||1)):1;
 
 // ---- long learning (walk-forward) ----
 const TFN={'15m':'15분','1h':'1시간','4h':'4시간','1d':'1일'};
@@ -974,7 +998,7 @@ const items=[[side?`판정이 ${SN[side]} 우세이고 길게 학습·최근 기
 [`계산기에 ${side?SN[side]+' ':''}손절가를 정함${side&&S.dir!==side?` (지금 계산기는 ${SN[S.dir]}이에요)`:''}`,e!=null&&s!=null&&(L?s<e:s>e)&&(!side||S.dir===side),'손절가 안 정함']];
 return{items,bad:items.filter(x=>!x[1]),side}}
 function renderPre(){const box=$('pre');if(!box)return;box.textContent='';const pc=preCheck();if(!pc)return;const go=!pc.bad.length;const d=el('div','pre '+(go?'go':'stop'));d.append(el('b','',go?'들어가기 전 확인: 모두 통과':'들어가지 마세요'));
-if(!go){const bu=el('ul');for(const[t,o]of pc.items)if(!o)bu.append(el('li','x','✗ '+t));d.append(bu)}const ul=el('ul');for(const[t,o]of pc.items)ul.append(el('li',o?'':'x',(o?'✓ ':'✗ ')+t));d.append(fold('pre',`확인 목록 전체 보기 (${pc.items.length}개)`,ul));if(go){const b=S.sides[pc.side].p.best,op=pageOrder(S.k,S.A,evalIdx(),b,pc.side,S.tf,S.sym);if(op){const ob=el('div','order');for(const t of orderLines(op,tWhen,unitOf(S.sym)))ob.append(el('p','',t));d.append(ob)}d.append(el('p','note','그래도 과거 기준일 뿐이에요. 손절은 꼭 걸어 두세요.'))}box.append(d)}
+if(!go){const bu=el('ul');for(const[t,o]of pc.items)if(!o)bu.append(el('li','x','✗ '+t));d.append(bu)}const ul=el('ul');for(const[t,o]of pc.items)ul.append(el('li',o?'':'x',(o?'✓ ':'✗ ')+t));d.append(fold('pre',`확인 목록 전체 보기 (${pc.items.length}개)`,ul));if(go){const b=S.sides[pc.side].p.best,op=pageOrder(S.k,S.A,evalIdx(),b,pc.side,S.tf,S.sym);if(op){const ob=el('div','order');for(const t of orderLines(op,tWhen,unitOf(S.sym)))ob.append(el('p','',t));d.append(ob);const kb=orderKit({...op,lev:levNow(),sym:S.sym});if(kb)d.append(kb)}d.append(el('p','note','그래도 과거 기준일 뿐이에요. 손절은 꼭 걸어 두세요.'))}box.append(d)}
 
 // ---- limit-order guide (copy by hand into the exchange app) ----
 const tWhen=t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});

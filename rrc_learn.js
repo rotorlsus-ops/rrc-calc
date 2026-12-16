@@ -307,7 +307,7 @@ const HELP=`손익비 계산기 길게 학습 (페이지와 같은 계산법)
   --check   결과 파일만 검사: node rrc_learn.js --check 파일.json
   --watch   학습 결과에서 통과한 종목·시간 단위를 계속 보다가 롱·숏 우세가 뜨면 휴대폰으로 알려요
             node rrc_learn.js --watch   (처음 켜면 휴대폰 ntfy 앱에 넣을 알림 이름을 알려 줘요)
-            기본은 BTC만 봐요. --sym all 이면 통과한 코인 전부, --cap 원금(USDT) --risk 1 을 주면 알림에 수량도 넣어요, --in 파일.json (기본 rrc_learn_all.json), --test (시험 알림만 보내고 끝), --new-topic (알림 이름 새로 만들기)
+            기본은 BTC만 봐요. --sym all 이면 통과한 코인 전부, --cap 원금(USDT) --risk 1 --lev 3 을 한 번 주면 알림에 수량도 넣고 다음부터 기억해요, --in 파일.json (기본 rrc_learn_all.json), --test (시험 알림만 보내고 끝), --new-topic (알림 이름 새로 만들기)
   --deep    비트코인 전체 기간 깐깐한 학습: BTCUSDT를 바이낸스 상장(2017년)부터 전부 받아서,
             8개 기간으로 나눠 앞에서 고른 조건이 뒤 기간에서 계속 맞는지 보고(6개 중 5개 이상 + 마지막 기간 통과),
             상승장·하락장·횡보장 각각에서도 플러스여야만 통과로 쳐요. 큰 시간 단위 추세 필터 전후 비교도 보여 줘요.
@@ -368,6 +368,7 @@ console.log(`\n저장했어요: ${path.resolve(out)}\n페이지의 "학습 결�
 async function watchMain(a,fetchFn,hosts,wait){const crypto=require('crypto');const SN={L:'롱',S:'숏'};
 const autoUpd=!a.once&&!a.test&&!a.offline&&!a['no-update'];if(autoUpd&&await selfUpdate(a,true)){console.log('새 버전으로 다시 켤게요.');relaunch()}let updAt=Date.now();
 const inF=String(a.in||'rrc_learn_all.json');const conf='rrc_watch.json';let cf={};try{cf=JSON.parse(fs.readFileSync(conf,'utf8'))||{}}catch(e){}
+{const sv=['cap','risk','lev'];let ch=false;for(const x of sv){if(a[x]!=null&&a[x]!==true&&isFinite(+a[x])&&+a[x]>0){if(cf[x]!==+a[x]){cf[x]=+a[x];ch=true}}else if(cf[x]>0)a[x]=String(cf[x])}if(+a.lev>5)a.lev='5';if(ch)try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}if(+a.cap>0)console.log(`알림 수량 계산: 원금 ${a.cap} USDT · 한 번 위험 ${a.risk||1}% · ${a.lev||1}배 (다음부터 저절로 기억해요)`)}
 if(a['new-topic']||typeof cf.topic!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(cf.topic)){cf.topic='rrc-'+crypto.randomBytes(8).toString('hex');fs.writeFileSync(conf,JSON.stringify(cf))}
 const topic=cf.topic,base=String(a['push-url']||'https://ntfy.sh').replace(/\/+$/,''),fee=(a.fee!=null&&isFinite(+a.fee)?+a.fee:0.1)/100+(a.slip!=null&&isFinite(+a.slip)&&+a.slip>=0&&+a.slip<1?+a.slip:0.05)/200;
 const push=async(title,message,priority=4,tags=[])=>{for(let t=0;t<3;t++){try{const r=await fetch(base+'/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,title,message,priority,tags}),signal:AbortSignal.timeout(15000)});if(r.ok)return true}catch(e){}await wait(3000)}console.log('  휴대폰 알림을 못 보냈어요 (인터넷 연결 확인).');return false};
@@ -393,9 +394,9 @@ async function check(it){const tf=it.tf,TF=TF_MS[tf];const k=await fetchLongWith
 if(k.length<320)return null;const n=k.length-1,i=k[n].t+TF>Date.now()?n-1:n;const A=analyze(k,htf,tf);const rg=A.reg[i]||undefined;const P={};
 for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const ls=it.sides[d];if(ls&&ls.ok){const lp=learnedPick(ls,A,i);const hf=!!(lp.holdBad||lp.holdThin);if(lp.state==='good')p=lp;else if(p.state==='good')p={...p,state:'thin',miss:true,holdFail:hf};else p={...p,holdFail:hf}}P[d]=p}
 const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}
-function msg(it,r){const d=r.v.side,b=r.P[d].best,L=d==='L',e=r.k[r.n].c,a=r.A.atr[r.i];const lines=[];
-if(b&&a){lines.push(b.rr>0?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
-const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:+a.lev||1});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(!(+a.cap>0))lines.push('수량은 계산기에서 확인하세요 (--cap 원금USDT 를 주면 여기서도 계산해요).');
+function msg(it,r){const d=r.v.side,b=r.P[d].best,L=d==='L',e=r.k[r.n].c,atr0=r.A.atr[r.i];const lines=[];
+if(b&&atr0){lines.push(b.rr>0?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
+const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:Math.min(5,+a.lev||1)});lines.push(...orderLines(op,tfm,it.sym.replace(/USDT$/,'')));if(op){const U=it.sym.replace(/USDT$/,''),px=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:x>=1?4:6)},qs=op.qty>0?(/^(BTC|ETH)/.test(it.sym)?(Math.floor(op.qty/0.001+1e-9)*0.001).toFixed(3):String(+(+op.qty).toPrecision(6))):null;lines.push('',`[바이낸스에 옮길 숫자] ${SN[d]} ${Math.min(5,Math.max(1,+a.lev||1))}배 격리`,`지정가 ${px(op.e)}`,`수량 ${qs||'계산기에서 확인'}${qs?' '+U:''}`,`손절가 ${px(op.s)}`,`익절가 ${px(op.t)}`);if(op.t1!=null)lines.push(`절반 익절 ${px(op.t1)}`);if(qs&&/^BTC/.test(it.sym)&&(+qs<0.001||+qs*op.e<100))lines.push('이 수량은 바이낸스 BTC 선물 최소 주문(보통 0.001 BTC, 100 USDT)보다 작아서 주문이 안 될 수 있어요.');lines.push('')}if(!(+a.cap>0))lines.push('수량도 알림에 넣으려면 한 번만 --cap 원금USDT 를 붙여 켜세요. 다음부터 기억해요.');
 lines.push(r.v.text);if(it.tf==='15m')lines.push('15분봉 신호라 주의하세요. 수수료와 잡음 영향이 커요.');if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('주문은 직접 하세요. 과거 결과라 앞으로를 보장하지 않아요.');return lines.join('\n')}
 let hb=null,cnt=0,fails=0;
 await push('손익비 계산기 감시 시작',W.length?`지켜볼 것: ${list.join(', ')}\n롱·숏 우세가 뜨면 바로 알려 드려요.`:`지금은 통과한 조건이 없어서 기다려요. ${rlDays}일마다 저절로 다시 학습해요.`,2,['eyes']);let rlAt=Date.now();

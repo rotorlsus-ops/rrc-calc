@@ -50,6 +50,7 @@ label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 .verdict.buy{background:var(--up);color:#fff}.verdict.buy .note{color:#fff;opacity:.95}
 .verdict .vt{font-size:26px;font-weight:800;line-height:1.25}
 .verdict .vt .s1{color:#ffe14d}
+.prov{border:2px dashed #e0a030;border-radius:14px;padding:10px 12px;margin:-4px 0 12px}.prov .pt{font-size:18px;font-weight:800;color:#e0a030}
 .chk{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
 .chk li{font-size:14px;padding-left:24px;position:relative}
 .chk li::before{content:attr(data-m);position:absolute;left:0;font-weight:800}
@@ -120,6 +121,7 @@ section{scroll-margin-top:calc(116px + env(safe-area-inset-top))}
 <section id="sec-verdict">
 <h2>判斷</h2>
 <div id="verdict" class="verdict"><div class="vt">先選一檔股票</div></div>
+<div id="prov" class="prov" hidden></div>
 <div id="odds" class="odds"></div>
 <div id="ind"></div>
 <div id="pre"></div>
@@ -220,6 +222,6 @@ section{scroll-margin-top:calc(116px + env(safe-area-inset-top))}
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="engine.js?v=5"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

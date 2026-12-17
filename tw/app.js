@@ -126,29 +126,37 @@ const twDay=()=>{const t=twNow();return`${t.getFullYear()}/${String(t.getMonth()
 function rtWindow(){const t=twNow(),wd=t.getDay(),hm=t.getHours()*60+t.getMinutes();return wd>=1&&wd<=5&&hm>=8*60+55&&hm<=18*60}
 function mktOpen(){const t=twNow(),wd=t.getDay(),hm=t.getHours()*60+t.getMinutes();return wd>=1&&wd<=5&&hm>=9*60&&hm<=13*60+35}
 async function rtMis(codes){const ex=[];for(const c of codes){const s=LIST.find(x=>x.id===c);const k=c.toLowerCase();if(!s||s.t!=='tpex')ex.push('tse_'+k+'.tw');if(!s||s.t!=='twse')ex.push('otc_'+k+'.tw')}
- const u=`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(ex.join('|'))}&json=1&delay=0&_=${Date.now()}`;const r=await fetch(u,{signal:tmo(8000),cache:'no-store'});const j=await r.json();const out={};
- for(const m of (j.msgArray||[])){const y=+m.y;let px=+m.z,bid=false;if(!(px>0)){const b=String(m.b||'').split('_')[0];px=+b;bid=true}if(!(px>0&&y>0)||!m.d)continue;const d=`${m.d.slice(0,4)}/${m.d.slice(4,6)}/${m.d.slice(6,8)}`;out[m.c]={px,prev:y,o:+m.o||null,h:+m.h||null,l:+m.l||null,day:d,time:(m.t||'').slice(0,5),bid,src:'證交所即時'}}
+ ex.push('tse_t00.tw');const u=`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(ex.join('|'))}&json=1&delay=0&_=${Date.now()}`;const r=await fetch(u,{signal:tmo(8000),cache:'no-store'});const j=await r.json();const out={};
+ for(const m of (j.msgArray||[])){const y=+m.y;let px=+m.z,bid=false;if(!(px>0)){const b=String(m.b||'').split('_')[0];px=+b;bid=true}if(!(px>0&&y>0)||!m.d)continue;const d=`${m.d.slice(0,4)}/${m.d.slice(4,6)}/${m.d.slice(6,8)}`;out[m.c]={px,prev:y,o:+m.o||null,h:+m.h||null,l:+m.l||null,vol:(+m.v||0)*1000,day:d,time:(m.t||'').slice(0,5),bid,src:'證交所即時'}}
  if(!Object.keys(out).length)throw new Error('沒有資料');return out}
-async function rtYahoo(codes){const out={};for(const c of codes){const s=LIST.find(x=>x.id===c);const sfx=s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO'];for(const x of sfx){try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${c}${x}?interval=1m&range=1d&_=${Date.now()}`,{signal:tmo(8000),cache:'no-store'});const j=await r.json();const m=j.chart.result[0].meta;if(!(m.regularMarketPrice>0))continue;const t=new Date(m.regularMarketTime*1000+(new Date().getTimezoneOffset()+480)*6e4);const d=`${t.getFullYear()}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}`;out[c]={px:m.regularMarketPrice,prev:m.chartPreviousClose||m.previousClose,day:d,time:`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`,src:'Yahoo（可能延遲）'};break}catch(e){}}}
+async function rtYahoo(codes){const out={};for(const c of codes.concat(['t00'])){const s=LIST.find(x=>x.id===c);const sfx=c==='t00'?['']:s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO'];for(const x of sfx){try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${c==='t00'?'%5ETWII':c}${x}?interval=1m&range=1d&_=${Date.now()}`,{signal:tmo(8000),cache:'no-store'});const j=await r.json();const m=j.chart.result[0].meta;if(!(m.regularMarketPrice>0))continue;const t=new Date(m.regularMarketTime*1000+(new Date().getTimezoneOffset()+480)*6e4);const d=`${t.getFullYear()}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}`;out[c]={px:m.regularMarketPrice,prev:m.chartPreviousClose||m.previousClose,h:m.regularMarketDayHigh||null,l:m.regularMarketDayLow||null,vol:m.regularMarketVolume||0,day:d,time:`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`,src:'Yahoo（可能延遲）'};break}catch(e){}}}
  if(!Object.keys(out).length)throw new Error('沒有資料');return out}
 let rtBusy=false;
 async function rtUpdate(codes,force){codes=[...new Set(codes.filter(Boolean))];if(!codes.length||rtBusy)return;if(!force&&!rtWindow())return;rtBusy=true;
  try{let got=null;const order=rtSrc==='y'?[['y',rtYahoo],['m',rtMis]]:[['m',rtMis],['y',rtYahoo]];for(const[k,f]of order){try{got=await f(codes);rtSrc=k;break}catch(e){}}
-  if(got){for(const c of Object.keys(got))RT[c]=Object.assign(got[c],{at:Date.now()});renderHead();renderFavBar()}}finally{rtBusy=false}}
+  if(got){for(const c of Object.keys(got))RT[c]=Object.assign(got[c],{at:Date.now()});renderHead();renderFavBar();renderProv()}}finally{rtBusy=false}}
 function rtFor(code,K){const q=RT[code];if(!q||!K)return null;if(q.day!==twDay())return null;if(ymd(K.t[K.t.length-1])>=q.day)return null;return q}
 setInterval(()=>{if(document.hidden||!mktOpen())return;rtUpdate([S.code,...FAV.map(f=>f.code)])},60000);
+
+// 盤中暫定判斷：把現在價格當作今天收盤，用同樣學到的條件算一次（不是正式判斷）
+function provVerdict(){const q=rtFor(S.code,S.K);if(!q||!S.c||!S.c.rows||!S.L)return null;const d=q.day.replace(/\//g,'-');const R=S.c.rows;if(R[R.length-1][0]>=d)return null;
+ const px=q.px,o=q.o||px,h=Math.max(q.h||px,px,o),l=Math.min(q.l||px,px,o);const c2=Object.assign({},S.c,{rows:R.concat([[d,o,h,l,px,q.vol||0]])});if(S.c.yAdj)c2.yAdj=S.c.yAdj.concat([S.c.yAdj[S.c.yAdj.length-1]]);
+ const save=MKT;try{const ix=RT.t00&&RT.t00.day===q.day?RT.t00.px:null;if(MKT&&MKT.rows&&ix)MKT=Object.assign({},MKT,{rows:MKT.rows.concat([[d,ix]])});const K=buildK(c2),A=E.analyze(K);return{v:E.verdict(K,A,S.L),q,ix:!!ix}}catch(e){return null}finally{MKT=save}}
+function renderProv(){const box=$('prov');box.textContent='';const P=provVerdict();box.hidden=!P;if(!P)return;const v=P.v,q=P.q;
+ box.append(el('div','pt',`盤中暫定（不是正式判斷）：${v.kind==='buy'?`買進訊號 ${v.star?'★':'☆'}`:v.kind==='wait'?'觀望':'無法判斷'}`));
+ box.append(el('p','note',`假設今天用 ${fmt(q.px)}（${q.time}）收盤，用同樣的條件算的。價格到 13:30 收盤前都會變，正式判斷要等收盤後資料更新。成交量只算到現在，會比全天少；今天的外資、投信資料收盤後才有${P.ix?'':'；大盤即時資料抓不到，★ 的大盤條件用昨天的'}。下單參考還是用昨天收盤算的。`))}
 // ---------- 載入一檔 ----------
 async function openStock(q,force){const s=findStock(q);if(!s){$('prog').textContent='找不到這檔股票。請輸入代號，例如 2330。';return}
  if(S.busy)return;S.busy=true;$('go').disabled=true;$('prog').textContent='';$('prog').classList.remove('err');
  try{const c=await getCandles(s.id,force,t=>$('prog').textContent=t);S.code=s.id;S.name=s.n||(LIST.find(x=>x.id===s.id)||{}).n||'';S.type=s.t;LS.set('last',s.id);$('q').value=s.id+(S.name?' '+S.name:'');
-  S.K=buildK(c);S.A=E.analyze(S.K);S.src=c.src;S.adj=c.yAdj?'已還原除權息（Yahoo）':c.divOk?(c.div.length?'已還原除權息':'這段期間沒有除權息'):'未還原除權息（股利資料抓不到）';if(S.K.evN)S.adj+=`，已調整 ${S.K.evN} 次減資／分割${S.K.evGuess?`（其中 ${S.K.evGuess} 次是從跳空推測的）`:''}`;S.stale=c.stale||'';
+  S.c=c;S.K=buildK(c);S.A=E.analyze(S.K);S.src=c.src;S.adj=c.yAdj?'已還原除權息（Yahoo）':c.divOk?(c.div.length?'已還原除權息':'這段期間沒有除權息'):'未還原除權息（股利資料抓不到）';if(S.K.evN)S.adj+=`，已調整 ${S.K.evN} 次減資／分割${S.K.evGuess?`（其中 ${S.K.evGuess} 次是從跳空推測的）`:''}`;S.stale=c.stale||'';
   const why=learnStale(s.id);if(why){$('prog').textContent=why+'，開始學習…';await doLearn(s.id,S.K,S.A,t=>$('prog').textContent=t)}if(isShort(s.id))try{await ensureProxy(t=>$('prog').textContent=t)}catch(e){}S.L=effL(s.id);
   $('prog').textContent='';judgeJournal(s.id,S.K);renderAll();updFavV(s.id);rtUpdate([s.id,...FAV.map(f=>f.code)])}
  catch(e){$('prog').textContent=e.message;$('prog').classList.add('err')}
  finally{S.busy=false;$('go').disabled=false}}
 
 // ---------- 畫面 ----------
-function renderAll(){renderHead();renderVerdict();renderPlan();renderChart();renderLearn();renderRp();renderPort();renderJournal();renderFav();renderCalc()}
+function renderAll(){renderHead();renderVerdict();renderProv();renderPlan();renderChart();renderLearn();renderRp();renderPort();renderJournal();renderFav();renderCalc()}
 function renderHead(){const K=S.K;if(!K)return;const n=K.c.length-1,c=K.raw[n],p=K.raw[n-1];$('nm').textContent=`${S.code} ${S.name}`;$('favBtn').hidden=false;const on=FAV.some(f=>f.code===S.code);$('favBtn').textContent=on?'★':'☆';$('favBtn').setAttribute('aria-label',on?'從我的最愛移除':'加入我的最愛');
  $('last').textContent=fmt(c);const ch=c-p;$('chg').textContent=`${ch>=0?'▲':'▼'} ${fmt(Math.abs(ch))} (${pct1(c/p-1)})`;$('chg').className=ch>0?'up':ch<0?'dn':'';$('last').className='big '+(ch>0?'up':ch<0?'dn':'');
  const lastD=K.t[n];let t=`資料到 ${ymd(lastD)} 收盤 · ${S.src} · ${S.adj}`;const now=new Date(),tw=new Date(now.getTime()+(now.getTimezoneOffset()+480)*6e4);const wd=tw.getDay(),hm=tw.getHours()*60+tw.getMinutes();if(wd>=1&&wd<=5&&hm>=14*60+30&&ymd(lastD)!==ymd(tw))t+=' · 今天的收盤資料可能還沒更新（通常傍晚），晚一點按「更新」。';if(S.stale)t+=` · 這次更新失敗（${S.stale}），用上次存的資料。`;const q=rtFor(S.code,K);if(q){const d=q.px-q.prev;$('last').textContent=fmt(q.px);$('chg').textContent=`${d>=0?'▲':'▼'} ${fmt(Math.abs(d))} (${pct1(q.px/q.prev-1)})`;$('chg').className=d>0?'up':d<0?'dn':'';$('last').className='big '+(d>0?'up':d<0?'dn':'');t=`${mktOpen()?'盤中':'今天'} ${q.time}${q.bid?'（還沒成交，用委買價）':''} · ${q.src} · 判斷和下單參考還是用 ${ymd(K.t[n])} 收盤的日 K，收盤後資料更新才會重新判斷`}$('src').textContent=t}

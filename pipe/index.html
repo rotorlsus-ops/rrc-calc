@@ -322,18 +322,30 @@ const MINSTRAIGHT={"1/8":23/32,"1/4":13/16,"3/8":15/16,"1/2":19/16,"1":1.5};
 const ANGS=[90,60,45,30,22.5,15];
 const DIRS={L:"왼쪽",R:"오른쪽",U:"위",D:"아래",F:"앞",B:"뒤"};
 if(!S.mb)S.mb={start:"",bends:[{a:90,d:"L",len:""}]};
+// 각 벤딩 직전에 튜브가 위·아래로 기울어 있는지 (앞·뒤를 보여 줄지)
+function vertBefore(bends){
+ const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a);return l<1e-9?null:mul(a,1/l)};
+ let d=[1,0,0],h=[1,0,0];const out=[];
+ bends.forEach(b=>{out.push(Math.abs(d[2])>0.05);
+  const Z=[0,0,1],left=crs(Z,h),w={L:left,R:mul(left,-1),U:Z,D:[0,0,-1],F:h,B:mul(h,-1)}[b.d]||left;
+  const u=nrm(add(w,mul(d,-dot(w,d))));if(u){const t=b.a*Math.PI/180;d=nrm(add(mul(d,Math.cos(t)),mul(u,Math.sin(t))))}
+  const hz=nrm([d[0],d[1],0]);if(hz)h=hz});
+ return out;
+}
 function drawBends(){
+ const VB=vertBefore(S.mb.bends);
  $("m_start").value=S.mb.start;$("m_stock").value=S.mb.stock||"";
  $("m_list").innerHTML=S.mb.bends.map((b,i)=>`<div class="bend">
   <div class="hd"><span>${i+1}번 벤딩</span>${S.mb.bends.length>1?`<button data-del="${i}">삭제</button>`:""}</div>
   <div class="row">
    <div><label>각도</label><select data-i="${i}" data-k="a">${ANGS.map(a=>`<option value="${a}"${+b.a===a?" selected":""}>${a}°</option>`).join("")}</select></div>
-   <div><label>꺾는 방향</label><select data-i="${i}" data-k="d">${Object.keys(DIRS).map(k=>`<option value="${k}"${b.d===k?" selected":""}>${DIRS[k]}</option>`).join("")}</select></div>
+   <div><label>꺾는 방향</label><select data-i="${i}" data-k="d">${Object.keys(DIRS).filter(k=>VB[i]||b.d===k||(k!=="F"&&k!=="B")).map(k=>`<option value="${k}"${b.d===k?" selected":""}>${DIRS[k]}</option>`).join("")}</select></div>
   </div>
   <label>${i+1}번 꼭짓점 ~ ${i===S.mb.bends.length-1?"튜브 끝":(i+2)+"번 꼭짓점"} <span class="uL">${S.unit==="in"?"(inch)":"(mm)"}</span></label>
   <input type="text" inputmode="decimal" data-i="${i}" data-k="len" value="${b.len}" placeholder="예: 150">
  </div>`).join("");
- $("m_list").querySelectorAll("[data-k]").forEach(e=>{const h=()=>{S.mb.bends[+e.dataset.i][e.dataset.k]=e.value;save();calcBend()};e.oninput=h;e.onchange=h});
+ $("m_list").querySelectorAll("[data-k]").forEach(e=>{const h=()=>{S.mb.bends[+e.dataset.i][e.dataset.k]=e.value;save();calcBend()};e.oninput=h;e.onchange=e.dataset.k==="len"?h:()=>{h();setTimeout(drawBends,0)}});
  $("m_list").querySelectorAll("[data-del]").forEach(e=>e.onclick=()=>{S.mb.bends.splice(+e.dataset.del,1);save();drawBends();calcBend()});
 }
 $("m_start").addEventListener("input",()=>{S.mb.start=$("m_start").value;save()});
@@ -377,7 +389,7 @@ function calcMulti(size,R,G,r,svg){
   }
  }
  out+=warn.map(w=>`<div class="warn">⚠ ${w}</div>`).join("");
- out+=`<div class="note">다음 마킹 = 이전 마킹 + 다음 길이 − 이전 벤딩 게인 (Swagelok 게인 방식). 90°가 아닌 각도의 게인은 설정의 90° 게인을 각도에 맞게 비례해서 계산했어요. 방향(왼쪽·오른쪽·위·아래)은 그림에만 쓰이고, 마킹 위치는 방향과 상관없이 같아요. 왼쪽·오른쪽은 튜브가 가는 방향 기준, 앞·뒤는 수평으로 가던 방향 기준이에요.</div>`;
+ out+=`<div class="note">다음 마킹 = 이전 마킹 + 다음 길이 − 이전 벤딩 게인 (Swagelok 게인 방식). 90°가 아닌 각도의 게인은 설정의 90° 게인을 각도에 맞게 비례해서 계산했어요. 방향(왼쪽·오른쪽·위·아래)은 그림에만 쓰이고, 마킹 위치는 방향과 상관없이 같아요. 왼쪽·오른쪽은 튜브가 가는 방향 기준, 앞·뒤는 튜브가 위·아래로 서 있을 때만 목록에 나오고, 처음 가던 쪽이 앞이에요.</div>`;
  r.innerHTML=out;
  // ===== 3D 모델 =====
  const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];

@@ -145,7 +145,7 @@ async function rtUpdate(codes,force){codes=[...new Set(codes.filter(Boolean))];i
  try{let got=null;const all=[['c',rtCny],['m',rtMis],['y',rtYahoo]];const order=all.filter(x=>x[0]===rtSrc).concat(all.filter(x=>x[0]!==rtSrc));for(const[k,f]of order){try{got=await f(codes);rtSrc=k;break}catch(e){}}
   if(got){for(const c of Object.keys(got))RT[c]=Object.assign(got[c],{at:Date.now()});renderHead();renderFavBar();renderProv();renderChart()}}finally{rtBusy=false}}
 function rtFor(code,K){const q=RT[code];if(!q||!K)return null;if(q.day!==twDay())return null;if(ymd(K.t[K.t.length-1])>=q.day)return null;return q}
-setInterval(async()=>{if(document.hidden||!mktOpen())return;await rtUpdate([S.code,...FAV.map(f=>f.code)]);refreshJ()},60000);
+let jWait=0;setInterval(async()=>{if(document.hidden)return;if(!mktOpen()){if(JM==='m15'&&S.J&&S.J.err&&S.J.code===S.code&&Date.now()-jWait>5*6e4){jWait=Date.now();refreshJ()}return}await rtUpdate([S.code,...FAV.map(f=>f.code)]);refreshJ()},60000);
 
 // 盤中暫定判斷：把現在價格當作今天收盤，用同樣學到的條件算一次（不是正式判斷）
 function provVerdict(){const q=rtFor(S.code,S.K);if(!q||!S.c||!S.c.rows||!S.L)return null;const d=q.day.replace(/\//g,'-');const R=S.c.rows;if(R[R.length-1][0]>=d)return null;
@@ -261,10 +261,17 @@ const M15=15*6e4,TWO=8*36e5;
 const twP=t=>{const d=new Date(t+TWO);return{day:d.toISOString().slice(0,10),hm:d.getUTCHours()*60+d.getUTCMinutes(),wd:d.getUTCDay()}};
 const hhmm=t=>{const p=twP(t);return String(Math.floor(p.hm/60)).padStart(2,'0')+':'+String(p.hm%60).padStart(2,'0')};
 async function y15(code,range){const syms=code==='^TWII'?['%5ETWII']:(()=>{const s=LIST.find(y=>y.id===code);return(s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO']).map(f=>code+f)})();let err;
- for(const sy of syms){try{const j=await xjson(`https://query1.finance.yahoo.com/v8/finance/chart/${sy}?interval=15m&range=${range}&_=${Date.now()}`,15000);const q=j.chart.result[0],ts=q.timestamp||[],Q=q.indicators.quote[0];const m=new Map();
+ for(const sy of syms){try{const j=await xjson(`https://query1.finance.yahoo.com/v8/finance/chart/${sy}?interval=15m&${typeof range==='string'?'range='+range:'period1='+range.p1+'&period2='+range.p2}&_=${Date.now()}`,15000);const q=j.chart.result[0],ts=q.timestamp||[],Q=q.indicators.quote[0];const m=new Map();
   for(let i=0;i<ts.length;i++){if(!(Q.close[i]>0&&Q.open[i]>0&&Q.high[i]>0&&Q.low[i]>0))continue;const t=Math.floor(ts[i]*1000/M15)*M15;const p=twP(t);if(p.wd===0||p.wd===6||p.hm<9*60||p.hm>13*60+30)continue;m.set(t,[t,Q.open[i],Q.high[i],Q.low[i],Q.close[i],Q.volume[i]||0])}
   const B=[...m.values()].sort((a,b)=>a[0]-b[0]);if(!B.length)throw new Error('沒有資料');return B}catch(e){err=e}}
  throw err||new Error('抓不到')}
+// Yahoo 兩個月的 15 分 K 拆成 10 天一段：轉接站時好時壞，小段比較容易成功，抓到的段落存起來，下次只補缺的
+async function yHist(code){let st=null;try{st=await IDB.get('yh_'+code)}catch(e){}st=st&&st.done?st:{bars:[],done:{}};const D=864e5,now=Date.now(),d0=Date.parse(twDay().replace(/\//g,'-')+'T00:00:00+08:00');
+ const k0=Math.floor((now-58*D)/(10*D)),k1=Math.floor(now/(10*D)),W=[];for(let k=k1;k>=k0;k--){const a=Math.max(k*10*D,now-59*D),b=Math.min((k+1)*10*D,now);W.push({k,a,b,end:Math.min(b,d0)})}
+ const miss=W.filter(w=>!(st.done[w.k]>w.end));const m=new Map(st.bars.map(b=>[b[0],b]));let err=null,got=0;
+ for(const w of miss.slice(0,3)){try{const B=await y15(code,{p1:Math.floor(w.a/1000),p2:Math.floor(w.b/1000)});for(const b of B)m.set(b[0],b);st.done[w.k]=Date.now();got++}catch(e){err=e;break}}
+ st.bars=[...m.values()].sort((a,b)=>a[0]-b[0]).filter(b=>b[0]>=now-62*D);for(const k in st.done)if(+k<k0)delete st.done[k];if(got)try{await IDB.set('yh_'+code,st)}catch(e){}
+ if(!got&&err&&!st.bars.length)throw err;return{bars:st.bars,complete:miss.length-got<=0,left:Math.max(0,miss.length-got),of:W.length}}
 // ---------- 鉅亨網（cnyes）15 分 K：手機可以直接抓（不用轉接站），也拿來當盤中即時價 ----------
 const CNY='https://ws.api.cnyes.com/ws/api/v1/charting/history';
 const cnySyms=code=>{if(code==='^TWII'||code==='t00')return['TWS:TSE01:INDEX'];const s=LIST.find(y=>y.id===code);return s&&s.t==='tpex'?[`TWO:${code}:STOCK`,`TWS:${code}:STOCK`,`TWG:${code}:STOCK`]:[`TWS:${code}:STOCK`,`TWO:${code}:STOCK`]};
@@ -307,7 +314,7 @@ async function get15(code,force){let c=J15M[code]||await IDB.get('k15_'+code);co
  if(has&&!force&&Date.now()-c.at<(mktOpen()?50e3:10*6e4))return c.bars;
  const m=new Map(has?c.bars.map(b=>[b[0],b]):[]);const errs=[];let full=c&&c.full||0,src=c&&c.src||'',hTry=c&&c.hTry||0;
  // 兩個月的歷史：鉅亨只給今天，所以歷史從 Yahoo（走轉接站）抓，一天抓一次；抓不到 30 分鐘後再試
- const needH=!full||Date.now()-full>20*36e5;if(needH&&(force||Date.now()-hTry>30*6e4)){hTry=Date.now();try{const Y=await y15(code,'60d');for(const b of Y)m.set(b[0],b);full=Date.now();src='Yahoo'}catch(e){errs.push('Yahoo 歷史：'+(e.message||e))}}
+ const needH=!full||Date.now()-full>20*36e5;if(needH&&(force||Date.now()-hTry>5*6e4)){hTry=Date.now();try{const Y=await yHist(code);for(const b of Y.bars)m.set(b[0],b);if(Y.complete)full=Date.now();else errs.push(`Yahoo 歷史：還差 ${Y.left}/${Y.of} 段`);if(Y.bars.length)src='Yahoo'}catch(e){errs.push('Yahoo 歷史：'+(e.message||e))}}
  // 最近的 K：先鉅亨（手機可以直接抓），不行再 Yahoo 5 天
  try{const C=await c15(code,5);const f=await volFix(code,C);if(f===1000)C.forEach(b=>b[5]*=1000);
   if(!full&&m.size<1200){try{const H=await cnyBack(code);if(H&&H.length){const g=f===1000?1000:1;for(const b of H)if(!m.has(b[0]))m.set(b[0],[b[0],b[1],b[2],b[3],b[4],b[5]*g])}}catch(e){}}
@@ -321,7 +328,7 @@ function build15(code,bars,ix){const now=Date.now(),B=bars.filter(b=>b[0]+M15<=n
  if(ix&&ix.length){const m=new Map(ix.map(b=>[b[0],b[4]]));K.mk=K.t.map(t=>m.has(t)?m.get(t):null)}return K}
 const learn15Stale=(code,L)=>!L||L.v!==E.ENGINE_V||L.day!==twDay()||(L.costCfg&&(L.costCfg.disc!==costCfg(code).disc||L.costCfg.slip!==costCfg(code).slip));
 async function loadJ(code,msg,opt){opt=opt||{};msg&&msg('讀取 15 分 K…');const bars=await get15(code,opt.force);let ix=null;try{ix=await get15('^TWII',opt.force)}catch(e){}
- const K=build15(code,bars,ix);if(K.c.length<600){throw new Error(`15 分 K 只有 ${K.c.length} 根，學習要 600 根，大約 30 個交易日`)}const A=E.analyze(K);const key='m15:'+code;let L=LEARN[key];
+ const K=build15(code,bars,ix);if(K.c.length<600){const e2=J15M[code]&&J15M[code].err;throw new Error(`15 分 K 只有 ${K.c.length} 根，學習要 600 根，大約 30 個交易日${e2&&/還差/.test(e2)?'；'+e2.match(/Yahoo 歷史：還差[^；]*/)[0]:''}`)}const A=E.analyze(K);const key='m15:'+code;let L=LEARN[key];
  if(!opt.noLearn&&learn15Stale(code,L)){msg&&msg('15 分 K 學習中…（約 1~3 秒）');await sleep(40);L=E.learn(K,{A,cost:costCfg(code)});L.day=twDay();L.tf='m15';LEARN[key]=L;saveLearn()}
  return{code,K,A,L,bars,ix:!!ix}}
 // 15 分 K 模式：把判斷／下單參考／學習畫面暫時換成 15 分 K 的資料
@@ -332,9 +339,9 @@ function tfApply(){if(!jOn())return;try{for(const id of['verdict','odds','ind','
 // 往後數 n 根 15 分 K（9:00~13:15 開始的 18 根，跳過週末）
 function add15(t,n){let x=t,k=0;while(k<n){x+=M15;const p=twP(x);if(p.wd===0||p.wd===6||p.hm<9*60||p.hm>13*60+15)continue;k++}return x}
 function renderJM(){const box=$('jmBar');if(!box)return;box.textContent='';const r=el('div','row');r.append(el('span','note','判斷用：'));for(const[m,t]of[['m15','15 分 K'],['d','日 K']]){const b=el('button','btn sm '+(JM===m?'acc':'ghost'),t);b.type='button';b.onclick=()=>setJM(m);r.append(b)}box.append(r);
- if(JM==='m15'&&S.code){if(S.J&&S.J.err&&S.J.code===S.code)box.append(el('p','err',`15 分 K 現在不能判斷（${S.J.err}）。下面先用日 K 判斷，圖和盤中價格照樣即時更新。App 每天會把鉅亨的 15 分 K 存起來，Yahoo 抓得到時也會補兩個月，夠了就自動改用 15 分 K。`));else if(jOn()){const K=S.J.K,n=K.c.length-1;box.append(el('p','note',`用最近大約兩個月的 15 分 K（${(J15M[S.code]&&J15M[S.code].src)||'Yahoo'}，可能延遲一兩分鐘）。最後一根收完的是 ${ymd(K.t[n])} ${hhmm(K.t[n])}，${mktOpen()?'盤中每分鐘更新，每收完一根就重新判斷':'收盤了，明天開盤後繼續'}。`))}}}
+ if(JM==='m15'&&S.code){if(S.J&&S.J.err&&S.J.code===S.code)box.append(el('p','err',`15 分 K 現在不能判斷（${S.J.err}）。下面先用日 K 判斷，圖和盤中價格照樣即時更新。App 每天會把鉅亨的 15 分 K 存起來，也會每 5 分鐘試著從 Yahoo 一段一段補兩個月（轉接站時好時壞），夠了就自動改用 15 分 K。`));else if(jOn()){const K=S.J.K,n=K.c.length-1;box.append(el('p','note',`用最近大約兩個月的 15 分 K（${(J15M[S.code]&&J15M[S.code].src)||'Yahoo'}，可能延遲一兩分鐘）。最後一根收完的是 ${ymd(K.t[n])} ${hhmm(K.t[n])}，${mktOpen()?'盤中每分鐘更新，每收完一根就重新判斷':'收盤了，明天開盤後繼續'}。`))}}}
 async function setJM(m){if(JM===m||S.busy)return;JM=m;LS.set('judgeMode',m);if(m==='m15'&&S.code&&!jOn()){S.busy=true;try{S.J=await loadJ(S.code,t=>$('prog').textContent=t)}catch(e){S.J={code:S.code,err:e.message||String(e)}}finally{S.busy=false;$('prog').textContent=''}}renderAll();updFavV(S.code)}
-let jBusy=false;async function refreshJ(){if(JM!=='m15'||!S.code||S.busy||jBusy)return;jBusy=true;const code=S.code;try{const old=jOn()?S.J.K.c.length:0,pk=S.v&&S.v.kind;const J=await loadJ(code,null,{noLearn:!!LEARN['m15:'+code]});if(S.code!==code)return;S.J=J;
+let jBusy=false;async function refreshJ(){if(JM!=='m15'||!S.code||S.busy||jBusy)return;jBusy=true;const code=S.code;try{const old=jOn()?S.J.K.c.length:0,pk=S.v&&S.v.kind;const wasErr=!!(S.J&&S.J.err);const J=await loadJ(code,null,{noLearn:!!LEARN['m15:'+code]});if(S.code!==code)return;S.J=J;if(wasErr){renderAll();updFavV(code);return}
  if(J.K.c.length!==old){inJ(renderVerdict);inJ(renderPlan);inJ(renderLearn);tfApply();renderJM();updFavV(code);if(S.v&&S.v.kind==='buy'&&pk!=='buy')toast(`${code} 15 分 K 出現買進訊號`)}renderHead();renderChart()}catch(e){}finally{jBusy=false}}
 function chartData(){const K=S.K,A=S.A;const n=Math.min(100,K.c.length),s=K.c.length-n;const D={t:K.t.slice(s),o:K.o.slice(s),h:K.h.slice(s),l:K.l.slice(s),c:K.c.slice(s),v:K.v.slice(s),m1:A.ma20.slice(s),m2:A.ma60.slice(s),live:false};
  const q=rtFor(S.code,K);if(q){const o=q.o||q.px;D.t.push(Date.now());D.o.push(o);D.h.push(Math.max(q.h||q.px,q.px,o));D.l.push(Math.min(q.l||q.px,q.px,o));D.c.push(q.px);D.v.push(q.vol||0);

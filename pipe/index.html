@@ -130,6 +130,9 @@ svg{width:100%;height:auto;margin-top:8px}
   <div class="res" id="b_res"></div>
   <div id="b_bar" style="display:none"><div class="sub" style="margin-top:12px">곧은 튜브에 마킹할 곳</div><svg id="b_svg2" viewBox="0 0 320 142"></svg></div>
   <svg id="b_svg" viewBox="0 0 320 160"></svg>
+  <div id="b_3d" style="display:none"><div class="sub" style="margin-top:12px">완성 모양 (3D) — 손가락으로 끌어서 돌려 보세요</div>
+   <canvas id="b_cv" style="width:100%;height:320px;touch-action:none;display:block;margin-top:6px;background:#0b1419;border-radius:12px"></canvas>
+   <div class="seg" id="b_views" style="margin-top:8px"><button data-v="iso" class="on">3D</button><button data-v="top">위에서</button><button data-v="front">앞에서</button><button data-v="side">옆에서</button></div></div>
  </div>
  <div class="note">마킹은 튜브 둘레 360°로 표시하세요. 스프링백 때문에 1~3° 더 꺾어야 할 수 있어요(Swagelok 벤더 매뉴얼). 반경·게인 값은 [설정]에서 고칠 수 있어요.</div>
 </section>
@@ -217,6 +220,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
  document.querySelectorAll("section").forEach(x=>x.classList.toggle("on",x.id===b.dataset.t));
  if(b.dataset.t==="set")drawSet();
+ if(typeof draw3d==="function")draw3d();
 });
 function setUnit(u){S.unit=u;save();if(typeof drawBends==="function")drawBends();document.querySelectorAll(".unit button").forEach(x=>x.classList.toggle("on",x.dataset.u===u));
  document.querySelectorAll(".uL").forEach(x=>x.textContent=u==="in"?"(inch)":"(mm)");calcAll()}
@@ -263,7 +267,7 @@ document.querySelectorAll("#b_ang button").forEach(b=>b.onclick=()=>{bAng=+b.dat
 function calcBend(){
  const size=$("b_size").value,bd=S.bend[size]||{},R=bd.r,G=bd.g;
  $("b_info").textContent=`벤딩 반경 ${R?R.toFixed(1)+" mm":"없음"} · 90° 게인 ${G?G.toFixed(1)+" mm":"없음"}`;
- const r=$("b_res"),svg=$("b_svg");svg.innerHTML="";$("b_bar").style.display=bMode==="multi"?"":"none";$("b_svg2").innerHTML="";
+ const r=$("b_res"),svg=$("b_svg");svg.innerHTML="";$("b_bar").style.display=bMode==="multi"?"":"none";$("b_3d").style.display=bMode==="multi"?"":"none";svg.style.display=bMode==="multi"?"none":"";$("b_svg2").innerHTML="";
  if(bMode==="multi"){calcMulti(size,R,G,r,svg);return}
  if(bMode==="off"){
   const H=lenIn("b_h");
@@ -316,6 +320,7 @@ function calcBend(){
 // 스웨즈락 피팅에 필요한 최소 곧은 길이 (Swagelok 설치 가이드, inch)
 const MINSTRAIGHT={"1/8":23/32,"1/4":13/16,"3/8":15/16,"1/2":19/16,"1":1.5};
 const ANGS=[90,60,45,30,22.5,15];
+const DIRS={L:"왼쪽",R:"오른쪽",U:"위",D:"아래",F:"앞",B:"뒤"};
 if(!S.mb)S.mb={start:"",bends:[{a:90,d:"L",len:""}]};
 function drawBends(){
  $("m_start").value=S.mb.start;$("m_stock").value=S.mb.stock||"";
@@ -323,7 +328,7 @@ function drawBends(){
   <div class="hd"><span>${i+1}번 벤딩</span>${S.mb.bends.length>1?`<button data-del="${i}">삭제</button>`:""}</div>
   <div class="row">
    <div><label>각도</label><select data-i="${i}" data-k="a">${ANGS.map(a=>`<option value="${a}"${+b.a===a?" selected":""}>${a}°</option>`).join("")}</select></div>
-   <div><label>꺾는 방향</label><select data-i="${i}" data-k="d"><option value="L"${b.d==="L"?" selected":""}>왼쪽</option><option value="R"${b.d==="R"?" selected":""}>오른쪽</option></select></div>
+   <div><label>꺾는 방향</label><select data-i="${i}" data-k="d">${Object.keys(DIRS).map(k=>`<option value="${k}"${b.d===k?" selected":""}>${DIRS[k]}</option>`).join("")}</select></div>
   </div>
   <label>${i+1}번 꼭짓점 ~ ${i===S.mb.bends.length-1?"튜브 끝":(i+2)+"번 꼭짓점"} <span class="uL">${S.unit==="in"?"(inch)":"(mm)"}</span></label>
   <input type="text" inputmode="decimal" data-i="${i}" data-k="len" value="${b.len}" placeholder="예: 150">
@@ -348,7 +353,7 @@ function calcMulti(size,R,G,r,svg){
  const n=B.length,gains=B.map(b=>gainFor(b.a,R,G)),T=B.map(b=>R?R*Math.tan(b.a*Math.PI/360):0);
  let marks=[L0],warn=[];
  for(let i=1;i<n;i++){if(isNaN(B[i-1].len))break;marks.push(marks[i-1]+B[i-1].len-gains[i-1])}
- let rows=marks.map((m,i)=>`<tr><td>${i+1}번 마킹 <span class="sub">(${B[i].a}°, ${B[i].d==="L"?"왼쪽":"오른쪽"})</span></td><td>${fmt(m)}</td></tr>`).join("");
+ let rows=marks.map((m,i)=>`<tr><td>${i+1}번 마킹 <span class="sub">(${B[i].a}°, ${DIRS[B[i].d]||"왼쪽"})</span></td><td>${fmt(m)}</td></tr>`).join("");
  let out=`<div class="sub">튜브 끝에서 각 마킹까지 (벤더 각도 표시에 맞춤)</div><table class="mk">${rows}</table>`;
  const allLen=B.every(b=>!isNaN(b.len));
  if(allLen){
@@ -372,32 +377,34 @@ function calcMulti(size,R,G,r,svg){
   }
  }
  out+=warn.map(w=>`<div class="warn">⚠ ${w}</div>`).join("");
- out+=`<div class="note">다음 마킹 = 이전 마킹 + 다음 길이 − 이전 벤딩 게인 (Swagelok 게인 방식). 90°가 아닌 각도의 게인은 설정의 90° 게인을 각도에 맞게 비례해서 계산했어요. 다른 면으로 돌려서 꺾어도 마킹 위치는 같아요.</div>`;
+ out+=`<div class="note">다음 마킹 = 이전 마킹 + 다음 길이 − 이전 벤딩 게인 (Swagelok 게인 방식). 90°가 아닌 각도의 게인은 설정의 90° 게인을 각도에 맞게 비례해서 계산했어요. 방향(왼쪽·오른쪽·위·아래)은 그림에만 쓰이고, 마킹 위치는 방향과 상관없이 같아요. 왼쪽·오른쪽은 튜브가 가는 방향 기준, 앞·뒤는 수평으로 가던 방향 기준이에요.</div>`;
  r.innerHTML=out;
- let pts=[[0,0]],dir=0;
- const segs=[L0,...B.map(b=>isNaN(b.len)?L0*0.8:b.len)];
- pts.push([segs[0],0]);
- B.forEach((b,i)=>{dir+=(b.d==="L"?-1:1)*b.a*Math.PI/180;const p=pts[pts.length-1];pts.push([p[0]+segs[i+1]*Math.cos(dir),p[1]+segs[i+1]*Math.sin(dir)])});
- const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),mx=Math.min(...xs),Mx=Math.max(...xs),my=Math.min(...ys),My=Math.max(...ys);
- const VW=320,VH=230,PAD=48;
- const sc=Math.min((VW-2*PAD)/((Mx-mx)||1),(VH-2*PAD)/((My-my)||1)),ox=PAD+((VW-2*PAD)-(Mx-mx)*sc)/2,oy=PAD+((VH-2*PAD)-(My-my)*sc)/2;
- const P=pts.map(p=>[ox+(p[0]-mx)*sc,oy+(p[1]-my)*sc]);
- const cx=P.reduce((a,p)=>a+p[0],0)/P.length,cy=P.reduce((a,p)=>a+p[1],0)/P.length;
- const away=(p,d)=>{let vx=p[0]-cx,vy=p[1]-cy,l=Math.hypot(vx,vy)||1;return [p[0]+vx/l*d,p[1]+vy/l*d,vx]};
- svg.setAttribute("viewBox",`0 0 ${VW} ${VH}`);
- let h=`<polyline points="${P.map(p=>p.join(",")).join(" ")}" fill="none" stroke="#3fc1c9" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
- // 구간 길이 (도면 치수)
- const segV=[L0,...B.map(b=>b.len)];
- for(let i=0;i<P.length-1;i++){if(isNaN(segV[i]))continue;const a=P[i],b=P[i+1],mxp=(a[0]+b[0])/2,myp=(a[1]+b[1])/2;let nx=-(b[1]-a[1]),ny=b[0]-a[0],l=Math.hypot(nx,ny)||1;
-  if((mxp+nx/l-cx)*nx+(myp+ny/l-cy)*ny<0){nx=-nx;ny=-ny}
-  if(Math.hypot(b[0]-a[0],b[1]-a[1])>=45)h+=TX(mxp+nx/l*13,myp+ny/l*13+4,n1(segV[i]),"#8fa7b2","middle",11,600)}
- h+=`<circle cx="${P[0][0]}" cy="${P[0][1]}" r="5" fill="#8fa7b2"/>`;
- {const q=away(P[0],18);h+=TX(q[0],q[1]+4,"시작","#8fa7b2")}
- const endP=P[P.length-1];{const q=away(endP,18);h+=TX(q[0],q[1]+4,"끝","#8fa7b2")}
- P.slice(1,-1).forEach((p,i)=>{h+=`<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="#ffd166"/>`;
-  const q=away(p,20),anc=Math.abs(q[2])<8?"middle":(q[2]>0?"start":"end");
-  h+=TX(q[0],q[1]+4,marks[i]!==undefined?`${"①②③④⑤⑥⑦⑧⑨⑩"[i]||(i+1)+"번"} ${n1(marks[i])}`:`${i+1}번`,"#ffd166",anc,12,800)});
- svg.innerHTML=h;
+ // ===== 3D 모델 =====
+ const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a);return l<1e-9?null:mul(a,1/l)};
+ const segs=[L0,...B.map(b=>isNaN(b.len)?Math.max(L0*0.8,50):b.len)];
+ let d=[1,0,0],h=[1,0,0],V=[[0,0,0],[L0,0,0]],dirs=[d],bad=[];
+ B.forEach((b,i)=>{
+  const Z=[0,0,1],left=crs(Z,h);
+  const w={L:left,R:mul(left,-1),U:Z,D:[0,0,-1],F:h,B:mul(h,-1)}[b.d]||left;
+  const u=nrm(add(w,mul(d,-dot(w,d))));
+  if(!u){bad.push(i+1)}else{const t=b.a*Math.PI/180;d=nrm(add(mul(d,Math.cos(t)),mul(u,Math.sin(t))))}
+  const hz=nrm([d[0],d[1],0]);if(hz)h=hz;
+  dirs.push(d);V.push(add(V[V.length-1],mul(d,segs[i+1])));
+ });
+ if(bad.length)r.insertAdjacentHTML("beforeend",`<div class="warn">⚠ ${bad.join(", ")}번 벤딩: 지금 튜브가 가는 방향과 같은 쪽이라 그 방향으로는 꺾을 수 없어요. 다른 방향을 고르세요.</div>`);
+ // 실제 벤딩 반경으로 둥글게 이은 중심선
+ const C=[V[0]];
+ for(let i=1;i<V.length-1;i++){
+  const din=dirs[i-1],dout=dirs[i],th=Math.acos(Math.max(-1,Math.min(1,dot(din,dout))));
+  const np=nrm(add(dout,mul(din,-dot(dout,din))));
+  if(!R||!np||th<1e-6){C.push(V[i]);continue}
+  const T=R*Math.tan(th/2),c0=add(V[i],add(mul(din,-T),mul(np,R)));
+  for(let k=0;k<=10;k++){const f=th*k/10;C.push(add(c0,add(mul(np,-R*Math.cos(f)),mul(din,R*Math.sin(f)))))}
+ }
+ C.push(V[V.length-1]);
+ M3={C,V,marks,segV:[L0,...B.map(b=>b.len)]};
+ svg.innerHTML="";draw3d();
  // 곧은 튜브 그림: 튜브 끝에서 각 마킹까지
  const cut=allLen?L0+B.reduce((a,b)=>a+b.len,0)-gains.reduce((a,g)=>a+g,0):null;
  const stock=toMM(S.mb.stock),len=Math.max(...[cut,isNaN(stock)?null:stock,marks[marks.length-1]*1.08].filter(v=>v));
@@ -413,6 +420,59 @@ function calcMulti(size,R,G,r,svg){
   g+=TX(x,up?yb-34:yb+32,"①②③④⑤⑥⑦⑧⑨⑩"[i]||(i+1)+"번","#ffd166",anc,13,800)+TX(x,up?yb-19:yb+47,n1(m),"#e8f1f4",anc,12,800)});
  $("b_svg2").innerHTML=g;
 }
+
+// ===== 3D 그림 그리기 (손가락으로 돌리기) =====
+let M3=null,VIEW={yaw:-35,pitch:30};
+const VIEWS={iso:{yaw:-35,pitch:30},top:{yaw:0,pitch:90},front:{yaw:0,pitch:0},side:{yaw:90,pitch:0}};
+function draw3d(){
+ const cv=$("b_cv");if(!cv||!M3||cv.offsetParent===null)return;
+ const dpr=window.devicePixelRatio||1,W=cv.clientWidth||320,H=cv.clientHeight||300;
+ cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+ const ya=VIEW.yaw*Math.PI/180,pa=VIEW.pitch*Math.PI/180;
+ const prj=p=>{const x1=p[0]*Math.cos(ya)-p[1]*Math.sin(ya),y1=p[0]*Math.sin(ya)+p[1]*Math.cos(ya);
+  const y2=y1*Math.cos(pa)-p[2]*Math.sin(pa),z2=y1*Math.sin(pa)+p[2]*Math.cos(pa);return [x1,-z2,y2]};
+ const all=M3.C.map(prj);
+ const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),mx=Math.min(...xs),Mx=Math.max(...xs),my=Math.min(...ys),My=Math.max(...ys);
+ const PAD=46,sc=Math.min((W-2*PAD)/((Mx-mx)||1),(H-2*PAD)/((My-my)||1));
+ const S2=p=>{const q=prj(p);return [PAD+(W-2*PAD-(Mx-mx)*sc)/2+(q[0]-mx)*sc,PAD+(H-2*PAD-(My-my)*sc)/2+(q[1]-my)*sc,q[2]]};
+ // 바닥 그림자
+ const zmin=Math.min(...M3.C.map(p=>p[2]));
+ if(VIEW.pitch>5&&VIEW.pitch<85){g.strokeStyle="rgba(143,167,178,.18)";g.lineWidth=6;g.lineCap="round";g.beginPath();
+  M3.C.forEach((p,i)=>{const s=S2([p[0],p[1],zmin]);i?g.lineTo(s[0],s[1]):g.moveTo(s[0],s[1])});g.stroke()}
+ // 튜브: 먼 곳부터
+ const P=M3.C.map(S2),zs=P.map(p=>p[2]),zlo=Math.min(...zs),zhi=Math.max(...zs);
+ const seg=[];for(let i=0;i<P.length-1;i++)seg.push([P[i],P[i+1],(P[i][2]+P[i+1][2])/2]);
+ seg.sort((a,b)=>b[2]-a[2]);
+ seg.forEach(([a,b,z])=>{const k=zhi-zlo>1e-6?(z-zlo)/(zhi-zlo):0;
+  g.lineCap="round";g.strokeStyle="#0b1419";g.lineWidth=11;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+  g.strokeStyle=`rgb(${Math.round(63-30*k)},${Math.round(193-70*k)},${Math.round(201-60*k)})`;g.lineWidth=8;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()});
+ const lab=(x,y,t,c,fs=12)=>{g.font=`800 ${fs}px system-ui,sans-serif`;g.textAlign="center";g.lineWidth=4;g.strokeStyle="#17262e";g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y)};
+ // 구간 길이
+ const Vs=M3.V.map(S2),cx=Vs.reduce((a,p)=>a+p[0],0)/Vs.length,cy=Vs.reduce((a,p)=>a+p[1],0)/Vs.length;
+ const away=(p,d)=>{let vx=p[0]-cx,vy=p[1]-cy,l=Math.hypot(vx,vy)||1;return [p[0]+vx/l*d,p[1]+vy/l*d+4]};
+ for(let i=0;i<Vs.length-1;i++){const v=M3.segV[i];if(isNaN(v))continue;const a=Vs[i],b=Vs[i+1];if(Math.hypot(b[0]-a[0],b[1]-a[1])<45)continue;
+  const mx2=(a[0]+b[0])/2,my2=(a[1]+b[1])/2,l=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/l,ny=(b[0]-a[0])/l;
+  const cand=[[mx2+nx*14,my2+ny*14+4],[mx2-nx*14,my2-ny*14+4]],busy=Vs.slice(1,-1).map(p=>away(p,24));
+  const far=q=>Math.min(...busy.map(z=>Math.hypot(z[0]-q[0],z[1]-q[1])),999);const q=far(cand[0])>=far(cand[1])?cand[0]:cand[1];
+  if(far(q)>26)lab(q[0],q[1],n1(v),"#8fa7b2",11)}
+ const s0=Vs[0];g.fillStyle="#8fa7b2";g.beginPath();g.arc(s0[0],s0[1],5,0,7);g.fill();{const q=away(s0,20);lab(q[0],q[1],"시작","#8fa7b2")}
+ {const e=Vs[Vs.length-1],q=away(e,20);lab(q[0],q[1],"끝","#8fa7b2")}
+ Vs.slice(1,-1).forEach((p,i)=>{g.fillStyle="#ffd166";g.beginPath();g.arc(p[0],p[1],6,0,7);g.fill();
+  const q=away(p,24),m=M3.marks[i];lab(q[0],q[1],("①②③④⑤⑥⑦⑧⑨⑩"[i]||(i+1)+"번")+(m!==undefined?" "+n1(m):""),"#ffd166",13)});
+ // 방향 표시 (작은 축)
+ const o=[30,H-22],ax=(v,t,c)=>{const a=prj([0,0,0]),b=prj(v),dx=b[0]-a[0],dy=b[1]-a[1];g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(o[0],o[1]);g.lineTo(o[0]+dx*18,o[1]+dy*18);g.stroke();
+  if(Math.hypot(dx,dy)>.3)lab(o[0]+dx*26,o[1]+dy*26+4,t,c,10)};
+ ax([1,0,0],"앞","#8fa7b2");ax([0,1,0],"왼","#8fa7b2");ax([0,0,1],"위","#ffd166");
+}
+(function(){
+ const cv=$("b_cv");let drag=null;
+ cv.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY,VIEW.yaw,VIEW.pitch];cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener("pointermove",e=>{if(!drag)return;VIEW.yaw=drag[2]-(e.clientX-drag[0])*0.6;VIEW.pitch=Math.max(-10,Math.min(90,drag[3]+(e.clientY-drag[1])*0.5));draw3d()});
+ const end=()=>drag=null;cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
+ document.querySelectorAll("#b_views button").forEach(b=>b.onclick=()=>{VIEW={...VIEWS[b.dataset.v]};
+  document.querySelectorAll("#b_views button").forEach(x=>x.classList.toggle("on",x===b));draw3d()});
+ window.addEventListener("resize",draw3d);
+})();
 
 // ===== 단위 변환 =====
 const LU={in:IN,mm:1,cm:10,m:1000,ft:304.8};

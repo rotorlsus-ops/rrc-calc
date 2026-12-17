@@ -118,13 +118,32 @@ async function loadItems(codes,msg){const out=[];let k=0;for(const code of codes
 async function doPool(items,msg){if(items.length<2)throw new Error('我的最愛至少要 2 檔才能一起學');msg&&msg(`${items.length} 檔一起學習中…（大約 ${Math.ceil(items.length*3)} 秒，請保持畫面開著）`);await sleep(40);const L=E.learnPool(items,{cost:costCfg('')});L.key=favKey();LEARN['@pool']=L;saveLearn();return L}
 async function doLearn(code,K,A,msg){msg&&msg('學習中…（約 1~5 秒，請保持畫面開著）');await sleep(40);const L=E.learn(K,{A,cost:costCfg(code)});LEARN[code]=L;saveLearn();return L}
 
+
+// ---------- 盤中即時價（只顯示，判斷還是用收盤的日 K） ----------
+const RT={};let rtSrc='';
+const twNow=()=>{const n=new Date();return new Date(n.getTime()+(n.getTimezoneOffset()+480)*6e4)};
+const twDay=()=>{const t=twNow();return`${t.getFullYear()}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}`};
+function rtWindow(){const t=twNow(),wd=t.getDay(),hm=t.getHours()*60+t.getMinutes();return wd>=1&&wd<=5&&hm>=8*60+55&&hm<=18*60}
+function mktOpen(){const t=twNow(),wd=t.getDay(),hm=t.getHours()*60+t.getMinutes();return wd>=1&&wd<=5&&hm>=9*60&&hm<=13*60+35}
+async function rtMis(codes){const ex=[];for(const c of codes){const s=LIST.find(x=>x.id===c);const k=c.toLowerCase();if(!s||s.t!=='tpex')ex.push('tse_'+k+'.tw');if(!s||s.t!=='twse')ex.push('otc_'+k+'.tw')}
+ const u=`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(ex.join('|'))}&json=1&delay=0&_=${Date.now()}`;const r=await fetch(u,{signal:tmo(8000),cache:'no-store'});const j=await r.json();const out={};
+ for(const m of (j.msgArray||[])){const y=+m.y;let px=+m.z,bid=false;if(!(px>0)){const b=String(m.b||'').split('_')[0];px=+b;bid=true}if(!(px>0&&y>0)||!m.d)continue;const d=`${m.d.slice(0,4)}/${m.d.slice(4,6)}/${m.d.slice(6,8)}`;out[m.c]={px,prev:y,o:+m.o||null,h:+m.h||null,l:+m.l||null,day:d,time:(m.t||'').slice(0,5),bid,src:'證交所即時'}}
+ if(!Object.keys(out).length)throw new Error('沒有資料');return out}
+async function rtYahoo(codes){const out={};for(const c of codes){const s=LIST.find(x=>x.id===c);const sfx=s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO'];for(const x of sfx){try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${c}${x}?interval=1m&range=1d&_=${Date.now()}`,{signal:tmo(8000),cache:'no-store'});const j=await r.json();const m=j.chart.result[0].meta;if(!(m.regularMarketPrice>0))continue;const t=new Date(m.regularMarketTime*1000+(new Date().getTimezoneOffset()+480)*6e4);const d=`${t.getFullYear()}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}`;out[c]={px:m.regularMarketPrice,prev:m.chartPreviousClose||m.previousClose,day:d,time:`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`,src:'Yahoo（可能延遲）'};break}catch(e){}}}
+ if(!Object.keys(out).length)throw new Error('沒有資料');return out}
+let rtBusy=false;
+async function rtUpdate(codes,force){codes=[...new Set(codes.filter(Boolean))];if(!codes.length||rtBusy)return;if(!force&&!rtWindow())return;rtBusy=true;
+ try{let got=null;const order=rtSrc==='y'?[['y',rtYahoo],['m',rtMis]]:[['m',rtMis],['y',rtYahoo]];for(const[k,f]of order){try{got=await f(codes);rtSrc=k;break}catch(e){}}
+  if(got){for(const c of Object.keys(got))RT[c]=Object.assign(got[c],{at:Date.now()});renderHead();renderFavBar()}}finally{rtBusy=false}}
+function rtFor(code,K){const q=RT[code];if(!q||!K)return null;if(q.day!==twDay())return null;if(ymd(K.t[K.t.length-1])>=q.day)return null;return q}
+setInterval(()=>{if(document.hidden||!mktOpen())return;rtUpdate([S.code,...FAV.map(f=>f.code)])},60000);
 // ---------- 載入一檔 ----------
 async function openStock(q,force){const s=findStock(q);if(!s){$('prog').textContent='找不到這檔股票。請輸入代號，例如 2330。';return}
  if(S.busy)return;S.busy=true;$('go').disabled=true;$('prog').textContent='';$('prog').classList.remove('err');
  try{const c=await getCandles(s.id,force,t=>$('prog').textContent=t);S.code=s.id;S.name=s.n||(LIST.find(x=>x.id===s.id)||{}).n||'';S.type=s.t;LS.set('last',s.id);$('q').value=s.id+(S.name?' '+S.name:'');
   S.K=buildK(c);S.A=E.analyze(S.K);S.src=c.src;S.adj=c.yAdj?'已還原除權息（Yahoo）':c.divOk?(c.div.length?'已還原除權息':'這段期間沒有除權息'):'未還原除權息（股利資料抓不到）';if(S.K.evN)S.adj+=`，已調整 ${S.K.evN} 次減資／分割${S.K.evGuess?`（其中 ${S.K.evGuess} 次是從跳空推測的）`:''}`;S.stale=c.stale||'';
   const why=learnStale(s.id);if(why){$('prog').textContent=why+'，開始學習…';await doLearn(s.id,S.K,S.A,t=>$('prog').textContent=t)}if(isShort(s.id))try{await ensureProxy(t=>$('prog').textContent=t)}catch(e){}S.L=effL(s.id);
-  $('prog').textContent='';judgeJournal(s.id,S.K);renderAll();updFavV(s.id)}
+  $('prog').textContent='';judgeJournal(s.id,S.K);renderAll();updFavV(s.id);rtUpdate([s.id,...FAV.map(f=>f.code)])}
  catch(e){$('prog').textContent=e.message;$('prog').classList.add('err')}
  finally{S.busy=false;$('go').disabled=false}}
 
@@ -132,7 +151,7 @@ async function openStock(q,force){const s=findStock(q);if(!s){$('prog').textCont
 function renderAll(){renderHead();renderVerdict();renderPlan();renderChart();renderLearn();renderRp();renderPort();renderJournal();renderFav();renderCalc()}
 function renderHead(){const K=S.K;if(!K)return;const n=K.c.length-1,c=K.raw[n],p=K.raw[n-1];$('nm').textContent=`${S.code} ${S.name}`;$('favBtn').hidden=false;const on=FAV.some(f=>f.code===S.code);$('favBtn').textContent=on?'★':'☆';$('favBtn').setAttribute('aria-label',on?'從我的最愛移除':'加入我的最愛');
  $('last').textContent=fmt(c);const ch=c-p;$('chg').textContent=`${ch>=0?'▲':'▼'} ${fmt(Math.abs(ch))} (${pct1(c/p-1)})`;$('chg').className=ch>0?'up':ch<0?'dn':'';$('last').className='big '+(ch>0?'up':ch<0?'dn':'');
- const lastD=K.t[n];let t=`資料到 ${ymd(lastD)} 收盤 · ${S.src} · ${S.adj}`;const now=new Date(),tw=new Date(now.getTime()+(now.getTimezoneOffset()+480)*6e4);const wd=tw.getDay(),hm=tw.getHours()*60+tw.getMinutes();if(wd>=1&&wd<=5&&hm>=14*60+30&&ymd(lastD)!==ymd(tw))t+=' · 今天的收盤資料可能還沒更新（通常傍晚），晚一點按「更新」。';if(S.stale)t+=` · 這次更新失敗（${S.stale}），用上次存的資料。`;$('src').textContent=t}
+ const lastD=K.t[n];let t=`資料到 ${ymd(lastD)} 收盤 · ${S.src} · ${S.adj}`;const now=new Date(),tw=new Date(now.getTime()+(now.getTimezoneOffset()+480)*6e4);const wd=tw.getDay(),hm=tw.getHours()*60+tw.getMinutes();if(wd>=1&&wd<=5&&hm>=14*60+30&&ymd(lastD)!==ymd(tw))t+=' · 今天的收盤資料可能還沒更新（通常傍晚），晚一點按「更新」。';if(S.stale)t+=` · 這次更新失敗（${S.stale}），用上次存的資料。`;const q=rtFor(S.code,K);if(q){const d=q.px-q.prev;$('last').textContent=fmt(q.px);$('chg').textContent=`${d>=0?'▲':'▼'} ${fmt(Math.abs(d))} (${pct1(q.px/q.prev-1)})`;$('chg').className=d>0?'up':d<0?'dn':'';$('last').className='big '+(d>0?'up':d<0?'dn':'');t=`${mktOpen()?'盤中':'今天'} ${q.time}${q.bid?'（還沒成交，用委買價）':''} · ${q.src} · 判斷和下單參考還是用 ${ymd(K.t[n])} 收盤的日 K，收盤後資料更新才會重新判斷`}$('src').textContent=t}
 function verdictTxt(v){return v.kind==='buy'?`買進訊號 (${pct(v.wr)} ${v.star?'★':'☆'})`:v.kind==='wait'?'觀望（休息）':'無法判斷'}
 function renderVerdict(){const box=$('verdict');box.textContent='';box.className='verdict';const K=S.K,A=S.A;if(!K)return;const v=E.verdict(K,A,S.L);S.v=v;
  if(v.kind==='buy'){box.classList.add('buy');const t=el('div','vt');t.append(`買進訊號 (${pct(v.wr)} `);const st=el('span',v.star?'s1':'',v.star?'★':'☆');t.append(st,')');box.append(t);const b=v.best;
@@ -302,7 +321,7 @@ function renderPort(){const box=$('rpAllBox');if(!box)return;box.textContent='';
 // ---------- 我的最愛 ----------
 function toggleFav(){if(!S.code)return;const i=FAV.findIndex(f=>f.code===S.code);if(i>=0){FAV.splice(i,1);toast('已從我的最愛移除')}else{FAV.push({code:S.code,name:S.name});updFavV(S.code);toast('已加入我的最愛')}saveFav();renderHead();renderFav()}
 function updFavV(code){if(!FAV.some(f=>f.code===code)||!S.K||S.code!==code)return;const v=S.v||E.verdict(S.K,S.A,S.L);const od=E.upOdds(S.K,S.A);FAVV[code]={up:od?od.up:null,why:v.kind==='none'?v.why:'',kind:v.kind,star:!!v.star,wr:v.wr||null,date:S.K.t[S.K.t.length-1],px:S.K.raw[S.K.raw.length-1],chg:S.K.raw[S.K.raw.length-1]/S.K.raw[S.K.raw.length-2]-1,at:Date.now()};saveFav();renderFav()}
-function renderFavBar(){const bar=$('favBar');bar.textContent='';bar.hidden=!FAV.length;for(const f of FAV){const v=FAVV[f.code];const b=el('button',(v&&v.kind==='buy'?'buy ':'')+(S.code===f.code?'on':''));b.type='button';const up=v&&v.up!=null?Math.round(v.up*100):null;b.append(`★ ${f.code} ${(f.name||'').slice(0,4)}`,el('span','fs',v?(v.kind==='buy'?'買進':v.kind==='wait'?'觀望':'無法判斷')+(up!=null?` · 漲${up}%`:''):'還沒檢查'));b.onclick=()=>{if(S.busy)return;$('q').value=f.code;openStock(f.code).then(()=>{if(S.code!==f.code)return;const t=document.getElementById('sec-verdict');if(t&&t.scrollIntoView)t.scrollIntoView({behavior:'smooth'});else location.hash='#sec-verdict'})};bar.append(b)}}
+function renderFavBar(){const bar=$('favBar');bar.textContent='';bar.hidden=!FAV.length;for(const f of FAV){const v=FAVV[f.code];const b=el('button',(v&&v.kind==='buy'?'buy ':'')+(S.code===f.code?'on':''));b.type='button';const up=v&&v.up!=null?Math.round(v.up*100):null;const q=RT[f.code]&&RT[f.code].day===twDay()?RT[f.code]:null;b.append(`★ ${f.code} ${(f.name||'').slice(0,4)}${q?` ${fmt(q.px)}`:''}`,el('span','fs',v?(v.kind==='buy'?'買進':v.kind==='wait'?'觀望':'無法判斷')+(up!=null?` · 漲${up}%`:''):'還沒檢查'));b.onclick=()=>{if(S.busy)return;$('q').value=f.code;openStock(f.code).then(()=>{if(S.code!==f.code)return;const t=document.getElementById('sec-verdict');if(t&&t.scrollIntoView)t.scrollIntoView({behavior:'smooth'});else location.hash='#sec-verdict'})};bar.append(b)}}
 function renderFav(){renderFavBar();const box=$('favList');box.textContent='';if(!FAV.length){box.append(el('p','note','還沒有我的最愛。'));return}
  const sorted=FAV.slice().sort((a,b)=>{const va=FAVV[a.code],vb=FAVV[b.code];const sc=v=>!v?0:v.kind==='buy'?(v.star?3:2):1;return sc(vb)-sc(va)});
  for(const f of sorted){const v=FAVV[f.code];const r=el('div','fav');const a=el('div');a.append(el('div','t',`${f.code} ${f.name||''}`));a.append(el('div','note',v?`${fmt(v.px)} (${pct1(v.chg)}) · ${ymd(v.date)}${v.kind!=='buy'&&v.kind!=='wait'?' · '+(v.why||'按「全部檢查」重新判斷'):''}`:'還沒檢查'));if(v&&v.up!=null){const u=Math.round(v.up*100);const o=el('div','note');o.append('10 天內 ',el('span','up','漲 '+u+'%'),' · ',el('span','dn','跌 '+(100-u)+'%'));a.append(o)}
@@ -344,6 +363,8 @@ async function probe(){const out=$('probeOut');out.textContent='檢查中…';co
  try{const d=await fm({dataset:'TaiwanStockPrice',data_id:'2330',start_date:iso(Date.now()-10*864e5)});res.push(`FinMind 日 K：可以（${d.length} 筆，${Date.now()-t0}ms）`)}catch(e){res.push('FinMind 日 K：不行（'+e.message+'）')}
  try{const d=await fm({dataset:'TaiwanStockDividendResult',data_id:'2330',start_date:'2024-01-01'});res.push(`FinMind 股利：可以（${d.length} 筆）`)}catch(e){res.push('FinMind 股利：不行（'+e.message+'）')}
  try{const c=await yahoo('2330');res.push(`Yahoo：可以（${c.rows.length} 筆）`)}catch(e){res.push('Yahoo：不行（'+(e.message||e)+'）')}
+ try{const q=await rtMis(['2330']);res.push(`證交所即時：可以（2330 ${q['2330'].px}，${q['2330'].time}）`)}catch(e){res.push('證交所即時：不行（'+(e.message||e)+'）')}
+ try{const q=await rtYahoo(['2330']);res.push(`Yahoo 即時：可以（2330 ${q['2330'].px}，${q['2330'].time}）`)}catch(e){res.push('Yahoo 即時：不行（'+(e.message||e)+'）')}
  out.textContent=res.join('\n');out.style.whiteSpace='pre-line'}
 async function pasteGo(){const txt=$('paste').value;const rows=[];for(const ln of txt.split(/\r?\n/)){const p=ln.split(/[,\t;]/).map(x=>x.trim());if(p.length<5)continue;const d=p[0].replace(/\//g,'-');if(!/^\d{4}-\d{1,2}-\d{1,2}$/.test(d))continue;const[o,h,l,c]=p.slice(1,5).map(Number);if(!(o>0&&h>0&&l>0&&c>0))continue;const dd=d.split('-').map((x,i)=>i?x.padStart(2,'0'):x).join('-');rows.push([dd,o,h,l,c,+p[5]||0])}
  rows.sort((a,b)=>a[0].localeCompare(b[0]));if(rows.length<60){toast('讀到的行數太少（'+rows.length+'）');return}const code=(findStock($('q').value)||{id:'PASTE'}).id;await IDB.set('k_'+code,{code,rows,div:[],divOk:false,at:Date.now(),src:'貼上'});LEARN[code]=null;delete LEARN[code];await openStock(code,false);toast(`用貼上的 ${rows.length} 天資料`)}

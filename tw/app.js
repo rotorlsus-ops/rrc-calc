@@ -328,7 +328,7 @@ function build15(code,bars,ix){const now=Date.now(),B=bars.filter(b=>b[0]+M15<=n
  if(ix&&ix.length){const m=new Map(ix.map(b=>[b[0],b[4]]));K.mk=K.t.map(t=>m.has(t)?m.get(t):null)}return K}
 const learn15Stale=(code,L)=>!L||L.v!==E.ENGINE_V||L.day!==twDay()||(L.costCfg&&(L.costCfg.disc!==costCfg(code).disc||L.costCfg.slip!==costCfg(code).slip));
 async function loadJ(code,msg,opt){opt=opt||{};msg&&msg('讀取 15 分 K…');const bars=await get15(code,opt.force);let ix=null;try{ix=await get15('^TWII',opt.force)}catch(e){}
- const K=build15(code,bars,ix);if(K.c.length<600){const e2=J15M[code]&&J15M[code].err;throw new Error(`15 分 K 只有 ${K.c.length} 根，學習要 600 根，大約 30 個交易日${e2&&/Yahoo 歷史：/.test(e2)?'；'+e2.match(/Yahoo 歷史：[^；]*/)[0]:''}`)}const A=E.analyze(K);const key='m15:'+code;let L=LEARN[key];
+ const K=build15(code,bars,ix);if(K.c.length<600){const e2=J15M[code]&&J15M[code].err;throw new Error(`15 分 K 只有 ${K.c.length} 根（已存 ${new Set(K.t.map(t=>twP(t).day)).size} 天），學習要 600 根，大約 33 個交易日${e2&&/Yahoo 歷史：/.test(e2)?'；'+e2.match(/Yahoo 歷史：[^；]*/)[0]:''}`)}const A=E.analyze(K);const key='m15:'+code;let L=LEARN[key];
  if(!opt.noLearn&&learn15Stale(code,L)){msg&&msg('15 分 K 學習中…（約 1~3 秒）');await sleep(40);L=E.learn(K,{A,cost:costCfg(code)});L.day=twDay();L.tf='m15';LEARN[key]=L;saveLearn()}
  return{code,K,A,L,bars,ix:!!ix}}
 // 15 分 K 模式：把判斷／下單參考／學習畫面暫時換成 15 分 K 的資料
@@ -339,7 +339,7 @@ function tfApply(){if(!jOn())return;try{for(const id of['verdict','odds','ind','
 // 往後數 n 根 15 分 K（9:00~13:15 開始的 18 根，跳過週末）
 function add15(t,n){let x=t,k=0;while(k<n){x+=M15;const p=twP(x);if(p.wd===0||p.wd===6||p.hm<9*60||p.hm>13*60+15)continue;k++}return x}
 function renderJM(){const box=$('jmBar');if(!box)return;box.textContent='';const r=el('div','row');r.append(el('span','note','判斷用：'));for(const[m,t]of[['m15','15 分 K'],['d','日 K']]){const b=el('button','btn sm '+(JM===m?'acc':'ghost'),t);b.type='button';b.onclick=()=>setJM(m);r.append(b)}box.append(r);
- if(JM==='m15'&&S.code){if(S.J&&S.J.err&&S.J.code===S.code)box.append(el('p','err',`15 分 K 現在不能判斷（${S.J.err}）。下面先用日 K 判斷，圖和盤中價格照樣即時更新。App 每天會把鉅亨的 15 分 K 存起來，也會每 5 分鐘試著從 Yahoo 一段一段補兩個月（轉接站時好時壞），夠了就自動改用 15 分 K。`));else if(jOn()){const K=S.J.K,n=K.c.length-1;box.append(el('p','note',`用最近大約兩個月的 15 分 K（${(J15M[S.code]&&J15M[S.code].src)||'Yahoo'}，可能延遲一兩分鐘）。最後一根收完的是 ${ymd(K.t[n])} ${hhmm(K.t[n])}，${mktOpen()?'盤中每分鐘更新，每收完一根就重新判斷':'收盤了，明天開盤後繼續'}。`))}}}
+ if(JM==='m15'&&S.code){if(S.J&&S.J.err&&S.J.code===S.code)box.append(el('p','err',`15 分 K 現在不能判斷（${S.J.err}）。下面先用日 K 判斷，圖和盤中價格照樣即時更新。每個交易日收盤後（13:30 以後）打開 App 一次，我的最愛和大盤當天的 15 分 K 就會從鉅亨存起來；夠 600 根就自動改用 15 分 K。App 也會每 5 分鐘試著從 Yahoo 補，抓到就更快。`));else if(jOn()){const K=S.J.K,n=K.c.length-1;box.append(el('p','note',`用最近大約兩個月的 15 分 K（${(J15M[S.code]&&J15M[S.code].src)||'Yahoo'}，可能延遲一兩分鐘）。最後一根收完的是 ${ymd(K.t[n])} ${hhmm(K.t[n])}，${mktOpen()?'盤中每分鐘更新，每收完一根就重新判斷':'收盤了，明天開盤後繼續'}。`))}}}
 async function setJM(m){if(JM===m||S.busy)return;JM=m;LS.set('judgeMode',m);if(m==='m15'&&S.code&&!jOn()){S.busy=true;try{S.J=await loadJ(S.code,t=>$('prog').textContent=t)}catch(e){S.J={code:S.code,err:e.message||String(e)}}finally{S.busy=false;$('prog').textContent=''}}renderAll();updFavV(S.code)}
 let jBusy=false;async function refreshJ(){if(JM!=='m15'||!S.code||S.busy||jBusy)return;jBusy=true;const code=S.code;try{const old=jOn()?S.J.K.c.length:0,pk=S.v&&S.v.kind;const wasErr=!!(S.J&&S.J.err);const J=await loadJ(code,null,{noLearn:!!LEARN['m15:'+code]});if(S.code!==code)return;S.J=J;if(wasErr){renderAll();updFavV(code);return}
  if(J.K.c.length!==old){inJ(renderVerdict);inJ(renderPlan);inJ(renderLearn);tfApply();renderJM();updFavV(code);if(S.v&&S.v.kind==='buy'&&pk!=='buy')toast(`${code} 15 分 K 出現買進訊號`)}renderHead();renderChart()}catch(e){}finally{jBusy=false}}
@@ -516,3 +516,7 @@ for(const id of['cEntry','cStop','cTp'])$(id).addEventListener('input',renderCal
 addEventListener('resize',()=>{clearTimeout(renderChart.t);renderChart.t=setTimeout(()=>{if(S.K)renderChart()},200)});
 renderFav();renderJournal();renderCalc();
 loadList().then(()=>{const last=LS.get('last',null);if(last)openStock(last)});
+// 每個交易日把鉅亨今天的 15 分 K 存起來（我的最愛全部＋大盤），不管現在用哪種判斷。開著 App 時每 30 分鐘看一次
+let saveBusy=false;async function save15All(){if(saveBusy||document.hidden)return;saveBusy=true;try{for(const code of['^TWII',...FAV.map(f=>f.code)]){try{const c=J15M[code]||await IDB.get('k15_'+code);const L=c&&c.bars&&c.bars.length?c.bars[c.bars.length-1][0]:0;
+ if(L&&Date.now()-L<20*6e4)continue;if(L&&!mktOpen()&&twP(L).hm>=13*60+15&&Date.now()-c.at<3*36e5)continue;await get15(code,false)}catch(e){}await sleep(400)}}finally{saveBusy=false}}
+setTimeout(save15All,8000);setInterval(save15All,30*6e4);try{document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(save15All,3000)})}catch(e){}

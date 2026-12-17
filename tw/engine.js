@@ -212,8 +212,9 @@ const tailLoss=a=>{let s=0;for(let j=a.length-1;j>=0&&a[j]<=0;j--)s++;return s};
 
 // 類似情況的上漲機率：同樣的市場狀態、RSI 區間、是否在 20 日線上、5 日線是否在 20 日線上
 // 結果：之後 10 天內先碰到 +1 ATR 還是先碰到 -1 ATR
-function upOdds(K,A,i){if(i==null)i=K.c.length-1;const N=K.c.length;const b=x=>x==null?null:x<30?0:x<50?1:x<70?2:3;const kz=x=>x==null?null:x<20?0:x>80?2:1;const key=j=>[A.reg[j],b(A.rsi14[j]),A.ma20[j]!=null&&K.c[j]>A.ma20[j],A.ma5[j]>A.ma20[j],kz(A.kdK[j])];
- const want=key(i);if(want[0]==null||want[1]==null)return null;let use=want[4]==null?4:5;let res=null;
+// R：拿別檔（例如 0050）的歷史來找「類似情況」，給資料太短的新股票／ETF 用
+function upOdds(K,A,i,R){if(i==null)i=K.c.length-1;const b=x=>x==null?null:x<30?0:x<50?1:x<70?2:3;const kz=x=>x==null?null:x<20?0:x>80?2:1;const keyOf=(K,A,j)=>[A.reg[j],b(A.rsi14[j]),A.ma20[j]!=null&&K.c[j]>A.ma20[j],A.ma5[j]>A.ma20[j],kz(A.kdK[j])];
+ const want=keyOf(K,A,i);if(want[0]==null||want[1]==null)return null;if(R){K=R.K;A=R.A}const N=K.c.length,key=j=>keyOf(K,A,j);let use=want[4]==null?4:5;let res=null;
  while(use>=2){let up=0,dn=0;for(let j=260;j<N-11;j++){const k=key(j);let ok=true;for(let q=0;q<use;q++)if(k[q]!==want[q]){ok=false;break}if(!ok)continue;const a=A.atr[j];if(!a)continue;const u=K.c[j]+a,d=K.c[j]-a;for(let m=j+1;m<=j+10&&m<N;m++){const hu=K.h[m]>=u,hd=K.l[m]<=d;if(hu&&hd){dn++;break}if(hu){up++;break}if(hd){dn++;break}}}
   if(up+dn>=30){res={up:up/(up+dn),n:up+dn,ups:up,use,key:want};break}use--}
  return res}

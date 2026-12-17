@@ -124,6 +124,9 @@ svg{width:100%;height:auto;margin-top:8px}
    <input id="m_stock" type="text" inputmode="decimal" placeholder="비워 두면 계산 안 함">
    <label>튜브 끝 ~ 1번 벤딩 꼭짓점 <span class="uL"></span></label>
    <input id="m_start" type="text" inputmode="decimal" placeholder="예: 100">
+   <label>90° 한 번 꺾을 때 줄어드는 길이 (게인, mm) — 이 사이즈</label>
+   <input id="m_gain" type="text" inputmode="decimal" placeholder="예: 7.9">
+   <div class="note">기본값은 Swagelok 핸드 벤더 값이에요. 쓰는 벤더·튜브로 직접 재면 더 정확해요: 곧은 튜브 길이를 재고 90°로 한 번 꺾은 뒤, 두 다리 길이(꼭짓점까지)를 더한 값 − 원래 길이 = 줄어드는 길이. 여기서 고치면 [설정]에도 저장돼요. 다른 각도는 이 값으로 비례 계산해요.</div>
    <div id="m_list"></div>
    <button class="btn add" id="m_add">+ 벤딩 포인트 추가</button>
    <div class="note">꼭짓점 = 꺾이기 전·후 직선의 중심선을 연장해서 만나는 점(도면 치수 기준). 마지막 포인트의 길이는 꼭짓점 ~ 튜브 끝이에요.</div>
@@ -177,7 +180,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-17-3";
+const APPV="2026-12-17-4";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -345,6 +348,7 @@ function vertBefore(bends){
  return out;
 }
 function drawBends(){
+ {const g=(S.bend[S.size]||{}).g;if(document.activeElement!==$("m_gain"))$("m_gain").value=g!=null?+(+g).toFixed(2):""}
  const VB=vertBefore(S.mb.bends);
  $("m_start").value=S.mb.start;$("m_stock").value=S.mb.stock||"";
  $("m_list").innerHTML=S.mb.bends.map((b,i)=>`<div class="bend">
@@ -359,6 +363,8 @@ function drawBends(){
  $("m_list").querySelectorAll("[data-k]").forEach(e=>{const h=()=>{S.mb.bends[+e.dataset.i][e.dataset.k]=e.value;save();calcBend()};e.oninput=h;e.onchange=e.dataset.k==="len"?h:()=>{h();setTimeout(drawBends,0)}});
  $("m_list").querySelectorAll("[data-del]").forEach(e=>e.onclick=()=>{S.mb.bends.splice(+e.dataset.del,1);save();drawBends();calcBend()});
 }
+$("m_gain").addEventListener("input",()=>{const v=num($("m_gain").value),sz=$("b_size").value;if(!S.bend[sz])S.bend[sz]={};
+ S.bend[sz].g=isNaN(v)?null:v;save();calcBend()});
 $("m_start").addEventListener("input",()=>{S.mb.start=$("m_start").value;save()});
 $("m_stock").addEventListener("input",()=>{S.mb.stock=$("m_stock").value;save()});
 $("m_add").onclick=()=>{const last=S.mb.bends[S.mb.bends.length-1]||{a:90,d:"L"};S.mb.bends.push({a:last.a,d:last.d,len:""});save();drawBends();calcBend();
@@ -369,6 +375,7 @@ function gainFor(deg,R,G90){ // 한 벤딩에서 줄어드는 길이(게인)
  if(R)return R*f(t);return null;
 }
 function calcMulti(size,R,G,r,svg){
+ if(document.activeElement!==$("m_gain"))$("m_gain").value=G!=null?+(+G).toFixed(2):"";
  const toMM=v=>{const n=num(v);return isNaN(n)?NaN:(S.unit==="in"?n*IN:n)};
  const L0=toMM(S.mb.start),B=S.mb.bends.map(b=>({a:+b.a,d:b.d,len:toMM(b.len)}));
  if(isNaN(L0)){r.innerHTML='<span class="sub">튜브 끝 ~ 1번 꼭짓점 길이를 넣으세요.</span>';return}
@@ -378,13 +385,14 @@ function calcMulti(size,R,G,r,svg){
  const n=B.length,gains=B.map(b=>gainFor(b.a,R,G)),T=B.map(b=>R?R*Math.tan(b.a*Math.PI/360):0);
  let marks=[L0],warn=[];
  for(let i=1;i<n;i++){if(isNaN(B[i-1].len))break;marks.push(marks[i-1]+B[i-1].len-gains[i-1])}
- let rows=marks.map((m,i)=>`<tr><td>${i+1}번 마킹 <span class="sub">(${B[i].a}°, ${DIRS[B[i].d]||"왼쪽"})</span></td><td>${fmt(m)}</td></tr>`).join("");
+ const CN="①②③④⑤⑥⑦⑧⑨⑩";
+ let rows=marks.map((m,i)=>`<tr><td>${i+1}번 마킹 <span class="sub">(${B[i].a}°, ${DIRS[B[i].d]||"왼쪽"})</span>${i?`<br><span class="sub">= ${n1(marks[i-1])} + ${n1(B[i-1].len)} − <b style="color:#ff8a7a">${gains[i-1].toFixed(1)}</b> (${CN[i-1]||i+"번"} 벤딩에서 줄어듦)</span>`:""}</td><td>${fmt(m)}</td></tr>`).join("");
  let out=`<div class="sub">튜브 끝에서 각 마킹까지 (벤더 각도 표시에 맞춤)</div><table class="mk">${rows}</table>`;
  const allLen=B.every(b=>!isNaN(b.len));
  if(allLen){
   const sumL=L0+B.reduce((a,b)=>a+b.len,0),sumG=gains.reduce((a,g)=>a+g,0);
   out+=`<div class="kv" style="margin-top:8px"><span>자를 튜브 전체 길이</span>${fmt(sumL-sumG)}</div>
-  <div class="note">도면 길이 합 ${sumL.toFixed(1)} − 게인 합 ${sumG.toFixed(1)} mm</div>`;
+  <div class="note">도면 길이 합 ${sumL.toFixed(1)} − 벤딩으로 줄어드는 길이 합 <b style="color:#ff8a7a">${sumG.toFixed(1)}</b> mm (${B.map((b,i)=>`${CN[i]||i+1} ${b.a}° ${gains[i].toFixed(1)}`).join(", ")})</div>`;
   const stock=toMM(S.mb.stock);
   if(!isNaN(stock)){const left=stock-(sumL-sumG);
    out+=left>=0?`<div class="kv"><span>${stock.toFixed(0)} mm 튜브 한 개로 가능 — 남는 길이</span>${fmt(left)}</div>`

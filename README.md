@@ -4,3 +4,5 @@
 
 - 페이지: https://rotorlsus-ops.github.io/rrc-calc/
 - 학습·알림 스크립트: rrc_learn.js (`node rrc_learn.js --update` 로 새 버전 받기)
+
+- 배관 계산기 (절단 길이·벤딩·단위 변환): https://rotorlsus-ops.github.io/rrc-calc/pipe/

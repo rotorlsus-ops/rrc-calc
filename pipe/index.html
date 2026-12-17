@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>배관 계산기</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1a20">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#0f1a20;--card:#17262e;--line:#2a3f4a;--tx:#e8f1f4;--mu:#8fa7b2;--ac:#3fc1c9;--ok:#7be0a0;--bad:#ff8a7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif;padding-bottom:40px}
+header{position:sticky;top:0;background:var(--bg);z-index:5;padding:10px 12px 0;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.unit{display:flex;gap:4px;font-size:13px}
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;padding:10px 4px;border:0;border-radius:10px 10px 0 0;background:transparent;color:var(--mu);font-size:15px;font-weight:600}
+.tabs button.on{background:var(--card);color:var(--tx)}
+main{padding:12px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+label:first-child{margin-top:0}
+input,select{width:100%;padding:12px;font-size:18px;border-radius:10px;border:1px solid var(--line);background:#0b1419;color:var(--tx)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button,.unit button{flex:1;padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:#0b1419;color:var(--tx);font-size:15px}
+.unit button{padding:5px 10px;flex:none}
+.seg button.on,.unit button.on{background:var(--ac);color:#06242a;border-color:var(--ac);font-weight:700}
+.res{background:#0b1419;border:1px solid var(--ac);border-radius:12px;padding:12px;margin-top:12px}
+.big{font-size:30px;font-weight:800;color:var(--ok)}
+.sub{color:var(--mu);font-size:14px}
+.err{color:var(--bad);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mu);font-weight:500;font-size:13px}
+td input{padding:6px;font-size:16px}
+.note{font-size:13px;color:var(--mu);margin-top:8px}
+.kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
+.kv b{font-size:18px}
+details summary{cursor:pointer;color:var(--ac);font-weight:600}
+svg{width:100%;height:auto;margin-top:8px}
+.btn{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0b1419;color:var(--tx);font-size:15px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+ <h1>배관 계산기 <span class="unit">입력: <button data-u="mm" class="on">mm</button><button data-u="in">inch</button></span></h1>
+ <div class="tabs">
+  <button data-t="cut" class="on">절단 길이</button>
+  <button data-t="bend">벤딩</button>
+  <button data-t="conv">단위 변환</button>
+  <button data-t="set">설정</button>
+ </div>
+</header>
+<main>
+
+<!-- 절단 길이 -->
+<section id="cut" class="on">
+ <div class="card">
+  <label>튜브 사이즈</label>
+  <select id="c_size"></select>
+  <label>도면 치수 (부품 중심 ~ 부품 중심) <span class="uL"></span></label>
+  <input id="c_cc" type="text" inputmode="decimal" placeholder="예: 350 또는 13-3/4">
+  <div class="row">
+   <div><label>한쪽 끝 부품</label><select id="c_a"></select></div>
+   <div><label>다른 쪽 끝 부품</label><select id="c_b"></select></div>
+  </div>
+  <div class="row" id="c_custom" style="display:none">
+   <div><label>직접 입력 A <span class="uL"></span></label><input id="c_ca" type="text" inputmode="decimal"></div>
+   <div><label>직접 입력 B <span class="uL"></span></label><input id="c_cb" type="text" inputmode="decimal"></div>
+  </div>
+  <label>용접 갭 (한 곳당, mm) — 오비탈 맞대기는 보통 0</label>
+  <input id="c_gap" type="text" inputmode="decimal" value="0">
+  <div class="res" id="c_res"></div>
+ </div>
+ <div class="note">절단 길이 = 도면 치수 − 양쪽 부품의 "중심~끝" 길이 − 용접 갭. 부품 값은 [설정]에서 고칠 수 있어요.</div>
+</section>
+
+<!-- 벤딩 -->
+<section id="bend">
+ <div class="card">
+  <div class="seg" id="b_mode">
+   <button data-m="off" class="on">오프셋 (높이 피하기)</button>
+   <button data-m="90">90° 꺾기</button>
+  </div>
+  <label>튜브 사이즈</label>
+  <select id="b_size"></select>
+  <div class="sub" id="b_info"></div>
+
+  <div id="b_off">
+   <label>높이 차이 (오프셋) <span class="uL"></span></label>
+   <input id="b_h" type="text" inputmode="decimal" placeholder="예: 50">
+   <label>각도</label>
+   <div class="seg" id="b_ang">
+    <button data-a="22.5">22.5°</button><button data-a="30" class="on">30°</button><button data-a="45">45°</button><button data-a="60">60°</button><button data-a="90">90°</button>
+   </div>
+   <label>첫 번째 벤딩 마킹 위치 — 튜브 끝에서 (선택) <span class="uL"></span></label>
+   <input id="b_p1" type="text" inputmode="decimal" placeholder="비워 두면 간격만 계산">
+  </div>
+
+  <div id="b_90" style="display:none">
+   <label>첫 번째 다리 길이 (튜브 끝 ~ 꺾인 뒤 다리 바깥 중심선) <span class="uL"></span></label>
+   <input id="b_l1" type="text" inputmode="decimal" placeholder="예: 100">
+   <label>두 번째 다리 길이 <span class="uL"></span></label>
+   <input id="b_l2" type="text" inputmode="decimal" placeholder="예: 80">
+  </div>
+  <div class="res" id="b_res"></div>
+  <svg id="b_svg" viewBox="0 0 320 120"></svg>
+ </div>
+ <div class="note">마킹은 튜브 둘레 360°로 표시하세요. 스프링백 때문에 1~3° 더 꺾어야 할 수 있어요(Swagelok 벤더 매뉴얼). 반경·게인 값은 [설정]에서 고칠 수 있어요.</div>
+</section>
+
+<!-- 단위 변환 -->
+<section id="conv">
+ <div class="card">
+  <b>길이</b>
+  <div class="row"><div><label>값</label><input id="v_len" type="text" inputmode="decimal" placeholder="예: 3/8 또는 1-1/2 또는 25.4"></div>
+  <div><label>단위</label><select id="v_lu"><option value="in">inch</option><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option><option value="ft">ft</option></select></div></div>
+  <div id="v_lres"></div>
+ </div>
+ <div class="card">
+  <b>압력</b>
+  <div class="row"><div><label>값</label><input id="v_p" type="text" inputmode="decimal" placeholder="예: 100"></div>
+  <div><label>단위</label><select id="v_pu"></select></div></div>
+  <div id="v_pres"></div>
+ </div>
+ <div class="card">
+  <b>튜브 사이즈 표</b>
+  <table id="v_tube"></table>
+  <div class="note">두께는 반도체 EP 튜브에서 흔한 값이에요. 실제 두께는 도면·자재 확인하세요.</div>
+ </div>
+</section>
+
+<!-- 설정 -->
+<section id="set">
+ <div class="card">
+  <b>부품 "중심 ~ 끝" 길이 (mm)</b>
+  <table id="s_fit"></table>
+  <div class="note">기본값: 맞대기 용접 엘보·티는 Swagelok Micro-Fit 카탈로그(MS-01-149)의 A 치수예요(1/4·3/8·1/2만 있음). 회사에서 쓰는 부품(Fujikin, Swagelok 등) 카탈로그 값으로 꼭 확인하고 고쳐 쓰세요. 빈 칸은 값이 없는 거예요.</div>
+ </div>
+ <div class="card">
+  <b>벤더 반경·90° 게인 (mm)</b>
+  <table id="s_bend"></table>
+  <div class="note">기본값: Swagelok 핸드 벤더 매뉴얼(MS-13-43)의 반경과 90° 게인. 3/4·1인치는 핸드 벤더 값이 없어서 빈 칸이에요. 쓰는 벤더 값으로 넣으세요.</div>
+ </div>
+ <button class="btn" id="s_reset">기본값으로 되돌리기</button>
+</section>
+</main>
+
+<script>
+const IN=25.4;
+const SIZES=["1/8","1/4","3/8","1/2","3/4","1"];
+const OD={"1/8":0.125,"1/4":0.25,"3/8":0.375,"1/2":0.5,"3/4":0.75,"1":1};
+const WALL={"1/8":0.028,"1/4":0.035,"3/8":0.035,"1/2":0.049,"3/4":0.065,"1":0.065};
+const DEF={
+ fit:{
+  elbow:{name:"용접 엘보 90°",v:{"1/4":14.2,"3/8":17.5,"1/2":20.6}},
+  tee:{name:"용접 티",v:{"1/4":20.8,"3/8":23.9,"1/2":26.9}},
+  user1:{name:"내 부품 1",v:{}},
+  user2:{name:"내 부품 2",v:{}}
+ },
+ bend:{ // mm
+  "1/8":{r:9/16*IN,g:1/4*IN},"1/4":{r:9/16*IN,g:5/16*IN},"3/8":{r:15/16*IN,g:7/16*IN},"1/2":{r:1.5*IN,g:11/16*IN},"3/4":{r:null,g:null},"1":{r:null,g:null}
+ }
+};
+let S;
+function load(){try{S=JSON.parse(localStorage.getItem("pipecalc.v1"))}catch(e){}if(!S||!S.fit||!S.bend)S=JSON.parse(JSON.stringify(DEF));if(!S.unit)S.unit="mm";if(!S.size)S.size="1/4";}
+function save(){localStorage.setItem("pipecalc.v1",JSON.stringify(S))}
+load();
+const $=id=>document.getElementById(id);
+
+// 숫자 읽기: 25.4 / 3/8 / 1-1/2 / 1 1/2
+function num(s){
+ if(s==null)return NaN;s=String(s).trim().replace(/,/g,".");if(!s)return NaN;
+ let m=s.match(/^(-?\d+(?:\.\d+)?)[\s-]+(\d+)\/(\d+)$/);if(m)return +m[1]+ (m[2]/m[3])*(m[1].startsWith("-")?-1:1);
+ m=s.match(/^(-?\d+)\/(\d+)$/);if(m)return m[1]/m[2];
+ return s.match(/^-?\d*\.?\d+$/)?+s:NaN;
+}
+function lenIn(id){const v=num($(id).value);return isNaN(v)?NaN:(S.unit==="in"?v*IN:v)} // → mm
+function frac(inch){ // 가장 가까운 1/16
+ const neg=inch<0;inch=Math.abs(inch);let w=Math.floor(inch),n=Math.round((inch-w)*16);if(n===16){w++;n=0}
+ let d=16;while(n&&n%2===0){n/=2;d/=2}
+ return (neg?"-":"")+(n?(w?w+"-":"")+n+"/"+d:w)+'"';
+}
+function fmt(mm){return `<b>${mm.toFixed(1)} mm</b> <span class="sub">(${(mm/IN).toFixed(3)}" ≈ ${frac(mm/IN)})</span>`}
+function big(mm){return `<div class="big">${mm.toFixed(1)} mm</div><div class="sub">${(mm/IN).toFixed(3)} inch ≈ ${frac(mm/IN)}</div>`}
+function sizeOpts(sel){sel.innerHTML=SIZES.map(s=>`<option value="${s}">${s}"  (${(OD[s]*IN).toFixed(2)} mm)</option>`).join("");sel.value=S.size}
+
+// 탭, 단위
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+ document.querySelectorAll("section").forEach(x=>x.classList.toggle("on",x.id===b.dataset.t));
+ if(b.dataset.t==="set")drawSet();
+});
+function setUnit(u){S.unit=u;save();document.querySelectorAll(".unit button").forEach(x=>x.classList.toggle("on",x.dataset.u===u));
+ document.querySelectorAll(".uL").forEach(x=>x.textContent=u==="in"?"(inch)":"(mm)");calcAll()}
+document.querySelectorAll(".unit button").forEach(b=>b.onclick=()=>setUnit(b.dataset.u));
+
+// ===== 절단 길이 =====
+function fitOpts(){
+ const o=[`<option value="none">없음 (튜브 끝 그대로)</option>`];
+ for(const k in S.fit)o.push(`<option value="${k}">${S.fit[k].name}</option>`);
+ o.push(`<option value="custom">직접 입력</option>`);
+ ["c_a","c_b"].forEach(id=>{const v=$(id).value;$(id).innerHTML=o.join("");$(id).value=v||"elbow"});
+}
+function takeoff(key,size,customId){
+ if(key==="none")return 0;
+ if(key==="custom")return lenIn(customId);
+ const v=S.fit[key].v[size];return (v===undefined||v===null||v==="")?null:+v;
+}
+function calcCut(){
+ const size=$("c_size").value,cc=lenIn("c_cc"),gap=num($("c_gap").value)||0;
+ const a=$("c_a").value,b=$("c_b").value;
+ $("c_custom").style.display=(a==="custom"||b==="custom")?"flex":"none";
+ const r=$("c_res");
+ if(isNaN(cc)){r.innerHTML='<span class="sub">도면 치수를 넣으세요.</span>';return}
+ const ta=takeoff(a,size,"c_ca"),tb=takeoff(b,size,"c_cb");
+ for(const [t,k] of [[ta,a],[tb,b]]){
+  if(t===null){r.innerHTML=`<span class="err">${S.fit[k].name}의 ${size}" 값이 없어요. [설정]에서 넣어 주세요.</span>`;return}
+  if(isNaN(t)){r.innerHTML='<span class="err">직접 입력 값을 넣으세요.</span>';return}
+ }
+ const nG=(a!=="none"?1:0)+(b!=="none"?1:0);
+ const cut=cc-ta-tb-gap*nG;
+ if(cut<=0){r.innerHTML='<span class="err">절단 길이가 0 이하예요. 도면 치수를 확인하세요.</span>';return}
+ r.innerHTML=`<div class="sub">자를 길이</div>${big(cut)}
+ <div class="note">${cc.toFixed(1)} − ${ta.toFixed(1)} − ${tb.toFixed(1)}${gap&&nG?` − 갭 ${gap}×${nG}`:""} = ${cut.toFixed(1)} mm</div>`;
+}
+
+// ===== 벤딩 =====
+let bMode="off",bAng=30;
+document.querySelectorAll("#b_mode button").forEach(b=>b.onclick=()=>{bMode=b.dataset.m;
+ document.querySelectorAll("#b_mode button").forEach(x=>x.classList.toggle("on",x===b));
+ $("b_off").style.display=bMode==="off"?"":"none";$("b_90").style.display=bMode==="90"?"":"none";calcBend()});
+document.querySelectorAll("#b_ang button").forEach(b=>b.onclick=()=>{bAng=+b.dataset.a;
+ document.querySelectorAll("#b_ang button").forEach(x=>x.classList.toggle("on",x===b));calcBend()});
+
+function calcBend(){
+ const size=$("b_size").value,bd=S.bend[size]||{},R=bd.r,G=bd.g;
+ $("b_info").textContent=`벤딩 반경 ${R?R.toFixed(1)+" mm":"없음"} · 90° 게인 ${G?G.toFixed(1)+" mm":"없음"}`;
+ const r=$("b_res"),svg=$("b_svg");svg.innerHTML="";
+ if(bMode==="off"){
+  const H=lenIn("b_h");
+  if(isNaN(H)||H<=0){r.innerHTML='<span class="sub">높이 차이를 넣으세요.</span>';return}
+  const t=bAng*Math.PI/180,mark=H/Math.sin(t);
+  let out=`<div class="sub">두 마킹 사이 간격 (높이 × ${(1/Math.sin(t)).toFixed(3)})</div>${big(mark)}`;
+  const p1=lenIn("b_p1");
+  if(!isNaN(p1))out+=`<div class="kv"><span>1번 마킹 (튜브 끝에서)</span>${fmt(p1)}</div><div class="kv"><span>2번 마킹 (튜브 끝에서)</span>${fmt(p1+mark)}</div>`;
+  if(R){
+   const minH=2*R*(1-Math.cos(t));
+   if(H<minH-1e-9){out+=`<div class="err" style="margin-top:8px">이 반경(${R.toFixed(1)} mm)과 ${bAng}°로는 높이 ${minH.toFixed(1)} mm 이상만 돼요. 각도를 줄이세요.</div>`}
+   else{
+    const Sg=(H-2*R*(1-Math.cos(t)))/Math.sin(t),L=2*R*t+Sg,A=2*R*Math.sin(t)+Sg*Math.cos(t),sh=L-A;
+    out+=`<div class="kv"><span>줄어드는 길이 (반경 포함)</span>${fmt(sh)}</div>
+    <div class="kv"><span>벤딩 사이 곧은 부분</span>${fmt(Sg)}</div>
+    <div class="note">오프셋 뒤 튜브 끝이 원래보다 ${sh.toFixed(1)} mm 덜 나가요. 그만큼 길게 자르세요.</div>`;
+   }
+  }else out+=`<div class="note">이 사이즈는 벤딩 반경이 없어서 줄어드는 길이는 반경 없이 계산했어요: ${(H*Math.tan(t/2)).toFixed(1)} mm</div>`;
+  out+=`<div class="note">마킹은 벤더의 ${bAng}° 표시에 맞춰 꺾어요 (Swagelok 방식: 간격 = 높이 × 1/sin각도).</div>`;
+  r.innerHTML=out;
+  // 그림
+  const x0=20,y0=95,w=280,hh=Math.min(70,30+H/5),run=60/Math.tan(Math.max(t,0.3))*0.6+20;
+  svg.innerHTML=`<polyline points="${x0},${y0} ${x0+100},${y0} ${x0+100+Math.min(run,90)},${y0-hh} ${x0+w},${y0-hh}" fill="none" stroke="#3fc1c9" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="${x0+100}" cy="${y0}" r="5" fill="#ffd166"/><circle cx="${x0+100+Math.min(run,90)}" cy="${y0-hh}" r="5" fill="#ffd166"/>
+  <text x="${x0+92}" y="${y0+18}" fill="#8fa7b2" font-size="12">마킹1</text><text x="${x0+100+Math.min(run,90)-10}" y="${y0-hh-10}" fill="#8fa7b2" font-size="12">마킹2</text>
+  <line x1="${x0+w-10}" y1="${y0}" x2="${x0+w-10}" y2="${y0-hh}" stroke="#8fa7b2" stroke-dasharray="3 3"/><text x="${x0+w-40}" y="${y0-hh/2}" fill="#8fa7b2" font-size="12">높이</text>`;
+ }else{
+  const l1=lenIn("b_l1"),l2=lenIn("b_l2");
+  if(!G){r.innerHTML='<span class="err">이 사이즈는 90° 게인 값이 없어요. [설정]에서 넣어 주세요.</span>';return}
+  if(isNaN(l1)){r.innerHTML='<span class="sub">첫 번째 다리 길이를 넣으세요.</span>';return}
+  let out=`<div class="sub">마킹 위치 (튜브 끝에서) — 벤더 0 표시에 맞춤</div>${big(l1)}`;
+  if(!isNaN(l2)){out+=`<div class="kv"><span>자를 튜브 전체 길이</span>${fmt(l1+l2-G)}</div><div class="note">${l1.toFixed(1)} + ${l2.toFixed(1)} − 게인 ${G.toFixed(1)} = ${(l1+l2-G).toFixed(1)} mm</div>`}
+  out+=`<div class="note">다음 벤딩이 또 있으면: 다음 마킹 = 이번 마킹 + 다음 다리 길이 − 게인 ${G.toFixed(1)} mm (Swagelok 게인 방식)</div>`;
+  r.innerHTML=out;
+  svg.innerHTML=`<polyline points="40,20 40,95 280,95" fill="none" stroke="#3fc1c9" stroke-width="5" stroke-linejoin="round"/><circle cx="40" cy="95" r="5" fill="#ffd166"/>
+  <text x="48" y="60" fill="#8fa7b2" font-size="12">다리1</text><text x="150" y="88" fill="#8fa7b2" font-size="12">다리2</text>`;
+ }
+}
+
+// ===== 단위 변환 =====
+const LU={in:IN,mm:1,cm:10,m:1000,ft:304.8};
+function calcLen(){
+ const v=num($("v_len").value),u=$("v_lu").value,o=$("v_lres");
+ if(isNaN(v)){o.innerHTML="";return}
+ const mm=v*LU[u];
+ o.innerHTML=`<div class="kv"><span>mm</span><b>${+mm.toFixed(3)}</b></div>
+ <div class="kv"><span>inch</span><b>${+(mm/IN).toFixed(4)}" ≈ ${frac(mm/IN)}</b></div>
+ <div class="kv"><span>cm</span><b>${+(mm/10).toFixed(3)}</b></div>
+ <div class="kv"><span>m</span><b>${+(mm/1000).toFixed(4)}</b></div>
+ <div class="kv"><span>ft</span><b>${+(mm/304.8).toFixed(4)}</b></div>`;
+}
+const PU={psi:6894.757,bar:100000,MPa:1e6,kPa:1000,"kgf/cm²":98066.5,atm:101325,Torr:101325/760}; // → Pa
+$("v_pu").innerHTML=Object.keys(PU).map(k=>`<option>${k}</option>`).join("");
+function calcP(){
+ const v=num($("v_p").value),u=$("v_pu").value,o=$("v_pres");
+ if(isNaN(v)){o.innerHTML="";return}
+ const pa=v*PU[u];
+ o.innerHTML=Object.keys(PU).filter(k=>k!==u).map(k=>`<div class="kv"><span>${k}</span><b>${+(pa/PU[k]).toPrecision(5)}</b></div>`).join("")+
+ `<div class="note">게이지 압력(G)과 절대 압력(A)은 따로 바꾸지 않아요. 같은 기준끼리 바꿔요.</div>`;
+}
+$("v_tube").innerHTML=`<tr><th>사이즈</th><th>외경 OD</th><th>흔한 두께</th><th>내경 ID</th></tr>`+
+ SIZES.map(s=>{const od=OD[s]*IN,w=WALL[s]*IN;return `<tr><td>${s}"</td><td>${od.toFixed(2)} mm</td><td>${WALL[s]}" (${w.toFixed(2)})</td><td>${(od-2*w).toFixed(2)} mm</td></tr>`}).join("");
+
+// ===== 설정 =====
+function drawSet(){
+ let h=`<tr><th>부품</th>${SIZES.map(s=>`<th>${s}"</th>`).join("")}</tr>`;
+ for(const k in S.fit){
+  h+=`<tr><td><input data-fn="${k}" value="${S.fit[k].name}" style="min-width:80px"></td>`+
+  SIZES.map(s=>`<td><input inputmode="decimal" data-fk="${k}" data-s="${s}" value="${S.fit[k].v[s]??""}"></td>`).join("")+"</tr>";
+ }
+ $("s_fit").innerHTML=h;
+ $("s_bend").innerHTML=`<tr><th>사이즈</th><th>반경</th><th>90° 게인</th></tr>`+SIZES.map(s=>
+  `<tr><td>${s}"</td><td><input inputmode="decimal" data-br="${s}" value="${S.bend[s].r!=null?+S.bend[s].r.toFixed(1):""}"></td><td><input inputmode="decimal" data-bg="${s}" value="${S.bend[s].g!=null?+S.bend[s].g.toFixed(1):""}"></td></tr>`).join("");
+ document.querySelectorAll("#set input").forEach(i=>i.onchange=()=>{
+  const d=i.dataset,v=i.value.trim()===""?null:num(i.value);
+  if(d.fn)S.fit[d.fn].name=i.value||d.fn;
+  if(d.fk){if(v==null||isNaN(v))delete S.fit[d.fk].v[d.s];else S.fit[d.fk].v[d.s]=v}
+  if(d.br)S.bend[d.br].r=(v==null||isNaN(v))?null:v;
+  if(d.bg)S.bend[d.bg].g=(v==null||isNaN(v))?null:v;
+  save();fitOpts();calcAll();
+ });
+}
+$("s_reset").onclick=()=>{if(confirm("부품·벤더 값을 기본값으로 되돌릴까요?")){const u=S.unit,sz=S.size;S=JSON.parse(JSON.stringify(DEF));S.unit=u;S.size=sz;save();drawSet();fitOpts();calcAll()}};
+
+// 연결
+sizeOpts($("c_size"));sizeOpts($("b_size"));fitOpts();
+["c_size","b_size"].forEach(id=>$(id).addEventListener("change",e=>{S.size=e.target.value;save();$("c_size").value=$("b_size").value=S.size;calcAll()}));
+document.querySelectorAll("input,select").forEach(e=>{e.addEventListener("input",calcAll);e.addEventListener("change",calcAll)});
+function calcAll(){calcCut();calcBend();calcLen();calcP()}
+setUnit(S.unit);
+</script>
+</body>
+</html>

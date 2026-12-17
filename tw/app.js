@@ -11,6 +11,15 @@ const ymd=t=>{const d=new Date(t);return`${d.getFullYear()}/${String(d.getMonth(
 const iso=t=>new Date(t).toISOString().slice(0,10);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const tmo=ms=>{try{return AbortSignal.timeout(ms)}catch(e){return undefined}};
+// 手機（Safari）直接抓 Yahoo、證交所會被擋（CORS），擋到就改走公開轉接站，記住哪一條通
+const PX=[['直接',u=>u],['轉接1',u=>'https://corsproxy.io/?url='+encodeURIComponent(u)],['轉接2',u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)],['轉接3',u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)]];
+const PXR={};try{Object.assign(PXR,JSON.parse(localStorage.getItem('pxRoute')||'{}'))}catch(e){}
+const PXUSED={};
+const PXDEAD={};
+async function xjson(url,ms){const host=new URL(url).host;if(PXDEAD[host]&&Date.now()-PXDEAD[host]<5*6e4)throw new Error('連不上（直接和轉接站都不通，5 分鐘後再試）');const pref=PXR[host];const order=PX.map((_,i)=>i);if(pref!=null&&pref<PX.length){order.splice(order.indexOf(pref),1);order.unshift(pref)}
+ let err,http=0;for(const i of order){try{const r=await fetch(PX[i][1](url),{signal:tmo(i?Math.max(ms,12000):ms),cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=JSON.parse(await r.text());if(PXR[host]!==i){PXR[host]=i;try{localStorage.setItem('pxRoute',JSON.stringify(PXR))}catch(e){}}PXUSED[host]=PX[i][0];return j}catch(e){err=e;if(/^HTTP/.test(e.message||''))http=1}}
+ if(!http)PXDEAD[host]=Date.now();throw err||new Error('抓不到')}
+
 function toast(t){const x=$('toast');x.textContent=t;x.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>x.classList.remove('on'),1800)}
 
 // ---------- 儲存（localStorage ＋ IndexedDB 兩份） ----------
@@ -84,7 +93,7 @@ async function getInst(code,c,today,onMsg){const old=c&&c.inst&&c.inst.length>10
   const rows=[...m.values()].sort((a,b)=>a[0]<b[0]?-1:1);const all=old?old.filter(r=>r[0]<start).concat(rows):rows;return{rows:all,ok:all.length>0}}
  catch(e){return{rows:old||[],ok:!!old}}}
 async function yahoo(code){const s=LIST.find(x=>x.id===code);const sfx=s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO'];let last;
- for(const x of sfx){try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${code}${x}?period1=${Math.floor(Date.UTC(2008,0,1)/1000)}&period2=${Math.floor(Date.now()/1000)}&interval=1d&events=div`;const r=await fetch(u,{signal:tmo(20000)});const j=await r.json();const q=j.chart.result[0];const ts=q.timestamp,Q=q.indicators.quote[0],ac=q.indicators.adjclose&&q.indicators.adjclose[0].adjclose;
+ for(const x of sfx){try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${code}${x}?period1=${Math.floor(Date.UTC(2008,0,1)/1000)}&period2=${Math.floor(Date.now()/1000)}&interval=1d&events=div`;const j=await xjson(u,20000);const q=j.chart.result[0];const ts=q.timestamp,Q=q.indicators.quote[0],ac=q.indicators.adjclose&&q.indicators.adjclose[0].adjclose;
   const rows=[],adj=[];for(let i=0;i<ts.length;i++){if(!(Q.close[i]>0&&Q.open[i]>0))continue;rows.push([iso(ts[i]*1000+8*36e5),Q.open[i],Q.high[i],Q.low[i],Q.close[i],Math.round(Q.volume[i]||0)]);adj.push(ac&&ac[i]>0?ac[i]/Q.close[i]:1)}
   if(rows.length<50)throw new Error('資料太少');return{code,rows,yAdj:adj,div:[],divOk:!!ac,at:Date.now(),src:'Yahoo'}}catch(e){last=e}}
  throw last||new Error('Yahoo 失敗')}
@@ -126,10 +135,10 @@ const twDay=()=>{const t=twNow();return`${t.getFullYear()}/${String(t.getMonth()
 function rtWindow(){const t=twNow(),wd=t.getDay(),hm=t.getHours()*60+t.getMinutes();return wd>=1&&wd<=5&&hm>=8*60+55&&hm<=18*60}
 function mktOpen(){const t=twNow(),wd=t.getDay(),hm=t.getHours()*60+t.getMinutes();return wd>=1&&wd<=5&&hm>=9*60&&hm<=13*60+35}
 async function rtMis(codes){const ex=[];for(const c of codes){const s=LIST.find(x=>x.id===c);const k=c.toLowerCase();if(!s||s.t!=='tpex')ex.push('tse_'+k+'.tw');if(!s||s.t!=='twse')ex.push('otc_'+k+'.tw')}
- ex.push('tse_t00.tw');const u=`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(ex.join('|'))}&json=1&delay=0&_=${Date.now()}`;const r=await fetch(u,{signal:tmo(8000),cache:'no-store'});const j=await r.json();const out={};
+ ex.push('tse_t00.tw');const u=`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(ex.join('|'))}&json=1&delay=0&_=${Date.now()}`;const j=await xjson(u,8000);const out={};
  for(const m of (j.msgArray||[])){const y=+m.y;let px=+m.z,bid=false;if(!(px>0)){const b=String(m.b||'').split('_')[0];px=+b;bid=true}if(!(px>0&&y>0)||!m.d)continue;const d=`${m.d.slice(0,4)}/${m.d.slice(4,6)}/${m.d.slice(6,8)}`;out[m.c]={px,prev:y,o:+m.o||null,h:+m.h||null,l:+m.l||null,vol:(+m.v||0)*1000,day:d,time:(m.t||'').slice(0,5),bid,src:'證交所即時'}}
  if(!Object.keys(out).length)throw new Error('沒有資料');return out}
-async function rtYahoo(codes){const out={};for(const c of codes.concat(['t00'])){const s=LIST.find(x=>x.id===c);const sfx=c==='t00'?['']:s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO'];for(const x of sfx){try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${c==='t00'?'%5ETWII':c}${x}?interval=1m&range=1d&_=${Date.now()}`,{signal:tmo(8000),cache:'no-store'});const j=await r.json();const m=j.chart.result[0].meta;if(!(m.regularMarketPrice>0))continue;const t=new Date(m.regularMarketTime*1000+(new Date().getTimezoneOffset()+480)*6e4);const d=`${t.getFullYear()}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}`;out[c]={px:m.regularMarketPrice,prev:m.chartPreviousClose||m.previousClose,h:m.regularMarketDayHigh||null,l:m.regularMarketDayLow||null,vol:m.regularMarketVolume||0,day:d,time:`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`,src:'Yahoo（可能延遲）'};break}catch(e){}}}
+async function rtYahoo(codes){const out={};for(const c of codes.concat(['t00'])){const s=LIST.find(x=>x.id===c);const sfx=c==='t00'?['']:s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO'];for(const x of sfx){try{const j=await xjson(`https://query1.finance.yahoo.com/v8/finance/chart/${c==='t00'?'%5ETWII':c}${x}?interval=1m&range=1d&_=${Date.now()}`,8000);const m=j.chart.result[0].meta;if(!(m.regularMarketPrice>0))continue;const t=new Date(m.regularMarketTime*1000+(new Date().getTimezoneOffset()+480)*6e4);const d=`${t.getFullYear()}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}`;out[c]={px:m.regularMarketPrice,prev:m.chartPreviousClose||m.previousClose,h:m.regularMarketDayHigh||null,l:m.regularMarketDayLow||null,vol:m.regularMarketVolume||0,day:d,time:`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`,src:'Yahoo（可能延遲）'};break}catch(e){}}}
  if(!Object.keys(out).length)throw new Error('沒有資料');return out}
 let rtBusy=false;
 async function rtUpdate(codes,force){codes=[...new Set(codes.filter(Boolean))];if(!codes.length||rtBusy)return;if(!force&&!rtWindow())return;rtBusy=true;
@@ -249,7 +258,7 @@ const M15=15*6e4,TWO=8*36e5;
 const twP=t=>{const d=new Date(t+TWO);return{day:d.toISOString().slice(0,10),hm:d.getUTCHours()*60+d.getUTCMinutes(),wd:d.getUTCDay()}};
 const hhmm=t=>{const p=twP(t);return String(Math.floor(p.hm/60)).padStart(2,'0')+':'+String(p.hm%60).padStart(2,'0')};
 async function y15(code,range){const syms=code==='^TWII'?['%5ETWII']:(()=>{const s=LIST.find(y=>y.id===code);return(s&&s.t==='tpex'?['.TWO','.TW']:['.TW','.TWO']).map(f=>code+f)})();let err;
- for(const sy of syms){try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${sy}?interval=15m&range=${range}&_=${Date.now()}`,{signal:tmo(15000),cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const q=j.chart.result[0],ts=q.timestamp||[],Q=q.indicators.quote[0];const m=new Map();
+ for(const sy of syms){try{const j=await xjson(`https://query1.finance.yahoo.com/v8/finance/chart/${sy}?interval=15m&range=${range}&_=${Date.now()}`,15000);const q=j.chart.result[0],ts=q.timestamp||[],Q=q.indicators.quote[0];const m=new Map();
   for(let i=0;i<ts.length;i++){if(!(Q.close[i]>0&&Q.open[i]>0&&Q.high[i]>0&&Q.low[i]>0))continue;const t=Math.floor(ts[i]*1000/M15)*M15;const p=twP(t);if(p.wd===0||p.wd===6||p.hm<9*60||p.hm>13*60+30)continue;m.set(t,[t,Q.open[i],Q.high[i],Q.low[i],Q.close[i],Q.volume[i]||0])}
   const B=[...m.values()].sort((a,b)=>a[0]-b[0]);if(!B.length)throw new Error('沒有資料');return B}catch(e){err=e}}
  throw err||new Error('抓不到')}
@@ -276,7 +285,7 @@ function tfApply(){if(!jOn())return;try{for(const id of['verdict','odds','ind','
 // 往後數 n 根 15 分 K（9:00~13:15 開始的 18 根，跳過週末）
 function add15(t,n){let x=t,k=0;while(k<n){x+=M15;const p=twP(x);if(p.wd===0||p.wd===6||p.hm<9*60||p.hm>13*60+15)continue;k++}return x}
 function renderJM(){const box=$('jmBar');if(!box)return;box.textContent='';const r=el('div','row');r.append(el('span','note','判斷用：'));for(const[m,t]of[['m15','15 分 K'],['d','日 K']]){const b=el('button','btn sm '+(JM===m?'acc':'ghost'),t);b.type='button';b.onclick=()=>setJM(m);r.append(b)}box.append(r);
- if(JM==='m15'&&S.code){if(S.J&&S.J.err&&S.J.code===S.code)box.append(el('p','err',`15 分 K 抓不到（${S.J.err}）。15 分 K 只能從 Yahoo 抓。下面先用日 K 判斷。`));else if(jOn()){const K=S.J.K,n=K.c.length-1;box.append(el('p','note',`用最近大約兩個月的 15 分 K（Yahoo，可能延遲幾分鐘）。最後一根收完的是 ${ymd(K.t[n])} ${hhmm(K.t[n])}，${mktOpen()?'盤中每分鐘更新，每收完一根就重新判斷':'收盤了，明天開盤後繼續'}。`))}}}
+ if(JM==='m15'&&S.code){if(S.J&&S.J.err&&S.J.code===S.code)box.append(el('p','err',`15 分 K 抓不到（${S.J.err}）。15 分 K 只能從 Yahoo 抓，直接和轉接站都試過了。下面先用日 K 判斷。可以到「設定 → 檢查資料來源」看哪裡不通。`));else if(jOn()){const K=S.J.K,n=K.c.length-1;box.append(el('p','note',`用最近大約兩個月的 15 分 K（Yahoo，可能延遲幾分鐘）。最後一根收完的是 ${ymd(K.t[n])} ${hhmm(K.t[n])}，${mktOpen()?'盤中每分鐘更新，每收完一根就重新判斷':'收盤了，明天開盤後繼續'}。`))}}}
 async function setJM(m){if(JM===m||S.busy)return;JM=m;LS.set('judgeMode',m);if(m==='m15'&&S.code&&!jOn()){S.busy=true;try{S.J=await loadJ(S.code,t=>$('prog').textContent=t)}catch(e){S.J={code:S.code,err:e.message||String(e)}}finally{S.busy=false;$('prog').textContent=''}}renderAll();updFavV(S.code)}
 let jBusy=false;async function refreshJ(){if(JM!=='m15'||!S.code||S.busy||jBusy)return;jBusy=true;const code=S.code;try{const old=jOn()?S.J.K.c.length:0,pk=S.v&&S.v.kind;const J=await loadJ(code,null,{noLearn:!!LEARN['m15:'+code]});if(S.code!==code)return;S.J=J;
  if(J.K.c.length!==old){inJ(renderVerdict);inJ(renderPlan);inJ(renderLearn);tfApply();renderJM();updFavV(code);if(S.v&&S.v.kind==='buy'&&pk!=='buy')toast(`${code} 15 分 K 出現買進訊號`)}renderHead();renderChart()}catch(e){}finally{jBusy=false}}
@@ -429,7 +438,8 @@ async function probe(){const out=$('probeOut');out.textContent='檢查中…';co
  try{const c=await yahoo('2330');res.push(`Yahoo：可以（${c.rows.length} 筆）`)}catch(e){res.push('Yahoo：不行（'+(e.message||e)+'）')}
  try{const q=await rtMis(['2330']);res.push(`證交所即時：可以（2330 ${q['2330'].px}，${q['2330'].time}）`)}catch(e){res.push('證交所即時：不行（'+(e.message||e)+'）')}
  try{const q=await rtYahoo(['2330']);res.push(`Yahoo 即時：可以（2330 ${q['2330'].px}，${q['2330'].time}）`)}catch(e){res.push('Yahoo 即時：不行（'+(e.message||e)+'）')}
- out.textContent=res.join('\n');out.style.whiteSpace='pre-line'}
+ try{const B=await y15('2330','5d');res.push(`Yahoo 15 分 K：可以（${B.length} 根，最後 ${hhmm(B[B.length-1][0])}）`)}catch(e){res.push('Yahoo 15 分 K：不行（'+(e.message||e)+'）')}
+ res.push('走哪條路：'+(Object.keys(PXUSED).map(h=>h.split('.').slice(-2,-1)[0]+'＝'+PXUSED[h]).join('、')||'都沒通'));out.textContent=res.join('\n');out.style.whiteSpace='pre-line'}
 async function pasteGo(){const txt=$('paste').value;const rows=[];for(const ln of txt.split(/\r?\n/)){const p=ln.split(/[,\t;]/).map(x=>x.trim());if(p.length<5)continue;const d=p[0].replace(/\//g,'-');if(!/^\d{4}-\d{1,2}-\d{1,2}$/.test(d))continue;const[o,h,l,c]=p.slice(1,5).map(Number);if(!(o>0&&h>0&&l>0&&c>0))continue;const dd=d.split('-').map((x,i)=>i?x.padStart(2,'0'):x).join('-');rows.push([dd,o,h,l,c,+p[5]||0])}
  rows.sort((a,b)=>a[0].localeCompare(b[0]));if(rows.length<60){toast('讀到的行數太少（'+rows.length+'）');return}const code=(findStock($('q').value)||{id:'PASTE'}).id;await IDB.set('k_'+code,{code,rows,div:[],divOk:false,at:Date.now(),src:'貼上'});LEARN[code]=null;delete LEARN[code];await openStock(code,false);toast(`用貼上的 ${rows.length} 天資料`)}
 

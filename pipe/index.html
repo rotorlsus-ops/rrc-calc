@@ -129,6 +129,8 @@ svg{width:100%;height:auto;margin-top:8px}
    <div class="note">기본값은 Swagelok 핸드 벤더 값이에요. 쓰는 벤더·튜브로 직접 재면 더 정확해요: 곧은 튜브 길이를 재고 90°로 한 번 꺾은 뒤, 두 다리 길이(꼭짓점까지)를 더한 값 − 원래 길이 = 줄어드는 길이. 여기서 고치면 [설정]에도 저장돼요. 다른 각도는 이 값으로 비례 계산해요.</div>
    <div id="m_list"></div>
    <button class="btn add" id="m_add">+ 벤딩 포인트 추가</button>
+   <label>끝 여유 길이 (선택, 다 꺾은 뒤 맞춰 자를 만큼) <span class="uL"></span></label>
+   <input id="m_extra" type="text" inputmode="decimal" placeholder="예: 20 · 비워 두면 0">
    <div class="note">꼭짓점 = 꺾이기 전·후 직선의 중심선을 연장해서 만나는 점(도면 치수 기준). 마지막 포인트의 길이는 꼭짓점 ~ 튜브 끝이에요.</div>
   </div>
   <div class="res" id="b_res"></div>
@@ -180,7 +182,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-17-4";
+const APPV="2026-12-17-5";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -350,7 +352,7 @@ function vertBefore(bends){
 function drawBends(){
  {const g=(S.bend[S.size]||{}).g;if(document.activeElement!==$("m_gain"))$("m_gain").value=g!=null?+(+g).toFixed(2):""}
  const VB=vertBefore(S.mb.bends);
- $("m_start").value=S.mb.start;$("m_stock").value=S.mb.stock||"";
+ $("m_start").value=S.mb.start;$("m_extra").value=S.mb.extra||"";$("m_stock").value=S.mb.stock||"";
  $("m_list").innerHTML=S.mb.bends.map((b,i)=>`<div class="bend">
   <div class="hd"><span>${i+1}번 벤딩</span>${S.mb.bends.length>1?`<button data-del="${i}">삭제</button>`:""}</div>
   <div class="row">
@@ -365,6 +367,7 @@ function drawBends(){
 }
 $("m_gain").addEventListener("input",()=>{const v=num($("m_gain").value),sz=$("b_size").value;if(!S.bend[sz])S.bend[sz]={};
  S.bend[sz].g=isNaN(v)?null:v;save();calcBend()});
+$("m_extra").addEventListener("input",()=>{S.mb.extra=$("m_extra").value;save();calcBend()});
 $("m_start").addEventListener("input",()=>{S.mb.start=$("m_start").value;save()});
 $("m_stock").addEventListener("input",()=>{S.mb.stock=$("m_stock").value;save()});
 $("m_add").onclick=()=>{const last=S.mb.bends[S.mb.bends.length-1]||{a:90,d:"L"};S.mb.bends.push({a:last.a,d:last.d,len:""});save();drawBends();calcBend();
@@ -391,10 +394,12 @@ function calcMulti(size,R,G,r,svg){
  const allLen=B.every(b=>!isNaN(b.len));
  if(allLen){
   const sumL=L0+B.reduce((a,b)=>a+b.len,0),sumG=gains.reduce((a,g)=>a+g,0);
-  out+=`<div class="kv" style="margin-top:8px"><span>자를 튜브 전체 길이</span>${fmt(sumL-sumG)}</div>
+  const EX=toMM(S.mb.extra)>0?toMM(S.mb.extra):0;
+  out+=`<div class="kv" style="margin-top:8px"><span>자를 튜브 전체 길이${EX?` (끝 여유 ${n1(EX)} 포함)`:""}</span>${fmt(sumL-sumG+EX)}</div>
+  ${EX?`<div class="note">여유 없이 딱 맞는 길이는 ${(sumL-sumG).toFixed(1)} mm예요. 다 꺾은 뒤 마지막 길이를 재고 남는 만큼 자르세요.</div>`:""}
   <div class="note">도면 길이 합 ${sumL.toFixed(1)} − 벤딩으로 줄어드는 길이 합 <b style="color:#ff8a7a">${sumG.toFixed(1)}</b> mm (${B.map((b,i)=>`${CN[i]||i+1} ${b.a}° ${gains[i].toFixed(1)}`).join(", ")})</div>`;
   const stock=toMM(S.mb.stock);
-  if(!isNaN(stock)){const left=stock-(sumL-sumG);
+  if(!isNaN(stock)){const left=stock-(sumL-sumG+EX);
    out+=left>=0?`<div class="kv"><span>${stock.toFixed(0)} mm 튜브 한 개로 가능 — 남는 길이</span>${fmt(left)}</div>`
    :`<div class="err" style="margin-top:6px">${stock.toFixed(0)} mm 튜브로는 ${(-left).toFixed(1)} mm 모자라요.</div>`}
  }else out+=`<div class="note">모든 포인트의 길이를 넣으면 자를 전체 길이가 나와요.</div>`;
@@ -439,7 +444,7 @@ function calcMulti(size,R,G,r,svg){
  M3={C,V,marks,segV:[L0,...B.map(b=>b.len)]};
  svg.innerHTML="";draw3d();
  // 곧은 튜브 그림: 튜브 끝에서 각 마킹까지
- const cut=allLen?L0+B.reduce((a,b)=>a+b.len,0)-gains.reduce((a,g)=>a+g,0):null;
+ const cut=allLen?L0+B.reduce((a,b)=>a+b.len,0)-gains.reduce((a,g)=>a+g,0)+(toMM(S.mb.extra)>0?toMM(S.mb.extra):0):null;
  const stock=toMM(S.mb.stock),len=Math.max(...[cut,isNaN(stock)?null:stock,marks[marks.length-1]*1.08].filter(v=>v));
  const X=v=>14+v/len*292,yb=60;
  let g=`<rect x="14" y="${yb-6}" width="292" height="12" rx="6" fill="#0b1419" stroke="#2a3f4a"/>`;

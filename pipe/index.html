@@ -127,6 +127,9 @@ svg{width:100%;height:auto;margin-top:8px}
    <label>90° 한 번 꺾을 때 줄어드는 길이 (게인, mm) — 이 사이즈</label>
    <input id="m_gain" type="text" inputmode="decimal" placeholder="예: 7.9">
    <div class="note">기본값은 Swagelok 핸드 벤더 값이에요. 쓰는 벤더·튜브로 직접 재면 더 정확해요: 곧은 튜브 길이를 재고 90°로 한 번 꺾은 뒤, 두 다리 길이(꼭짓점까지)를 더한 값 − 원래 길이 = 줄어드는 길이. 여기서 고치면 [설정]에도 저장돼요. 다른 각도는 이 값으로 비례 계산해요.</div>
+   <label>마킹 기준</label>
+   <div class="seg" id="m_ref"><button data-r="C">벤딩 중심 (첫 벤딩부터 빼기)</button><button data-r="V">꼭짓점 (Swagelok L 표시)</button></div>
+   <div class="note" id="m_refnote"></div>
    <div id="m_list"></div>
    <button class="btn add" id="m_add">+ 벤딩 포인트 추가</button>
    <label>끝 여유 길이 (선택, 다 꺾은 뒤 맞춰 자를 만큼) <span class="uL"></span></label>
@@ -182,7 +185,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-17-5";
+const APPV="2026-12-17-6";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -352,7 +355,7 @@ function vertBefore(bends){
 function drawBends(){
  {const g=(S.bend[S.size]||{}).g;if(document.activeElement!==$("m_gain"))$("m_gain").value=g!=null?+(+g).toFixed(2):""}
  const VB=vertBefore(S.mb.bends);
- $("m_start").value=S.mb.start;$("m_extra").value=S.mb.extra||"";$("m_stock").value=S.mb.stock||"";
+ drawRef();$("m_start").value=S.mb.start;$("m_extra").value=S.mb.extra||"";$("m_stock").value=S.mb.stock||"";
  $("m_list").innerHTML=S.mb.bends.map((b,i)=>`<div class="bend">
   <div class="hd"><span>${i+1}번 벤딩</span>${S.mb.bends.length>1?`<button data-del="${i}">삭제</button>`:""}</div>
   <div class="row">
@@ -367,6 +370,9 @@ function drawBends(){
 }
 $("m_gain").addEventListener("input",()=>{const v=num($("m_gain").value),sz=$("b_size").value;if(!S.bend[sz])S.bend[sz]={};
  S.bend[sz].g=isNaN(v)?null:v;save();calcBend()});
+function drawRef(){const r=S.mb.ref==="V"?"V":"C";document.querySelectorAll("#m_ref button").forEach(b=>b.classList.toggle("on",b.dataset.r===r));
+ $("m_refnote").textContent=r==="C"?"마킹 = 꺾이는 부분의 가운데. 꼭짓점 길이에서 그 벤딩 게인의 절반을 빼서 1번 벤딩부터 줄어드는 길이가 들어가요. 마킹을 벤더 가운데에 맞춰 꺾으세요.":"마킹 = 꼭짓점 길이 그대로. 벤더의 L(90°) 표시에 마킹을 맞추는 Swagelok 방식이라 1번 마킹은 빼는 값이 없어요."}
+document.querySelectorAll("#m_ref button").forEach(b=>b.onclick=()=>{S.mb.ref=b.dataset.r;save();drawRef();calcBend()});
 $("m_extra").addEventListener("input",()=>{S.mb.extra=$("m_extra").value;save();calcBend()});
 $("m_start").addEventListener("input",()=>{S.mb.start=$("m_start").value;save()});
 $("m_stock").addEventListener("input",()=>{S.mb.stock=$("m_stock").value;save()});
@@ -388,9 +394,10 @@ function calcMulti(size,R,G,r,svg){
  const n=B.length,gains=B.map(b=>gainFor(b.a,R,G)),T=B.map(b=>R?R*Math.tan(b.a*Math.PI/360):0);
  let marks=[L0],warn=[];
  for(let i=1;i<n;i++){if(isNaN(B[i-1].len))break;marks.push(marks[i-1]+B[i-1].len-gains[i-1])}
+ const CEN=S.mb.ref!=="V",vm=marks.slice();if(CEN)marks=marks.map((m,i)=>m-gains[i]/2);
  const CN="①②③④⑤⑥⑦⑧⑨⑩";
- let rows=marks.map((m,i)=>`<tr><td>${i+1}번 마킹 <span class="sub">(${B[i].a}°, ${DIRS[B[i].d]||"왼쪽"})</span>${i?`<br><span class="sub">= ${n1(marks[i-1])} + ${n1(B[i-1].len)} − <b style="color:#ff8a7a">${gains[i-1].toFixed(1)}</b> (${CN[i-1]||i+"번"} 벤딩에서 줄어듦)</span>`:""}</td><td>${fmt(m)}</td></tr>`).join("");
- let out=`<div class="sub">튜브 끝에서 각 마킹까지 (벤더 각도 표시에 맞춤)</div><table class="mk">${rows}</table>`;
+ let rows=marks.map((m,i)=>`<tr><td>${i+1}번 마킹 <span class="sub">(${B[i].a}°, ${DIRS[B[i].d]||"왼쪽"})</span>${CEN?`<br><span class="sub">= ${i?`${n1(vm[i-1])} + ${n1(B[i-1].len)} − <b style="color:#ff8a7a">${gains[i-1].toFixed(1)}</b> (${CN[i-1]||i+"번"} 벤딩에서 줄어듦) `:`${n1(L0)} `}− <b style="color:#ff8a7a">${(gains[i]/2).toFixed(1)}</b> (${CN[i]||(i+1)+"번"} 게인 절반)</span>`:(i?`<br><span class="sub">= ${n1(marks[i-1])} + ${n1(B[i-1].len)} − <b style="color:#ff8a7a">${gains[i-1].toFixed(1)}</b> (${CN[i-1]||i+"번"} 벤딩에서 줄어듦)</span>`:"")}</td><td>${fmt(m)}</td></tr>`).join("");
+ let out=`<div class="sub">튜브 끝에서 각 마킹까지 (${CEN?"벤딩 중심에 맞춤":"꼭짓점 기준, 벤더 L 표시에 맞춤"})</div><table class="mk">${rows}</table>`;
  const allLen=B.every(b=>!isNaN(b.len));
  if(allLen){
   const sumL=L0+B.reduce((a,b)=>a+b.len,0),sumG=gains.reduce((a,g)=>a+g,0);
@@ -415,7 +422,7 @@ function calcMulti(size,R,G,r,svg){
   }
  }
  out+=warn.map(w=>`<div class="warn">⚠ ${w}</div>`).join("");
- out+=`<div class="note">다음 마킹 = 이전 마킹 + 다음 길이 − 이전 벤딩 게인 (Swagelok 게인 방식). 90°가 아닌 각도의 게인은 설정의 90° 게인을 각도에 맞게 비례해서 계산했어요. 방향(왼쪽·오른쪽·위·아래)은 그림에만 쓰이고, 마킹 위치는 방향과 상관없이 같아요. 왼쪽·오른쪽은 튜브가 가는 방향 기준, 앞·뒤는 튜브가 위·아래로 서 있을 때만 목록에 나오고, 처음 가던 쪽이 앞이에요.</div>`;
+ out+=`<div class="note">꼭짓점 기준 다음 마킹 = 이전 마킹 + 다음 길이 − 이전 벤딩 게인. 90°가 아닌 각도의 게인은 설정의 90° 게인을 각도에 맞게 비례해서 계산했어요. 방향(왼쪽·오른쪽·위·아래)은 그림에만 쓰이고, 마킹 위치는 방향과 상관없이 같아요. 왼쪽·오른쪽은 튜브가 가는 방향 기준, 앞·뒤는 튜브가 위·아래로 서 있을 때만 목록에 나오고, 처음 가던 쪽이 앞이에요.</div>`;
  r.innerHTML=out;
  // ===== 3D 모델 =====
  const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];

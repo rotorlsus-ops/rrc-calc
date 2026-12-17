@@ -328,7 +328,7 @@ function build15(code,bars,ix){const now=Date.now(),B=bars.filter(b=>b[0]+M15<=n
  if(ix&&ix.length){const m=new Map(ix.map(b=>[b[0],b[4]]));K.mk=K.t.map(t=>m.has(t)?m.get(t):null)}return K}
 const learn15Stale=(code,L)=>!L||L.v!==E.ENGINE_V||L.day!==twDay()||(L.costCfg&&(L.costCfg.disc!==costCfg(code).disc||L.costCfg.slip!==costCfg(code).slip));
 async function loadJ(code,msg,opt){opt=opt||{};msg&&msg('讀取 15 分 K…');const bars=await get15(code,opt.force);let ix=null;try{ix=await get15('^TWII',opt.force)}catch(e){}
- const K=build15(code,bars,ix);if(K.c.length<600){const e2=J15M[code]&&J15M[code].err;throw new Error(`15 分 K 只有 ${K.c.length} 根，學習要 600 根，大約 30 個交易日${e2&&/還差/.test(e2)?'；'+e2.match(/Yahoo 歷史：還差[^；]*/)[0]:''}`)}const A=E.analyze(K);const key='m15:'+code;let L=LEARN[key];
+ const K=build15(code,bars,ix);if(K.c.length<600){const e2=J15M[code]&&J15M[code].err;throw new Error(`15 分 K 只有 ${K.c.length} 根，學習要 600 根，大約 30 個交易日${e2&&/Yahoo 歷史：/.test(e2)?'；'+e2.match(/Yahoo 歷史：[^；]*/)[0]:''}`)}const A=E.analyze(K);const key='m15:'+code;let L=LEARN[key];
  if(!opt.noLearn&&learn15Stale(code,L)){msg&&msg('15 分 K 學習中…（約 1~3 秒）');await sleep(40);L=E.learn(K,{A,cost:costCfg(code)});L.day=twDay();L.tf='m15';LEARN[key]=L;saveLearn()}
  return{code,K,A,L,bars,ix:!!ix}}
 // 15 分 K 模式：把判斷／下單參考／學習畫面暫時換成 15 分 K 的資料

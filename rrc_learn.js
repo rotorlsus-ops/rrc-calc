@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 930638d5a1
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID ae7e143e2f
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -21,10 +21,11 @@ let a=0;for(let i=p;i<2*p;i++)a+=dx[i];a/=p;out[2*p-1]=a;for(let i=2*p;i<n;i++){
 function bbwRank(A,i,look=120){const w=A.bbw[i];if(w==null)return null;let lo=0,c=0;for(let j=Math.max(0,i-look+1);j<=i;j++)if(A.bbw[j]!=null){c++;if(A.bbw[j]<w)lo++}return c>=30?lo/c:null}
 function volRead(k,A,i,n=10){if(i<n+1||A.va[i-1]==null)return null;const ratio=k[i].v/A.va[i-1];const up=k[i].c>=k[i].o;let sp=0,sv=0;const pc=k[i].c-k[i-n].c;for(let j=i-n+1;j<=i;j++){sv+=k[j].v}const prev=k.slice(i-2*n+1,i-n+1).reduce((a,x)=>a+x.v,0);const vchg=prev?sv/prev:null;
 const brk=(A.F.donch&&A.F.donch[i])||(A.bbU[i]!=null&&k[i].c>A.bbU[i]),brkD=(A.F.donchS&&A.F.donchS[i])||(A.bbL[i]!=null&&k[i].c<A.bbL[i]);
-const msgs=[];if(brk||brkD){if(ratio>=1.5)msgs.push(['y',`${brk?'위로 돌파':'아래로 이탈'}한 캔들의 거래량이 평소의 ${ratio.toFixed(2)}배예요. 진짜 움직임일 가능성이 높아요.`]);else if(ratio<1)msgs.push(['w',`${brk?'위로 돌파':'아래로 이탈'}했는데 거래량이 평소의 ${ratio.toFixed(2)}배뿐이에요. 속임수일 수 있어요.`]);else msgs.push(['',`${brk?'위로 돌파':'아래로 이탈'}했고 거래량은 평소의 ${ratio.toFixed(2)}배예요. 1.5배 이상이면 더 믿을 만해요.`])}
-else msgs.push([ratio>=1.5?'y':ratio<0.7?'w':'',`마지막 캔들(${up?'양봉':'음봉'}) 거래량은 평소의 ${ratio.toFixed(2)}배예요.${ratio<0.7?' 거래량 없는 움직임은 쉽게 되돌려져요.':ratio>=1.5?' 거래량이 실린 움직임이에요.':''}`]);
-if(vchg!=null){if(pc>0&&vchg<0.8)msgs.push(['w',`최근 ${n}개 캔들 동안 가격은 올랐는데 거래량은 앞 ${n}개보다 ${Math.round((1-vchg)*100)}% 줄었어요. 힘이 약한 상승일 수 있어요.`]);else if(pc<0&&vchg<0.8)msgs.push(['',`최근 ${n}개 캔들 동안 가격은 내렸는데 거래량은 ${Math.round((1-vchg)*100)}% 줄었어요. 파는 힘이 약해지는 중일 수 있어요.`]);else if(vchg>=1.2)msgs.push(['',`최근 ${n}개 캔들 거래량이 앞 ${n}개보다 ${Math.round((vchg-1)*100)}% 늘었어요. 지금 방향(${pc>=0?'상승':'하락'})에 힘이 실리고 있어요.`])}
-if(A.F.obvDivS&&A.F.obvDivS[i])msgs.push(['w','OBV 하락 다이버전스: 가격 고점은 높아졌는데 OBV는 낮아졌어요. 거짓 상승일 수 있어요.']);if(A.F.obvDiv&&A.F.obvDiv[i])msgs.push(['y','OBV 상승 다이버전스: 가격 저점은 낮아졌는데 OBV는 높아졌어요. 거짓 하락일 수 있어요.']);
+const msgs=[],x=ratio.toFixed(2),dir=up?'상승':'하락',bong=up?'양봉':'음봉';
+if(brk||brkD){const w=brk?'위로 돌파':'아래로 이탈',bd=brk?'상승':'하락';if(ratio>=1.5)msgs.push(['y',`${w}한 캔들은 거래량이 평소의 ${x}배라 ${bd} 힘이 강해요(진짜 쪽).`]);else if(ratio<1)msgs.push(['w',`${w}한 캔들은 거래량이 평소의 ${x}배뿐이라 ${bd} 힘이 약해요(가짜 쪽, 속임수일 수 있어요).`]);else msgs.push(['',`${w}한 캔들은 거래량이 평소의 ${x}배라 ${bd} 힘은 보통이에요. 1.5배를 넘으면 진짜 쪽이에요.`])}
+else if(ratio>=1.5)msgs.push(['y',`마지막 ${bong}은 거래량이 평소의 ${x}배라 ${dir} 힘이 강해요(진짜 쪽).`]);else if(ratio<1)msgs.push(['w',`마지막 ${bong}은 거래량이 평소의 ${x}배라 ${dir} 힘이 약해요(가짜 쪽).`]);else msgs.push(['',`마지막 ${bong}은 거래량이 평소의 ${x}배라 ${dir} 힘은 보통이에요. 1.5배를 넘으면 진짜 쪽이에요.`]);
+if(vchg!=null){const go=pc>=0?'올라서 상승':'내려서 하락',dn=pc>=0?'상승':'하락';if(vchg>=1.2)msgs.push(['y',`최근 ${n}개 캔들은 거래량이 ${Math.round((vchg-1)*100)}% 늘면서 ${go} 쪽이 진짜에 가까워요.`]);else if(vchg<0.8)msgs.push(['w',`최근 ${n}개 캔들은 ${pc>=0?'올랐':'내렸'}는데 거래량이 ${Math.round((1-vchg)*100)}% 줄어서 ${dn} 쪽이 가짜에 가까워요(힘이 약해요).`]);else msgs.push(['',`최근 ${n}개 캔들은 거래량이 앞 ${n}개와 비슷해서(${vchg.toFixed(2)}배) ${dn} 쪽 힘은 보통이에요.`])}
+if(A.F.obvDivS&&A.F.obvDivS[i])msgs.push(['w','OBV 하락 다이버전스: 가격 고점은 높아졌는데 사는 돈(OBV)은 줄었어요. 상승이 가짜일 수 있어요(가짜 쪽).']);if(A.F.obvDiv&&A.F.obvDiv[i])msgs.push(['y','OBV 상승 다이버전스: 가격 저점은 낮아졌는데 사는 돈(OBV)은 늘었어요. 하락이 가짜일 수 있어요.']);
 return{ratio,vchg,pc,msgs,obvUp:A.obvM[i]!=null?A.obv[i]>A.obvM[i]:null}}
 function analyze(k,htf,tf){const n=k.length;const c=k.map(x=>x.c),v=k.map(x=>x.v);const r=rsiCalc(c),m7=sma(c,7),m25=sma(c,25),m99=sma(c,99),e20=ema(c,20),e50=ema(c,50),va=sma(v,20),atr=atrCalc(k),pv=pivots(k);
 const e12=ema(c,12),e26=ema(c,26);const macd=c.map((_,i)=>e12[i]!=null&&e26[i]!=null?e12[i]-e26[i]:null);const sig=ema(macd,9);const hist=macd.map((m,i)=>m!=null&&sig[i]!=null?m-sig[i]:null);
@@ -234,9 +235,9 @@ const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=4;const holdPass=h=>!!h&&h.n>=HOLD
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='930638d5a1';
+const LOGIC_ID='ae7e143e2f';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136','930638d5a1'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];

@@ -40,7 +40,7 @@ function analyze(K){const {o,h,l,c,v}=K,N=c.length;
  // 大盤（加權指數）：沒有的天沿用前一天；在 60 日線之上＝大盤偏多
  A.mkUp=new Array(N).fill(null);if(K.mk){const m=[];let last=null;for(let i=0;i<N;i++){if(K.mk[i]!=null)last=K.mk[i];m.push(last)}let s=0,cnt=0;const q=[];for(let i=0;i<N;i++){const x=m[i];q.push(x);if(x!=null){s+=x;cnt++}if(q.length>60){const y=q.shift();if(y!=null){s-=y;cnt--}}if(x!=null&&cnt===60)A.mkUp[i]=x>s/60?1:0}}
  // 流動性：20 日平均成交金額（元，用未還原價格）
- const raw=K.raw||c;A.turn20=sma(v.map((x,i)=>x*raw[i]),20);
+ const raw=K.raw||c,lm=K.liqMul||1;A.turn20=sma(v.map((x,i)=>x*raw[i]),20).map(x=>x==null?null:x*lm);
  A.reg=c.map((x,i)=>i<60?null:(x/c[i-60]-1>0.08?'U':x/c[i-60]-1<-0.08?'D':'S'));
  A.F=features(K,A);return A}
 
@@ -200,10 +200,10 @@ function simulatePort(items,sigBy,mode,cfg,maxPos){maxPos=maxPos||5;const start=
 // i：要判斷的那天（通常是最後一根）。回傳 kind: 'buy' | 'wait' | 'none'
 function verdict(K,A,L,i){if(i==null)i=K.c.length-1;if(!L||!L.ok)return{kind:'none',why:L&&L.why==='short'?'資料太少（至少要 600 天）':'還沒有學習結果'};
  const hits=L.passed.filter(x=>ruleMatch(x.rule,K,A,i)&&!poolBad(x,K));if(!L.passed.length)return{kind:'wait',why:'這檔股票沒有通過嚴格測試的條件',hits:[]};if(!hits.length)return{kind:'wait',why:'今天沒有符合通過測試的條件',hits:[]};
- const b=hits.slice().sort((a,b)=>b.all.ev-a.all.ev)[0];const c=K.c[i],chg=i>0?c/K.c[i-1]-1:0;
- const t20=A.turn20[i];const checks=[['周線趨勢向上（收盤在 150 日均線之上）',A.ma150[i]!=null&&c>A.ma150[i]],
+ const b=hits.slice().sort((a,b)=>b.all.ev-a.all.ev)[0];const c=K.c[i],ref=K.pc&&K.pc[i]?K.pc[i]:i>0?K.c[i-1]:c,chg=c/ref-1,m15=K.tf==='m15';
+ const t20=A.turn20[i];const checks=[[m15?'長一點的趨勢向上（收盤在 150 根 15 分 K 均線之上，大約 8 個交易日）':'周線趨勢向上（收盤在 150 日均線之上）',A.ma150[i]!=null&&c>A.ma150[i]],
   A.mkUp[i]==null?['大盤在 60 日線之上（大盤資料抓不到，先不算）',true]:['大盤（加權指數）在 60 日線之上',A.mkUp[i]===1],
-  [`成交量夠（20 日平均成交金額 ${t20==null?'-':Math.round(t20/1e6).toLocaleString()} 百萬 ≥ ${LIQ/1e6} 百萬）`,t20!=null&&t20>=LIQ],['今天不是接近漲停（漲幅 < 9%）',chg<0.09],['最近 20 筆裡沒有連續 4 次停損',!(b.recent&&tailLoss(b.recent)>=4)],['期望值 ≥ +0.15R',b.all.ev>=0.15]];
+  [`成交量夠（${m15?'最近 20 根換算成一天約':'20 日平均成交金額'} ${t20==null?'-':Math.round(t20/1e6).toLocaleString()} 百萬 ≥ ${LIQ/1e6} 百萬）`,t20!=null&&t20>=LIQ],[m15?'現在不是接近漲停（比昨天收盤漲 < 9%）':'今天不是接近漲停（漲幅 < 9%）',chg<0.09],['最近 20 筆裡沒有連續 4 次停損',!(b.recent&&tailLoss(b.recent)>=4)],['期望值 ≥ +0.15R',b.all.ev>=0.15]];
  const star=checks.every(x=>x[1]);return{kind:'buy',best:b,hits,star,checks,wr:b.all.wr,liq:t20}}
 // 一起學的條件：在這檔自己過去至少 5 次、平均是虧的 → 這檔不用
 const poolBad=(x,K)=>{const b=x.byCode&&K.code&&x.byCode[K.code];return!!(b&&b.n>=5&&b.ev<0)};

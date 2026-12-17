@@ -12,12 +12,12 @@ const iso=t=>new Date(t).toISOString().slice(0,10);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const tmo=ms=>{try{return AbortSignal.timeout(ms)}catch(e){return undefined}};
 // 手機（Safari）直接抓 Yahoo、證交所會被擋（CORS），擋到就改走公開轉接站，記住哪一條通
-const PX=[['直接',u=>u],['轉接1',u=>'https://corsproxy.io/?url='+encodeURIComponent(u)],['轉接2',u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)],['轉接3',u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)]];
-const PXR={};try{Object.assign(PXR,JSON.parse(localStorage.getItem('pxRoute')||'{}'))}catch(e){}
+const PX=[['直接',u=>u],['轉接1',u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)],['轉接2',u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)]];
+const PXR={};try{Object.assign(PXR,JSON.parse(localStorage.getItem('pxRoute2')||'{}'))}catch(e){}
 const PXUSED={};
 const PXDEAD={};
 async function xjson(url,ms){const host=new URL(url).host;if(PXDEAD[host]&&Date.now()-PXDEAD[host]<5*6e4)throw new Error('連不上（直接和轉接站都不通，5 分鐘後再試）');const pref=PXR[host];const order=PX.map((_,i)=>i);if(pref!=null&&pref<PX.length){order.splice(order.indexOf(pref),1);order.unshift(pref)}
- let err,http=0;for(const i of order){try{const r=await fetch(PX[i][1](url),{signal:tmo(i?Math.max(ms,12000):ms),cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=JSON.parse(await r.text());if(PXR[host]!==i){PXR[host]=i;try{localStorage.setItem('pxRoute',JSON.stringify(PXR))}catch(e){}}PXUSED[host]=PX[i][0];return j}catch(e){err=e;if(/^HTTP/.test(e.message||''))http=1}}
+ let err,http=0;for(const i of order){try{const r=await fetch(PX[i][1](url),{signal:tmo(i?Math.max(ms,12000):ms),cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=JSON.parse(await r.text());if(PXR[host]!==i){PXR[host]=i;try{localStorage.setItem('pxRoute2',JSON.stringify(PXR))}catch(e){}}PXUSED[host]=PX[i][0];return j}catch(e){err=e;if(/^HTTP/.test(e.message||''))http=1}}
  if(!http)PXDEAD[host]=Date.now();throw err||new Error('抓不到')}
 
 function toast(t){const x=$('toast');x.textContent=t;x.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>x.classList.remove('on'),1800)}
@@ -142,7 +142,7 @@ async function rtYahoo(codes){const out={};for(const c of codes.concat(['t00']))
  if(!Object.keys(out).length)throw new Error('沒有資料');return out}
 let rtBusy=false;
 async function rtUpdate(codes,force){codes=[...new Set(codes.filter(Boolean))];if(!codes.length||rtBusy)return;if(!force&&!rtWindow())return;rtBusy=true;
- try{let got=null;const order=rtSrc==='y'?[['y',rtYahoo],['m',rtMis]]:[['m',rtMis],['y',rtYahoo]];for(const[k,f]of order){try{got=await f(codes);rtSrc=k;break}catch(e){}}
+ try{let got=null;const all=[['c',rtCny],['m',rtMis],['y',rtYahoo]];const order=all.filter(x=>x[0]===rtSrc).concat(all.filter(x=>x[0]!==rtSrc));for(const[k,f]of order){try{got=await f(codes);rtSrc=k;break}catch(e){}}
   if(got){for(const c of Object.keys(got))RT[c]=Object.assign(got[c],{at:Date.now()});renderHead();renderFavBar();renderProv();renderChart()}}finally{rtBusy=false}}
 function rtFor(code,K){const q=RT[code];if(!q||!K)return null;if(q.day!==twDay())return null;if(ymd(K.t[K.t.length-1])>=q.day)return null;return q}
 setInterval(async()=>{if(document.hidden||!mktOpen())return;await rtUpdate([S.code,...FAV.map(f=>f.code)]);refreshJ()},60000);
@@ -247,7 +247,7 @@ function renderPlan(){const box=$('plan');box.textContent='';const K=S.K,A=S.A;i
  if(!m15){const jb=el('button','btn acc sm','加入模擬交易');jb.onclick=()=>addTrade(P,v);r.append(jb)}box.append(r);
  const notes=[];if(P.shares===0)notes.push(`本金 ${fmt(num('cap'))} 元、風險 ${num('riskp')}% 買不到 1 股，請調整設定。`);if(P.cashCap)notes.push('本金不夠，張數被本金限制住了（實際虧損會比設定的少）。');const n0=K.c.length-1,t20=A.turn20[n0];if(t20!=null&&t20<E.LIQ)notes.push(`這檔成交金額偏小（20 日平均約 ${fmt(Math.round(t20/1e6))} 百萬元），實際買賣價差會比較大，可能買得比較貴。`);if(A.vma20[n0]>0&&P.shares>0.02*A.vma20[n0]*(K.liqMul||1))notes.push(`建議股數超過每天平均成交量的 2%，可能不好成交，建議減少。`);
  if(P.lots===0&&P.shares>0)notes.push('不到 1 張，要用零股下單（盤中零股 9:00~13:30 每 5 秒撮合一次）。');
- const w=E.worst(x,(num('riskp')||1));if(w)notes.push(`最壞情況：可能連續停損 ${w.streak} 次，本金約少 ${pct(w.lossPct)}。`);notes.push('開盤跳空跌破停損、或跌停賣不掉時，虧損會比上面多。');if(m15)notes.push('15 分 K 是 Yahoo 的資料，沒有還原除權息，除息前後幾天判斷可能不準。模擬日誌只記日 K 的交易。');notes.push('沒有下單功能，請在券商 App 自己下單。');
+ const w=E.worst(x,(num('riskp')||1));if(w)notes.push(`最壞情況：可能連續停損 ${w.streak} 次，本金約少 ${pct(w.lossPct)}。`);notes.push('開盤跳空跌破停損、或跌停賣不掉時，虧損會比上面多。');if(m15)notes.push('15 分 K 沒有還原除權息，除息前後幾天判斷可能不準。模擬日誌只記日 K 的交易。');notes.push('沒有下單功能，請在券商 App 自己下單。');
  for(const t of notes)box.append(el('p','note',t))}
 
 // ---------- 圖 ----------
@@ -262,12 +262,34 @@ async function y15(code,range){const syms=code==='^TWII'?['%5ETWII']:(()=>{const
   for(let i=0;i<ts.length;i++){if(!(Q.close[i]>0&&Q.open[i]>0&&Q.high[i]>0&&Q.low[i]>0))continue;const t=Math.floor(ts[i]*1000/M15)*M15;const p=twP(t);if(p.wd===0||p.wd===6||p.hm<9*60||p.hm>13*60+30)continue;m.set(t,[t,Q.open[i],Q.high[i],Q.low[i],Q.close[i],Q.volume[i]||0])}
   const B=[...m.values()].sort((a,b)=>a[0]-b[0]);if(!B.length)throw new Error('沒有資料');return B}catch(e){err=e}}
  throw err||new Error('抓不到')}
+// ---------- 鉅亨網（cnyes）15 分 K：手機可以直接抓（不用轉接站），也拿來當盤中即時價 ----------
+const CNY='https://ws.api.cnyes.com/ws/api/v1/charting/history';
+const cnySyms=code=>{if(code==='^TWII'||code==='t00')return['TWS:TSE01:INDEX'];const s=LIST.find(y=>y.id===code);return s&&s.t==='tpex'?[`TWO:${code}:STOCK`,`TWS:${code}:STOCK`,`TWG:${code}:STOCK`]:[`TWS:${code}:STOCK`,`TWO:${code}:STOCK`]};
+let CNYV=null;try{CNYV=JSON.parse(localStorage.getItem('cnyV')||'null')}catch(e){}
+const CNYSYM={};let CNYLAST='';
+async function cnyGet(sym,res,rev,days){const now=Math.floor(Date.now()/1000),old=now-days*86400;const u=`${CNY}?resolution=${res}&symbol=${sym}&from=${rev?now:old}&to=${rev?old:now}`;const r=await fetch(u,{signal:tmo(15000),cache:'no-store'});const tx=await r.text();CNYLAST=tx.slice(0,90);if(!r.ok)throw new Error('HTTP '+r.status);const j=JSON.parse(tx);const d=j&&j.data&&j.data.t?j.data:j;if(!d||!d.t||!d.t.length)return null;return d}
+const CNYBAD={};
+async function c15(code,days){if(CNYBAD[code]&&Date.now()-CNYBAD[code]<10*6e4)throw new Error('鉅亨沒有這檔（10 分鐘後再試）');try{return await c15x(code,days)}catch(e){if(!/鉅亨沒有|^HTTP 4/.test(e.message||''))throw e;CNYBAD[code]=Date.now();throw e}}
+async function c15x(code,days){const syms=CNYSYM[code]?[CNYSYM[code]]:cnySyms(code);const vs=[];if(CNYV)vs.push(CNYV);for(const res of['15','5','1'])for(const rev of[true,false])if(!(CNYV&&CNYV.res===res&&CNYV.rev===rev))vs.push({res,rev});
+ let err=null;for(const sym of syms){for(const v of vs){let d;try{d=await cnyGet(sym,v.res,v.rev,v.res==='1'?Math.min(days,20):days)}catch(e){err=e;if(!/^HTTP 4/.test(e.message||''))throw e;continue}if(!d)continue;
+  if(!CNYV||CNYV.res!==v.res||CNYV.rev!==v.rev){CNYV=v;try{localStorage.setItem('cnyV',JSON.stringify(v))}catch(e){}}CNYSYM[code]=sym;
+  const m=new Map();const n=d.t.length;const idx=[...Array(n).keys()].sort((a,b)=>d.t[a]-d.t[b]);
+  for(const i of idx){const ts=d.t[i]>1e12?d.t[i]:d.t[i]*1000;const o=+d.o[i],h=+d.h[i],l=+d.l[i],c=+d.c[i],vv=d.v?+d.v[i]||0:0;if(!(o>0&&h>0&&l>0&&c>0))continue;const t=Math.floor(ts/M15)*M15;const p=twP(t);if(p.wd===0||p.wd===6||p.hm<9*60||p.hm>13*60+30)continue;
+   const b=m.get(t);if(!b)m.set(t,[t,o,h,l,c,vv]);else{b[2]=Math.max(b[2],h);b[3]=Math.min(b[3],l);b[4]=c;b[5]+=vv}}
+  const B=[...m.values()].sort((a,b)=>a[0]-b[0]);if(B.length)return B}}
+ throw err||new Error('鉅亨沒有資料')}
+// 鉅亨的量可能是「張」：和 FinMind 日 K（股）比一比，差 1000 倍就換成股
+async function volFix(code,B){if(code==='^TWII'||!B.length)return 1;let c=null;try{c=await IDB.get('k_'+code)}catch(e){}if(!c||!c.rows||!c.rows.length)return 0;const dv=new Map(c.rows.slice(-15).map(r=>[r[0],r[5]]));const sv=new Map();for(const b of B){const d=twP(b[0]).day;sv.set(d,(sv.get(d)||0)+b[5])}
+ const rs=[];for(const[d,v]of sv){if(dv.has(d)&&v>0&&dv.get(d)>0)rs.push(dv.get(d)/v)}if(!rs.length)return 0;rs.sort((a,b)=>a-b);const r=rs[Math.floor(rs.length/2)];return r>300&&r<3000?1000:1}
+async function rtCny(codes){const out={};for(const c of codes.concat(['t00'])){try{const B=await c15(c==='t00'?'^TWII':c,5);const last=B[B.length-1],day=twP(last[0]).day;const td=B.filter(b=>twP(b[0]).day===day),pv=B.filter(b=>twP(b[0]).day<day);if(!pv.length)continue;const prev=pv[pv.length-1][4];const vf=c==='t00'?0:await volFix(c,B);
+  const tn=twNow();const live=day===twDay().replace(/\//g,'-');out[c]={px:last[4],prev,o:td[0][1],h:Math.max(...td.map(b=>b[2])),l:Math.min(...td.map(b=>b[3])),vol:vf?td.reduce((x,b)=>x+b[5],0)*(vf===1000?1000:1):0,day:day.replace(/-/g,'/'),time:live&&mktOpen()?`${String(tn.getHours()).padStart(2,'0')}:${String(tn.getMinutes()).padStart(2,'0')}`:'13:30',src:'鉅亨'}}catch(e){}}
+ if(!Object.keys(out).filter(k=>k!=='t00').length)throw new Error('沒有資料');return out}
 const J15M={};
 async function get15(code,force){let c=J15M[code]||await IDB.get('k15_'+code);const has=c&&c.bars&&c.bars.length;const lastT=has?c.bars[c.bars.length-1][0]:0;
  if(has&&!force&&Date.now()-c.at<(mktOpen()?50e3:10*6e4))return c.bars;
- const full=!has||Date.now()-lastT>4*864e5||!c.full;let B=await y15(code,full?'60d':'5d');
+ const full=!has||Date.now()-lastT>4*864e5||!c.full;let B,src='鉅亨';try{B=await c15(code,full?62:5);const f=await volFix(code,B);if(f===1000)B.forEach(b=>b[5]*=1000)}catch(e){src='Yahoo';B=await y15(code,full?'60d':'5d')}
  if(!full){const m=new Map(c.bars.map(b=>[b[0],b]));for(const b of B)m.set(b[0],b);B=[...m.values()].sort((a,b)=>a[0]-b[0])}
- const cut=Date.now()-62*864e5;B=B.filter(b=>b[0]>=cut);c={bars:B,at:Date.now(),full:full?Date.now():c.full};J15M[code]=c;IDB.set('k15_'+code,c);return B}
+ const cut=Date.now()-62*864e5;B=B.filter(b=>b[0]>=cut);c={bars:B,at:Date.now(),full:full?Date.now():c.full,src};J15M[code]=c;IDB.set('k15_'+code,c);return B}
 // 只用已經收完的 15 分 K 判斷（還在走的那根不算）
 function build15(code,bars,ix){const now=Date.now(),B=bars.filter(b=>b[0]+M15<=now);const K={code,tf:'m15',liqMul:18,t:[],o:[],h:[],l:[],c:[],v:[],raw:[],pc:[]};
  let day='',prevClose=null,lastClose=null;for(const b of B){const d=twP(b[0]).day;if(d!==day){prevClose=lastClose;day=d}K.t.push(b[0]);K.o.push(b[1]);K.h.push(b[2]);K.l.push(b[3]);K.c.push(b[4]);K.v.push(b[5]);K.raw.push(b[4]);K.pc.push(prevClose);lastClose=b[4]}
@@ -285,7 +307,7 @@ function tfApply(){if(!jOn())return;try{for(const id of['verdict','odds','ind','
 // 往後數 n 根 15 分 K（9:00~13:15 開始的 18 根，跳過週末）
 function add15(t,n){let x=t,k=0;while(k<n){x+=M15;const p=twP(x);if(p.wd===0||p.wd===6||p.hm<9*60||p.hm>13*60+15)continue;k++}return x}
 function renderJM(){const box=$('jmBar');if(!box)return;box.textContent='';const r=el('div','row');r.append(el('span','note','判斷用：'));for(const[m,t]of[['m15','15 分 K'],['d','日 K']]){const b=el('button','btn sm '+(JM===m?'acc':'ghost'),t);b.type='button';b.onclick=()=>setJM(m);r.append(b)}box.append(r);
- if(JM==='m15'&&S.code){if(S.J&&S.J.err&&S.J.code===S.code)box.append(el('p','err',`15 分 K 抓不到（${S.J.err}）。15 分 K 只能從 Yahoo 抓，直接和轉接站都試過了。下面先用日 K 判斷。可以到「設定 → 檢查資料來源」看哪裡不通。`));else if(jOn()){const K=S.J.K,n=K.c.length-1;box.append(el('p','note',`用最近大約兩個月的 15 分 K（Yahoo，可能延遲幾分鐘）。最後一根收完的是 ${ymd(K.t[n])} ${hhmm(K.t[n])}，${mktOpen()?'盤中每分鐘更新，每收完一根就重新判斷':'收盤了，明天開盤後繼續'}。`))}}}
+ if(JM==='m15'&&S.code){if(S.J&&S.J.err&&S.J.code===S.code)box.append(el('p','err',`15 分 K 抓不到（${S.J.err}）。鉅亨和 Yahoo 都試過了。下面先用日 K 判斷。可以到「設定 → 檢查資料來源」看哪裡不通。`));else if(jOn()){const K=S.J.K,n=K.c.length-1;box.append(el('p','note',`用最近大約兩個月的 15 分 K（${(J15M[S.code]&&J15M[S.code].src)||'Yahoo'}，可能延遲一兩分鐘）。最後一根收完的是 ${ymd(K.t[n])} ${hhmm(K.t[n])}，${mktOpen()?'盤中每分鐘更新，每收完一根就重新判斷':'收盤了，明天開盤後繼續'}。`))}}}
 async function setJM(m){if(JM===m||S.busy)return;JM=m;LS.set('judgeMode',m);if(m==='m15'&&S.code&&!jOn()){S.busy=true;try{S.J=await loadJ(S.code,t=>$('prog').textContent=t)}catch(e){S.J={code:S.code,err:e.message||String(e)}}finally{S.busy=false;$('prog').textContent=''}}renderAll();updFavV(S.code)}
 let jBusy=false;async function refreshJ(){if(JM!=='m15'||!S.code||S.busy||jBusy)return;jBusy=true;const code=S.code;try{const old=jOn()?S.J.K.c.length:0,pk=S.v&&S.v.kind;const J=await loadJ(code,null,{noLearn:!!LEARN['m15:'+code]});if(S.code!==code)return;S.J=J;
  if(J.K.c.length!==old){inJ(renderVerdict);inJ(renderPlan);inJ(renderLearn);tfApply();renderJM();updFavV(code);if(S.v&&S.v.kind==='buy'&&pk!=='buy')toast(`${code} 15 分 K 出現買進訊號`)}renderHead();renderChart()}catch(e){}finally{jBusy=false}}
@@ -396,7 +418,7 @@ function renderFav(){renderFavBar();const box=$('favList');box.textContent='';if
   const tg=el('span','tag '+(v&&v.kind==='buy'?'buy':'wait'),v?verdictTxt(v):'-');const o=el('button','btn ghost sm','打開');o.onclick=()=>{$('q').value=f.code;openStock(f.code).then(()=>location.hash='#sec-verdict')};r.append(a,tg,o);box.append(r)}}
 let favStop=false;async function favScan15(){if(S.busy)return;favStop=false;$('favScan').disabled=true;$('favStop').hidden=false;let i=0,fail=0;const keep=S.code;
  for(const f of FAV){if(favStop)break;i++;const m=t=>$('favMsg').textContent=`${i}/${FAV.length} ${f.code} ${t}`;m('');try{const J=await loadJ(f.code,m);const K=J.K,n=K.c.length-1,v=E.verdict(K,J.A,J.L),od=E.upOdds(K,J.A);FAVV[f.code]={up:od?od.up:null,why:v.kind==='none'?v.why:'',kind:v.kind,star:!!v.star,wr:v.wr||null,date:K.t[n],px:K.c[n],chg:K.c[n]/(K.pc[n]||K.c[n-1])-1,at:Date.now(),tf:'m15'};if(f.code===S.code)S.J=J}catch(e){fail++}await sleep(300)}
- saveFav();renderFav();const buys=FAV.filter(f=>FAVV[f.code]&&FAVV[f.code].kind==='buy');$('favMsg').textContent=`用 15 分 K 檢查完 ${i} 檔${fail?`（${fail} 檔失敗，15 分 K 只能從 Yahoo 抓）`:''}。買進訊號 ${buys.length} 檔${buys.length?'：'+buys.map(f=>f.code+' '+(f.name||'')+(FAVV[f.code].star?' ★':' ☆')).join('、'):''}。`;
+ saveFav();renderFav();const buys=FAV.filter(f=>FAVV[f.code]&&FAVV[f.code].kind==='buy');$('favMsg').textContent=`用 15 分 K 檢查完 ${i} 檔${fail?`（${fail} 檔失敗）`:''}。買進訊號 ${buys.length} 檔${buys.length?'：'+buys.map(f=>f.code+' '+(f.name||'')+(FAVV[f.code].star?' ★':' ☆')).join('、'):''}。`;
  $('favScan').disabled=false;$('favStop').hidden=true;if(i&&fail===i){toast('15 分 K 抓不到，改用日 K 檢查');return favScanD()}if(keep&&S.code===keep)renderAll()}
 function favScan(){return JM==='m15'?favScan15():favScanD()}
 async function favScanD(){if(S.busy)return;favStop=false;$('favScan').disabled=true;$('favStop').hidden=false;let i=0,fail=0,limit=false;const keep=S.code;const got=[];
@@ -438,6 +460,8 @@ async function probe(){const out=$('probeOut');out.textContent='檢查中…';fo
  try{const c=await yahoo('2330');res.push(`Yahoo：可以（${c.rows.length} 筆）`)}catch(e){res.push('Yahoo：不行（'+(e.message||e)+'）')}
  try{const q=await rtMis(['2330']);res.push(`證交所即時：可以（2330 ${q['2330'].px}，${q['2330'].time}）`)}catch(e){res.push('證交所即時：不行（'+(e.message||e)+'）')}
  try{const q=await rtYahoo(['2330']);res.push(`Yahoo 即時：可以（2330 ${q['2330'].px}，${q['2330'].time}）`)}catch(e){res.push('Yahoo 即時：不行（'+(e.message||e)+'）')}
+ try{const B=await c15('2330',5);res.push(`鉅亨 15 分 K：可以（${B.length} 根，最後 ${hhmm(B[B.length-1][0])}，${CNYV?CNYV.res+'分'+(CNYV.rev?'倒':'正'):''}）`)}catch(e){res.push('鉅亨 15 分 K：不行（'+(e.message||e)+'）回應：'+CNYLAST)}
+ try{const q=await rtCny(['2330']);res.push(`鉅亨即時：可以（2330 ${q['2330'].px}，前一天 ${q['2330'].prev}）`)}catch(e){res.push('鉅亨即時：不行（'+(e.message||e)+'）')}
  try{const B=await y15('2330','5d');res.push(`Yahoo 15 分 K：可以（${B.length} 根，最後 ${hhmm(B[B.length-1][0])}）`)}catch(e){res.push('Yahoo 15 分 K：不行（'+(e.message||e)+'）')}
  {const now=Math.floor(Date.now()/1000);const T=[['Yahoo15',`https://query1.finance.yahoo.com/v8/finance/chart/2330.TW?interval=15m&range=5d&_=${Date.now()}`],['證交所',`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2330.tw&json=1&delay=0&_=${Date.now()}`],['鉅亨15',`https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=15&symbol=TWS:2330:STOCK&from=${now}&to=${now-5*86400}`]];
   res.push('— 每條路分開試 —');for(const[nm,u]of T){const row=[];for(let i=0;i<(nm==='鉅亨15'?1:PX.length);i++){const t1=Date.now();try{const r=await fetch(PX[i][1](u),{signal:tmo(12000),cache:'no-store'});const tx=await r.text();row.push(`${PX[i][0]} ${r.status}${r.ok?' ok '+tx.length+'字':''}`)}catch(e){row.push(`${PX[i][0]} ✗${(e.name==='TimeoutError'||e.name==='AbortError')?'逾時':(e.message||e).slice(0,20)}`)}}res.push(nm+'：'+row.join('｜'))}}

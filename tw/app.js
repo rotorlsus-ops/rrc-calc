@@ -432,14 +432,16 @@ function renderCalc(){const box=$('calcOut');box.textContent='';const e=num('cEn
  if(S.code){const lim=E.limits(S.K.raw[S.K.raw.length-1],E.isEtf(S.code));box.append(el('p','note',`${S.code} 明天漲停 ${fmt(lim.up)}、跌停 ${fmt(lim.down)}。價格要符合升降單位（現在 ${E.tick(e,E.isEtf(S.code))} 元一檔）。`))}}
 
 // ---------- 資料來源檢查、貼上 ----------
-async function probe(){const out=$('probeOut');out.textContent='檢查中…';const res=[];const t0=Date.now();
+async function probe(){const out=$('probeOut');out.textContent='檢查中…';for(const k in PXDEAD)delete PXDEAD[k];const res=[];const t0=Date.now();
  try{const d=await fm({dataset:'TaiwanStockPrice',data_id:'2330',start_date:iso(Date.now()-10*864e5)});res.push(`FinMind 日 K：可以（${d.length} 筆，${Date.now()-t0}ms）`)}catch(e){res.push('FinMind 日 K：不行（'+e.message+'）')}
  try{const d=await fm({dataset:'TaiwanStockDividendResult',data_id:'2330',start_date:'2024-01-01'});res.push(`FinMind 股利：可以（${d.length} 筆）`)}catch(e){res.push('FinMind 股利：不行（'+e.message+'）')}
  try{const c=await yahoo('2330');res.push(`Yahoo：可以（${c.rows.length} 筆）`)}catch(e){res.push('Yahoo：不行（'+(e.message||e)+'）')}
  try{const q=await rtMis(['2330']);res.push(`證交所即時：可以（2330 ${q['2330'].px}，${q['2330'].time}）`)}catch(e){res.push('證交所即時：不行（'+(e.message||e)+'）')}
  try{const q=await rtYahoo(['2330']);res.push(`Yahoo 即時：可以（2330 ${q['2330'].px}，${q['2330'].time}）`)}catch(e){res.push('Yahoo 即時：不行（'+(e.message||e)+'）')}
  try{const B=await y15('2330','5d');res.push(`Yahoo 15 分 K：可以（${B.length} 根，最後 ${hhmm(B[B.length-1][0])}）`)}catch(e){res.push('Yahoo 15 分 K：不行（'+(e.message||e)+'）')}
- res.push('走哪條路：'+(Object.keys(PXUSED).map(h=>h.split('.').slice(-2,-1)[0]+'＝'+PXUSED[h]).join('、')||'都沒通'));out.textContent=res.join('\n');out.style.whiteSpace='pre-line'}
+ {const now=Math.floor(Date.now()/1000);const T=[['Yahoo15',`https://query1.finance.yahoo.com/v8/finance/chart/2330.TW?interval=15m&range=5d&_=${Date.now()}`],['證交所',`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2330.tw&json=1&delay=0&_=${Date.now()}`],['鉅亨15',`https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=15&symbol=TWS:2330:STOCK&from=${now}&to=${now-5*86400}`]];
+  res.push('— 每條路分開試 —');for(const[nm,u]of T){const row=[];for(let i=0;i<(nm==='鉅亨15'?1:PX.length);i++){const t1=Date.now();try{const r=await fetch(PX[i][1](u),{signal:tmo(12000),cache:'no-store'});const tx=await r.text();row.push(`${PX[i][0]} ${r.status}${r.ok?' ok '+tx.length+'字':''}`)}catch(e){row.push(`${PX[i][0]} ✗${(e.name==='TimeoutError'||e.name==='AbortError')?'逾時':(e.message||e).slice(0,20)}`)}}res.push(nm+'：'+row.join('｜'))}}
+ res.push('走哪條路：'+(Object.keys(PXUSED).map(h=>(h.includes('yahoo')?'Yahoo':h.includes('twse')?'證交所':h)+'＝'+PXUSED[h]).join('、')||'都沒通'));out.textContent=res.join('\n');out.style.whiteSpace='pre-line'}
 async function pasteGo(){const txt=$('paste').value;const rows=[];for(const ln of txt.split(/\r?\n/)){const p=ln.split(/[,\t;]/).map(x=>x.trim());if(p.length<5)continue;const d=p[0].replace(/\//g,'-');if(!/^\d{4}-\d{1,2}-\d{1,2}$/.test(d))continue;const[o,h,l,c]=p.slice(1,5).map(Number);if(!(o>0&&h>0&&l>0&&c>0))continue;const dd=d.split('-').map((x,i)=>i?x.padStart(2,'0'):x).join('-');rows.push([dd,o,h,l,c,+p[5]||0])}
  rows.sort((a,b)=>a[0].localeCompare(b[0]));if(rows.length<60){toast('讀到的行數太少（'+rows.length+'）');return}const code=(findStock($('q').value)||{id:'PASTE'}).id;await IDB.set('k_'+code,{code,rows,div:[],divOk:false,at:Date.now(),src:'貼上'});LEARN[code]=null;delete LEARN[code];await openStock(code,false);toast(`用貼上的 ${rows.length} 天資料`)}
 

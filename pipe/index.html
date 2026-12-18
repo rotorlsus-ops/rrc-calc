@@ -185,7 +185,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-17-8";
+const APPV="2026-12-18-1";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -389,6 +389,9 @@ function calcMulti(size,R,G,r,svg){
  const toMM=v=>{const n=num(v);return isNaN(n)?NaN:(S.unit==="in"?n*IN:n)};
  const L0=toMM(S.mb.start),B=S.mb.bends.map(b=>({a:+b.a,d:b.d,len:toMM(b.len)}));
  if(isNaN(L0)){r.innerHTML='<span class="sub">튜브 끝 ~ 1번 꼭짓점 길이를 넣으세요.</span>';return}
+ if(!(L0>0)){r.innerHTML='<span class="err">튜브 끝 ~ 1번 꼭짓점 길이는 0보다 크게 넣으세요.</span>';return}
+ const badL=B.map((b,i)=>isNaN(b.len)||b.len>0?0:i+1).filter(x=>x);
+ if(badL.length){r.innerHTML=`<span class="err">${badL.map(i=>i+"번 꼭짓점 ~ "+(i===B.length?"튜브 끝":(i+1)+"번 꼭짓점")).join(", ")} 길이는 0보다 크게 넣으세요.</span>`;return}
  const badA=B.map((b,i)=>b.a>0&&b.a<=150?0:i+1).filter(x=>x);
  if(badA.length){r.innerHTML=`<span class="err">${badA.join(", ")}번 벤딩 각도를 0°보다 크고 150° 이하로 넣으세요.</span>`;return}
  if(!R&&!G){r.innerHTML='<span class="err">이 사이즈는 벤딩 반경·게인 값이 없어요. [설정]에서 넣어 주세요.</span>';return}

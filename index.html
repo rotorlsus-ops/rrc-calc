@@ -156,7 +156,7 @@ details.more.big>summary{font-size:16px}
 <main>
 <section>
 <div class="row">
-<div class="seg" id="mkt"><button data-v="coin" aria-pressed="true">코인</button><button data-v="stock" aria-pressed="false">주식</button></div>
+<div class="seg" id="mkt"><button data-v="coin" aria-pressed="true">코인</button><button data-v="stock" aria-pressed="false">주식</button><button data-v="gold" aria-pressed="false" title="PAXG: 금 1온스 가격을 따라가는 코인 시세">금</button></div>
 <div style="flex:1 1 140px"><input id="sym" value="BTCUSDT" aria-label="종목" autocapitalize="characters" autocomplete="off"></div>
 <button class="btn" id="load">불러오기</button>
 </div>
@@ -1126,13 +1126,15 @@ const ro=new ResizeObserver(()=>drawChart());ro.observe($('chartBox'));
 // ---- events ----
 function setSeg(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))}
 function reset(){S.k=[];S.A=null;S.search=null;S.searchKey='';S.src='';S.sides=null;S.verdict=null;S.fillInfo=null;$('last').textContent='-';$('chg').textContent='';$('chart').innerHTML='';$('chk').textContent='';$('chkS').textContent='';$('score').textContent='-';$('search').textContent='';$('sides').textContent='';$('star').textContent='';S.star=null;$('mstate').textContent='';const v=$('verdict');v.className='verdict';v.textContent='';v.append(el('p','note','시세를 받으면 롱과 숏을 비교해요.'));first=true}
-$('mkt').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||b.dataset.v===S.mkt)return;S.mkt=b.dataset.v;setSeg('mkt',S.mkt);$('curBox').hidden=S.mkt!=='stock';$('fee').value=S.mkt==='stock'?'0.15':'0.1';$('sym').value=S.mkt==='stock'?'2330':'BTCUSDT';S.sym=$('sym').value;reset();calc();load()});
+const GOLD='PAXGUSDT',mktMark=()=>setSeg('mkt',S.mkt==='coin'&&S.sym===GOLD?'gold':S.mkt);
+$('mkt').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b&&b.dataset.v==='gold'){if(S.mkt==='coin'&&S.sym===GOLD)return;if(S.mkt!=='coin'){S.mkt='coin';$('curBox').hidden=true;$('fee').value='0.1'}$('sym').value=GOLD;$('load').click();setTimeout(mktMark,0);return}if(!b||b.dataset.v===S.mkt&&!(S.mkt==='coin'&&S.sym===GOLD&&b.dataset.v==='coin'))return;S.mkt=b.dataset.v;setSeg('mkt',S.mkt);$('curBox').hidden=S.mkt!=='stock';$('fee').value=S.mkt==='stock'?'0.15':'0.1';$('sym').value=S.mkt==='stock'?'2330':'BTCUSDT';S.sym=$('sym').value;reset();calc();load()});
 $('tf').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;S.tf=b.dataset.v;setSeg('tf',S.tf);store.set('tf',S.tf);if(S.mkt==='coin'){reset();load()}});
 $('sort').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;S.sort=b.dataset.v;setSeg('sort',S.sort);renderSearch()});
 $('side').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;S.side=b.dataset.v;setSeg('side',S.side);renderSearch()});
 $('dir').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||b.dataset.v===S.dir)return;setDir(b.dataset.v);if(S.A)doSuggest();else calc()});
 $('load').addEventListener('click',()=>{S.sym=$('sym').value.trim().toUpperCase().replace(/[^A-Z0-9_.-]/g,'');$('sym').value=S.sym;if(S.mkt==='coin')store.set('sym',S.sym);if(S.mkt==='coin')reset();load()});
 $('sym').addEventListener('keydown',ev=>{if(ev.key==='Enter')$('load').click()});
+$('load').addEventListener('click',()=>setTimeout(mktMark,0));setTimeout(mktMark,0);
 $('suggest').addEventListener('click',doSuggest);
 for(const id of['entry','stop','target','cap','riskp','minrr','lev','mmr','fund8'])$(id).addEventListener('input',()=>{if(id==='fund8')$('fund8').dataset.user='1';calc();drawChart()});
 {let slT=null;$('slip').addEventListener('input',()=>{calc();clearTimeout(slT);slT=setTimeout(()=>{if(S.A){S.searchKey='';compute(false)}},700)})}

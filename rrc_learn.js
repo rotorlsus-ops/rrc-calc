@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 0d8b4e6053
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 103c211be1
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -42,9 +42,9 @@ A.hasSes=!!TF_MS[tf]&&TF_MS[tf]<864e5;A.tfMs=TF_MS[tf]||0;A.fund=new Array(n).fi
 const fu=Array.isArray(k.fund)?k.fund:null;if(fu&&fu.length>100&&TF_MS[tf]){const fp=fu.map((x,j)=>{if(j<90)return null;let lo=0,m=0;for(let q=Math.max(0,j-270);q<j;q++){m++;if(fu[q][1]<x[1])lo++}return lo/m});let j=-1;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j+1<fu.length&&fu[j+1][0]<=ct)j++;if(j>=0&&ct-fu[j][0]<12*36e5){A.fund[i]=fu[j][1];A.fundP[i]=fp[j]}}}
 A.hasFund=A.fundP.some(x=>x!=null);A.cf=null;if(A.hasFund){const cf=new Float64Array(n);let j=0,acc=0;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j<fu.length&&fu[j][0]<=ct){acc+=fu[j][1];j++}cf[i]=acc}A.cf=cf}A.tsh=new Array(n).fill(null);A.tshP=new Array(n).fill(null);A.cvd=new Array(n).fill(null);A.hasTaker=n>0&&k.every(x=>x.tb!=null&&isFinite(x.tb)&&x.tb>=0)&&k.some(x=>x.tb>0);
 if(A.hasTaker){for(let i=0;i<n;i++)if(k[i].v>0)A.tsh[i]=Math.min(1,k[i].tb/k[i].v);let sd=0,sv=0;for(let i=0;i<n;i++){sd+=2*k[i].tb-k[i].v;sv+=k[i].v;if(i>=20){sd-=2*k[i-20].tb-k[i-20].v;sv-=k[i-20].v}if(i>=19&&sv>0)A.cvd[i]=sd/sv;
-const x=A.tsh[i];if(x!=null&&i>=100){let lo=0,m=0;for(let q=i-100;q<i;q++){if(A.tsh[q]==null)continue;m++;if(A.tsh[q]<x)lo++}if(m>=80)A.tshP[i]=lo/m}}}
-A.btcUp=new Array(n).fill(null);const bk=Array.isArray(k.btc)?k.btc:null;if(bk&&bk.length>55&&TF_MS[tf]){const bc=bk.map(x=>x.c),be=ema(bc,50);let j=-1;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j+1<bk.length&&bk[j+1].t+864e5<=ct)j++;if(j>=0&&be[j]!=null)A.btcUp[i]=bc[j]>be[j]}}A.hasBtc=A.btcUp.some(x=>x!=null);
-A.F=features(k,A);Object.defineProperty(A,'k',{value:k,enumerable:false,configurable:true});return A}
+const x=A.tsh[i];if(x!=null&&i>=100){let lo=0,m=0;for(let q=i-100;q<i;q++){const y=A.tsh[q];if(y==null)continue;m++;if(y<x)lo++;else if(y===x)lo+=0.5}if(m>=80)A.tshP[i]=lo/m}}}
+A.btcUp=new Array(n).fill(null);const bk=Array.isArray(k.btc)?k.btc:null;if(bk&&bk.length>55&&TF_MS[tf]){const bc=bk.map(x=>x.c),be=ema(bc,50);let j=-1;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j+1<bk.length&&bk[j+1].t+864e5<=ct)j++;if(j>=0&&be[j]!=null)A.btcUp[i]=bc[j]>be[j]}}A.hasBtc=A.btcUp.some(x=>x!=null);A.fng=new Array(n).fill(null);const fg=Array.isArray(k.fng)?k.fng:null;if(fg&&fg.length>100&&TF_MS[tf]){let j=-1;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j+1<fg.length&&fg[j+1][0]+864e5<=ct)j++;if(j>=0&&ct-fg[j][0]<3*864e5)A.fng[i]=fg[j][1]}}A.hasFng=A.fng.some(x=>x!=null);
+extraInd(k,A);A.F=features(k,A);Object.defineProperty(A,'k',{value:k,enumerable:false,configurable:true});return A}
 const FEATS=[
 ['rsi30','RSI 30 아래 (많이 떨어짐)'],
 ['rsi40','RSI 40 아래'],
@@ -78,7 +78,29 @@ const FEATS=[
 ['atrHi','변동성 높음 (ATR이 평소의 1.3배 위)'],
 ['takerHi','[주문 흐름] 이번 캔들 시장가 매수 비율이 최근 100개 중 상위 20% (사려는 쪽이 급함)'],
 ['cvdUp','[주문 흐름] 최근 20개 캔들 시장가 매수가 매도보다 3% 이상 많음'],
-['btcUp','[비트코인] 비트코인 일봉도 상승 추세 (EMA50 위)']];
+['btcUp','[비트코인] 비트코인 일봉도 상승 추세 (EMA50 위)'],
+['srL','[알려진 전략] 지지선 반등: 최근 바닥(스윙 저점)에 닿았다가 그 위로 마감'],
+['obL','[알려진 전략] 오더블록 되돌림: 강하게 오르기 직전 음봉 구간까지 내려왔다가 그 위로 마감'],
+['engL','[캔들 모양] 상승 장악형: 앞 음봉을 통째로 덮는 양봉'],
+['pinL','[캔들 모양] 망치형: 아래 꼬리가 몸통의 2배 이상 (밑에서 사는 힘)'],
+['ibUp','[알려진 전략] 인사이드바 돌파: 앞 캔들 안에 갇힌 캔들 다음 위로 돌파'],
+['fibL','[피보나치] 직전 상승폭의 0.5~0.618 되돌림까지 내려왔다가 0.618 위로 마감'],
+['ichiL','[일목균형표] 가격이 구름 위 + 전환선이 기준선 위'],
+['stL','[슈퍼트렌드] 최근 3개 캔들 안에 상승으로 바뀜'],
+['sarL','[파라볼릭 SAR] 최근 3개 캔들 안에 점이 가격 아래로 바뀜'],
+['gcL','[이동평균] 골든크로스 상태 (MA50이 MA200 위)'],
+['vwL','[VWAP] 가격이 VWAP(하루 평균 거래 가격)을 위로 돌파'],
+['cciL','[CCI] -100 아래에서 위로 올라옴'],
+['wrL','[윌리엄스 %R] -80 아래에서 위로 올라옴'],
+['mfiL','[MFI] 20 아래 (돈이 많이 빠져나감, 과매도)'],
+['keltL','[켈트너 채널] 위 선 돌파 (EMA20 + ATR×2)'],
+['haL','[하이킨아시] 아래 꼬리 없는 양봉 2개 연속 (강한 상승)'],
+['swpL','[유동성 스윕] 최근 바닥 아래를 찍고 다시 위로 마감 (손절 물량 털기)'],
+['fvgL','[FVG] 위로 비어 있던 가격 구간까지 내려왔다가 그 위로 마감'],
+['panL','[심리] 공포 투매 뒤: 3개 캔들에 ATR 3배 넘게 급락 + 거래량 2배'],
+['strL','[심리] 지친 매도: 음봉 5개 이상 연속'],
+['rndL','[심리] 큰 숫자 지지: 딱 떨어지는 가격(예: 90,000)에 닿았다가 위로 마감'],
+['fngL','[심리] 공포·탐욕 지수 20 아래 (극단적 공포)']];
 const FEATS_S=[
 ['rsi70','RSI 70 위 (많이 오름)'],
 ['rsi60','RSI 60 위'],
@@ -112,11 +134,77 @@ const FEATS_S=[
 ['atrHi','변동성 높음 (ATR이 평소의 1.3배 위)'],
 ['takerLo','[주문 흐름] 이번 캔들 시장가 매수 비율이 최근 100개 중 하위 20% (팔려는 쪽이 급함)'],
 ['cvdDn','[주문 흐름] 최근 20개 캔들 시장가 매도가 매수보다 3% 이상 많음'],
-['btcDn','[비트코인] 비트코인 일봉도 하락 추세 (EMA50 아래)']];
-const KNOWN=new Set(['tsmom','rsi2','donch','squeeze','tsmomS','rsi2S','donchS','squeezeS','donch55','donch55S','boxL','boxS','pullE20','pullE20S']);
+['btcDn','[비트코인] 비트코인 일봉도 하락 추세 (EMA50 아래)'],
+['srS','[알려진 전략] 저항선 반락: 최근 천장(스윙 고점)에 닿았다가 그 아래로 마감'],
+['obS','[알려진 전략] 오더블록 되돌림: 강하게 내리기 직전 양봉 구간까지 올라왔다가 그 아래로 마감'],
+['engS','[캔들 모양] 하락 장악형: 앞 양봉을 통째로 덮는 음봉'],
+['pinS','[캔들 모양] 유성형: 위 꼬리가 몸통의 2배 이상 (위에서 파는 힘)'],
+['ibDn','[알려진 전략] 인사이드바 이탈: 앞 캔들 안에 갇힌 캔들 다음 아래로 이탈'],
+['fibS','[피보나치] 직전 하락폭의 0.5~0.618 되돌림까지 올라왔다가 0.618 아래로 마감'],
+['ichiS','[일목균형표] 가격이 구름 아래 + 전환선이 기준선 아래'],
+['stS','[슈퍼트렌드] 최근 3개 캔들 안에 하락으로 바뀜'],
+['sarS','[파라볼릭 SAR] 최근 3개 캔들 안에 점이 가격 위로 바뀜'],
+['gcS','[이동평균] 데드크로스 상태 (MA50이 MA200 아래)'],
+['vwS','[VWAP] 가격이 VWAP(하루 평균 거래 가격)을 아래로 이탈'],
+['cciS','[CCI] +100 위에서 아래로 내려옴'],
+['wrS','[윌리엄스 %R] -20 위에서 아래로 내려옴'],
+['mfiS','[MFI] 80 위 (돈이 많이 들어옴, 과매수)'],
+['keltS','[켈트너 채널] 아래 선 이탈 (EMA20 − ATR×2)'],
+['haS','[하이킨아시] 위 꼬리 없는 음봉 2개 연속 (강한 하락)'],
+['swpS','[유동성 스윕] 최근 천장 위를 찍고 다시 아래로 마감 (손절 물량 털기)'],
+['fvgS','[FVG] 아래로 비어 있던 가격 구간까지 올라왔다가 그 아래로 마감'],
+['fomS','[심리] 추격 매수(포모) 뒤: 3개 캔들에 ATR 3배 넘게 급등 + 거래량 2배'],
+['strS','[심리] 지친 매수: 양봉 5개 이상 연속'],
+['rndS','[심리] 큰 숫자 저항: 딱 떨어지는 가격(예: 100,000)에 닿았다가 아래로 마감'],
+['fngS','[심리] 공포·탐욕 지수 80 위 (극단적 탐욕)']];
+const KNOWN=new Set(['srL','srS','obL','obS','ibUp','ibDn','tsmom','rsi2','donch','squeeze','tsmomS','rsi2S','donchS','squeezeS','donch55','donch55S','boxL','boxS','pullE20','pullE20S']);
+// schools of trading: each condition belongs to one, so the page can show how each school did on its own
+const FAMS=[['RSI·스토캐스틱',['rsi30','rsi40','rsiDiv','rsi2','stoch','rsi70','rsi60','rsiDivS','rsi2S','stochS']],['MACD',['macdTurn','macdUp','macdDiv','macdTurnS','macdDn','macdDivS']],['볼린저·켈트너',['bbLow','squeeze','keltL','bbHigh','squeezeS','keltS']],['이동평균·추세',['aboveE50','e20e50','ma','tsmom','pullE20','gcL','belowE50','e20e50S','maS','tsmomS','pullE20S','gcS']],['큰 시간봉',['htf','htfS']],['일목균형표',['ichiL','ichiS']],['슈퍼트렌드·SAR',['stL','sarL','stS','sarS']],['거래량·OBV·MFI',['vol','volUp','obv','obvDiv','mfiL','volDn','obvS','obvDivS','mfiS']],['VWAP',['vwL','vwS']],['CCI·윌리엄스',['cciL','wrL','cciS','wrS']],['돌파 (돈치안·터틀·인사이드바)',['donch','donch55','ibUp','donchS','donch55S','ibDn']],['지지·저항·박스권',['srL','boxL','srS','boxS']],['피보나치',['fibL','fibS']],['스마트머니 (오더블록·FVG·스윕)',['obL','fvgL','swpL','obS','fvgS','swpS']],['캔들 모양',['engL','pinL','haL','engS','pinS','haS']],['주문 흐름',['takerHi','cvdUp','takerLo','cvdDn']],['펀딩비',['fundLo','fundHi']],['심리',['panL','strL','rndL','fngL','fomS','strS','rndS','fngS']],['비트코인 흐름',['btcUp','btcDn']],['시간대·변동성',['sesAsia','sesEU','sesUS','wkday','atrLo','atrHi']]];
+const FAM_OF={};FAMS.forEach(([,ids],f)=>{for(const id of ids)FAM_OF[id]=f});
 const featsOf=dir=>dir==='S'?FEATS_S:FEATS;
-const SES=new Set(['sesAsia','sesEU','sesUS']),TAKER=new Set(['takerHi','takerLo','cvdUp','cvdDn']);const featIds=(dir,A)=>featsOf(dir).map(f=>f[0]).filter(id=>((id!=='htf'&&id!=='htfS')||A.hasHtf)&&(!SES.has(id)||A.hasSes)&&((id!=='fundLo'&&id!=='fundHi')||A.hasFund)&&(!TAKER.has(id)||A.hasTaker)&&((id!=='btcUp'&&id!=='btcDn')||A.hasBtc));
+const SES=new Set(['sesAsia','sesEU','sesUS']),TAKER=new Set(['takerHi','takerLo','cvdUp','cvdDn']);const featIds=(dir,A)=>featsOf(dir).map(f=>f[0]).filter(id=>((id!=='htf'&&id!=='htfS')||A.hasHtf)&&(!SES.has(id)||A.hasSes)&&((id!=='fundLo'&&id!=='fundHi')||A.hasFund)&&(!TAKER.has(id)||A.hasTaker)&&((id!=='btcUp'&&id!=='btcDn')||A.hasBtc)&&((id!=='fngL'&&id!=='fngS')||A.hasFng));
+// widely used methods from other schools; every value at i uses candles up to i only
+function extraInd(k,A){const n=k.length,h=k.map(x=>x.h),l=k.map(x=>x.l),c=A.c,X={};const hiLo=(P,i)=>{let a=-Infinity,b=Infinity;for(let j=Math.max(0,i-P+1);j<=i;j++){if(h[j]>a)a=h[j];if(l[j]<b)b=l[j]}return[a,b]};
+const tk=new Array(n).fill(null),kj=new Array(n).fill(null),sB=new Array(n).fill(null);for(let i=0;i<n;i++){if(i>=8){const[a,b]=hiLo(9,i);tk[i]=(a+b)/2}if(i>=25){const[a,b]=hiLo(26,i);kj[i]=(a+b)/2}if(i>=51){const[a,b]=hiLo(52,i);sB[i]=(a+b)/2}}
+X.ichi=new Int8Array(n);for(let i=77;i<n;i++){const j=i-26;if(tk[j]==null||kj[j]==null||sB[j]==null||tk[i]==null||kj[i]==null)continue;const sa=(tk[j]+kj[j])/2,top=Math.max(sa,sB[j]),bot=Math.min(sa,sB[j]);X.ichi[i]=c[i]>top&&tk[i]>kj[i]?1:c[i]<bot&&tk[i]<kj[i]?-1:0}
+X.st=new Int8Array(n);{let fu=null,fl=null,tr=0;for(let i=0;i<n;i++){const at=A.atr[i];if(at==null){continue}const m=(h[i]+l[i])/2,bu=m+3*at,bl=m-3*at;if(fu==null){fu=bu;fl=bl;tr=c[i]>m?1:-1;X.st[i]=tr;continue}const nu=(bu<fu||c[i-1]>fu)?bu:fu,nl=(bl>fl||c[i-1]<fl)?bl:fl;tr=tr===1?(c[i]<nl?-1:1):(c[i]>nu?1:-1);fu=nu;fl=nl;X.st[i]=tr}}
+X.sar=new Int8Array(n);if(n>2){let up=c[1]>=c[0],af=0.02,ep=up?h[0]:l[0],sar=up?l[0]:h[0];for(let i=1;i<n;i++){sar=sar+af*(ep-sar);if(up){sar=Math.min(sar,l[i-1],i>1?l[i-2]:l[i-1]);if(l[i]<sar){up=false;sar=ep;ep=l[i];af=0.02}else if(h[i]>ep){ep=h[i];af=Math.min(0.2,af+0.02)}}else{sar=Math.max(sar,h[i-1],i>1?h[i-2]:h[i-1]);if(h[i]>sar){up=true;sar=ep;ep=h[i];af=0.02}else if(l[i]<ep){ep=l[i];af=Math.min(0.2,af+0.02)}}X.sar[i]=up?1:-1}}
+const m50=sma(c,50);X.m50=m50;
+const tp=k.map(x=>(x.h+x.l+x.c)/3),tpm=sma(tp,20);X.cci=new Array(n).fill(null);for(let i=19;i<n;i++){if(tpm[i]==null)continue;let md=0;for(let j=i-19;j<=i;j++)md+=Math.abs(tp[j]-tpm[i]);md/=20;X.cci[i]=md>0?(tp[i]-tpm[i])/(0.015*md):0}
+X.wr=new Array(n).fill(null);for(let i=13;i<n;i++){const[a,b]=hiLo(14,i);X.wr[i]=a>b?(a-c[i])/(a-b)*-100:-50}
+X.mfi=new Array(n).fill(null);{let ps=0,ng=0;const f=i=>tp[i]*k[i].v;for(let i=1;i<n;i++){const d=tp[i]>tp[i-1]?1:tp[i]<tp[i-1]?-1:0;if(d>0)ps+=f(i);else if(d<0)ng+=f(i);if(i>14){const o=i-14,od=tp[o]>tp[o-1]?1:tp[o]<tp[o-1]?-1:0;if(od>0)ps-=f(o);else if(od<0)ng-=f(o)}if(i>=14)X.mfi[i]=ps+ng>0?100*ps/(ps+ng):50}}
+X.vw=new Array(n).fill(null);{const w=Math.max(20,Math.min(1440,Math.round(A.tfMs?864e5/A.tfMs:20)));let sp=0,sv=0;for(let i=0;i<n;i++){sp+=tp[i]*k[i].v;sv+=k[i].v;if(i>=w){sp-=tp[i-w]*k[i-w].v;sv-=k[i-w].v}if(i>=w-1&&sv>0)X.vw[i]=sp/sv}}
+X.ha=new Int8Array(n);{let ho=(k[0].o+k[0].c)/2,hc=(k[0].o+k[0].h+k[0].l+k[0].c)/4,prev=0;for(let i=1;i<n;i++){const no=(ho+hc)/2,nc=(k[i].o+k[i].h+k[i].l+k[i].c)/4;ho=no;hc=nc;const g=nc>no&&k[i].l>=Math.min(no,nc)?1:nc<no&&k[i].h<=Math.max(no,nc)?-1:0;X.ha[i]=g!==0&&g===prev?g:0;prev=g}}
+A.X=X}
 function features(k,A){const n=k.length;const F={};for(const[id]of FEATS.concat(FEATS_S))F[id]=new Uint8Array(n);
+{const P=3,pl=A.pv.lo,ph=A.pv.hi;let jl=0,jh=0;for(let i=2;i<n;i++){const at=A.atr[i];if(at==null||!(at>0))continue;const x=k[i];
+while(jl<pl.length&&pl[jl]+P<=i)jl++;while(jh<ph.length&&ph[jh]+P<=i)jh++;
+for(let q=jl-1,m=0;q>=0&&m<5;q--,m++){const p=pl[q];if(i-p>100)break;const lv=k[p].l;if(lv>=x.c)continue;if(x.l<=lv+0.3*at&&x.l>=lv-0.5*at&&x.c>lv){F.srL[i]=1}break}
+for(let q=jh-1,m=0;q>=0&&m<5;q--,m++){const p=ph[q];if(i-p>100)break;const hv=k[p].h;if(hv<=x.c)continue;if(x.h>=hv-0.3*at&&x.h<=hv+0.5*at&&x.c<hv){F.srS[i]=1}break}
+const p1=k[i-1],p2=k[i-2],b=Math.abs(x.c-x.o),b1=Math.abs(p1.c-p1.o),rg=x.h-x.l;
+F.engL[i]=p1.c<p1.o&&x.c>x.o&&x.c>=p1.o&&x.o<=p1.c&&b>b1&&b>=0.3*at;F.engS[i]=p1.c>p1.o&&x.c<x.o&&x.c<=p1.o&&x.o>=p1.c&&b>b1&&b>=0.3*at;
+const lw=Math.min(x.o,x.c)-x.l,uw=x.h-Math.max(x.o,x.c),bb=Math.max(b,rg*0.05);F.pinL[i]=rg>=0.5*at&&lw>=2*bb&&uw<=bb;F.pinS[i]=rg>=0.5*at&&uw>=2*bb&&lw<=bb;
+const ins=p1.h<=p2.h&&p1.l>=p2.l;F.ibUp[i]=ins&&x.c>p1.h;F.ibDn[i]=ins&&x.c<p1.l;
+const X=A.X;if(X){F.ichiL[i]=X.ichi[i]===1;F.ichiS[i]=X.ichi[i]===-1;let su=false,sd=false,pu=false,pd=false;for(let q=Math.max(1,i-2);q<=i;q++){if(X.st[q]===1&&X.st[q-1]===-1)su=true;if(X.st[q]===-1&&X.st[q-1]===1)sd=true;if(X.sar[q]===1&&X.sar[q-1]===-1)pu=true;if(X.sar[q]===-1&&X.sar[q-1]===1)pd=true}
+F.stL[i]=su&&X.st[i]===1;F.stS[i]=sd&&X.st[i]===-1;F.sarL[i]=pu&&X.sar[i]===1;F.sarS[i]=pd&&X.sar[i]===-1;
+if(X.m50[i]!=null&&A.m200[i]!=null){F.gcL[i]=X.m50[i]>A.m200[i];F.gcS[i]=X.m50[i]<A.m200[i]}
+const vw=X.vw[i],vw1=X.vw[i-1];if(vw!=null&&vw1!=null){F.vwL[i]=x.c>vw&&p1.c<=vw1;F.vwS[i]=x.c<vw&&p1.c>=vw1}
+const cc=X.cci[i],cc1=X.cci[i-1];if(cc!=null&&cc1!=null){F.cciL[i]=cc1<-100&&cc>=-100;F.cciS[i]=cc1>100&&cc<=100}
+const w0=X.wr[i],w1=X.wr[i-1];if(w0!=null&&w1!=null){F.wrL[i]=w1<-80&&w0>=-80;F.wrS[i]=w1>-20&&w0<=-20}
+const mf=X.mfi[i];if(mf!=null){F.mfiL[i]=mf<20;F.mfiS[i]=mf>80}
+if(A.e20[i]!=null){F.keltL[i]=x.c>A.e20[i]+2*at;F.keltS[i]=x.c<A.e20[i]-2*at}
+F.haL[i]=X.ha[i]===1;F.haS[i]=X.ha[i]===-1}
+if(i>=22&&A.va[i-3]!=null){const d=x.c-k[i-3].c,vv=(x.v+p1.v+p2.v)/3;if(vv>=2*A.va[i-3]){F.panL[i]=d<=-3*at;F.fomS[i]=d>=3*at}}
+if(i>=5){let r=0,g=0;for(let q=i;q>i-5;q--){if(k[q].c<k[q].o)r++;else if(k[q].c>k[q].o)g++}F.strL[i]=r===5;F.strS[i]=g===5}
+if(x.c>0){const st=Math.pow(10,Math.floor(Math.log10(x.c))-1)*5;const lvD=Math.floor(x.c/st)*st,lvU=Math.ceil(x.c/st)*st;F.rndL[i]=lvD>0&&x.l<=lvD+0.1*at&&x.l>=lvD-0.5*at&&x.c>lvD;F.rndS[i]=x.h>=lvU-0.1*at&&x.h<=lvU+0.5*at&&x.c<lvU}
+if(A.fng){const fv=A.fng[i];F.fngL[i]=fv!=null&&fv<20;F.fngS[i]=fv!=null&&fv>80}
+{const ql=jl-1,qh=jh-1;if(ql>=0&&i-pl[ql]<=50){const lv=k[pl[ql]].l;F.swpL[i]=x.l<lv&&x.c>lv}if(qh>=0&&i-ph[qh]<=50){const hv=k[ph[qh]].h;F.swpS[i]=x.h>hv&&x.c<hv}
+if(ql>=0&&qh>=0){const a=pl[ql],b=ph[qh];if(i-Math.min(a,b)<=100){const H=k[b].h,Lw=k[a].l,R=H-Lw;if(R>=3*at){if(b>a){const f5=H-0.5*R,f6=H-0.618*R,f7=H-0.786*R;F.fibL[i]=x.l<=f5&&x.l>=f7&&x.c>f6}else{const f5=Lw+0.5*R,f6=Lw+0.618*R,f7=Lw+0.786*R;F.fibS[i]=x.h>=f5&&x.h<=f7&&x.c<f6}}}}}
+if(i>=4){let gL=false,gS=false;for(let j=i-2;j>=Math.max(1,i-20)&&!(gL&&gS);j--){const a=k[j-1],b=k[j+1];if(!gL&&b.l-a.h>=0.3*at){const bot=a.h,top=b.l;let ok=true;for(let t=j+2;t<i;t++)if(k[t].c<bot){ok=false;break}if(ok&&x.l<=top&&x.l>=bot-0.2*at&&x.c>top)gL=true}
+if(!gS&&a.l-b.h>=0.3*at){const top=a.l,bot=b.h;let ok=true;for(let t=j+2;t<i;t++)if(k[t].c>top){ok=false;break}if(ok&&x.h>=bot&&x.h<=top+0.2*at&&x.c<bot)gS=true}}F.fvgL[i]=gL;F.fvgS[i]=gS}
+if(i>=8){let okL=false,okS=false;for(let bI=i-4;bI>=Math.max(1,i-30)&&!(okL&&okS);bI--){const c0=k[bI],ab=A.atr[bI];if(ab==null)continue;let mx=-Infinity,mn=Infinity;for(let t=bI+1;t<=bI+3;t++){if(k[t].c>mx)mx=k[t].c;if(k[t].c<mn)mn=k[t].c}
+if(!okL&&c0.c<c0.o&&mx-c0.h>=1.5*ab){let alive=true;for(let t=bI+4;t<i;t++)if(k[t].c<c0.l){alive=false;break}if(alive&&x.l<=c0.h&&x.c>c0.h&&x.l>=c0.l-0.2*at)okL=true}
+if(!okS&&c0.c>c0.o&&c0.l-mn>=1.5*ab){let alive=true;for(let t=bI+4;t<i;t++)if(k[t].c>c0.h){alive=false;break}if(alive&&x.h>=c0.l&&x.c<c0.l&&x.h<=c0.h+0.2*at)okS=true}}F.obL[i]=okL;F.obS[i]=okS}}}
 for(let i=2;i<n;i++){const r=A.r[i];F.rsi30[i]=r!=null&&r<30;F.rsi40[i]=r!=null&&r<40;F.rsi70[i]=r!=null&&r>70;F.rsi60[i]=r!=null&&r>60;
 const q=x=>x==null?null:Math.round(x*1e6)/1e6;const K=q(A.K[i]),D=q(A.D[i]),K1=q(A.K[i-1]),D1=q(A.D[i-1]),kd=K!=null&&D!=null&&K1!=null&&D1!=null;F.stoch[i]=kd&&K1<=D1&&K>D&&Math.min(K1,D1)<20;F.stochS[i]=kd&&K1>=D1&&K<D&&Math.max(K1,D1)>80;
 const h=A.hist[i],h1=A.hist[i-1],h2=A.hist[i-2],hh=h!=null&&h1!=null&&h2!=null;F.macdTurn[i]=hh&&h1<0&&h>h1&&h1<=h2;F.macdTurnS[i]=hh&&h1>0&&h<h1&&h1>=h2;
@@ -219,7 +307,7 @@ const base={};for(const id of ids){const a=[];for(let i=start;i<end;i++)if(F[id]
 const regIdx=r=>{const a=[];for(let i=start;i<end;i++)if(A.reg[i]===r)a.push(i);return a};const RI={trend:regIdx('trend'),range:regIdx('range')};
 const combos=[];for(let a=0;a<ids.length;a++){combos.push([ids[a]]);for(let b=a+1;b<ids.length;b++){combos.push([ids[a],ids[b]]);for(let c=b+1;c<ids.length;c++)combos.push([ids[a],ids[b],ids[c]])}}
 const W=LK-2,sel=Array.from({length:W},()=>({c:0,n:0,s:0}));const surv=[];let tested=0;const pairC=new Map();
-for(let ci=0;ci<combos.length;ci++){const cb=combos[ci];let ix;if(cb.length===1)ix=base[cb[0]];else if(cb.length===2){ix=isect(base[cb[0]],base[cb[1]]);pairC.set(cb.join(),ix)}else ix=isect(pairC.get(cb[0]+','+cb[1])||isect(base[cb[0]],base[cb[1]]),base[cb[2]]);
+for(let ci=0;ci<combos.length;ci++){const cb=combos[ci];let ix;if(cb.length===1)ix=base[cb[0]];else if(cb.length===2){ix=isect(base[cb[0]],base[cb[1]]);pairC.set(cb.join(),ix)}else{const pr=pairC.get(cb[0]+','+cb[1])||isect(base[cb[0]],base[cb[1]]);ix=pr.length<30?pr:isect(pr,base[cb[2]])}
 if(ix.length>=30)for(const rg of LREG){const idx=rg?isect(ix,RI[rg]):ix;if(idx.length<30)continue;const P=B.map(b=>lbound(idx,b));
 for(const o of O){const fr=feeOf(o,k,A,fee,feeRs);const sg=[];for(let j=0;j<LK;j++)sg.push(walkSeg(idx,P[j],o,B[j],B[j+1],fr,end));tested++;
 let cw=sg[0].w+sg[1].w,cl=sg[0].l+sg[1].l,cs=sg[0].s+sg[1].s,allSel=true,pass=0,lastPass=false;const on={w:0,l:0,s:0,q:0},win=[];
@@ -229,25 +317,25 @@ const wr=on.w/on_n,ev=on.s/on_n,score=ev-Math.sqrt(Math.max(0,on.q/on_n-ev*ev)/o
 if(score>0)surv.push({cb,reg:rg,sk:o.sk,rr:o.rr,score:+score.toFixed(3),oos:{n:on_n,w:on.w,l:on.l,wr,ev},all:{n:aw+al,wr:aw/(aw+al),ev:as/(aw+al)},win,...(mk?{mk}:{})})}}}
 if(ci%15===0)yield 0.08+0.92*ci/combos.length}
 const seen=new Map();for(const x of surv){const sig=[x.sk,x.rr,x.reg,x.oos.w,x.oos.l,x.all.n].join();const p=seen.get(sig);if(!p||x.cb.length<p.cb.length)seen.set(sig,x)}
-const list=[...seen.values()].sort((a,b)=>(b.score-a.score)||(b.oos.n-a.oos.n)).slice(0,40);
-return{ok:true,dir,tested,survived:seen.size,list,...(opts.mk?{strict:true,lk:LK}:{}),sel:sel.map(q=>q.n?{c:q.c,n:q.n,ev:+(q.s/q.n).toFixed(3)}:{c:q.c,n:0,ev:null}),from:k[start].t,to:k[end].t,bars:n,pieces:B.slice(1).map(b=>k[Math.min(b,n-1)].t)}}
+const sorted=[...seen.values()].sort((a,b)=>(b.score-a.score)||(b.oos.n-a.oos.n)),list=sorted.slice(0,40);const famTop={},famCnt={};for(const x of sorted){const fs=new Set(x.cb.map(id=>FAM_OF[id]).filter(f=>f!=null));for(const f of fs){famCnt[f]=(famCnt[f]||0)+1;const a=famTop[f]||(famTop[f]=[]);if(a.length<5)a.push(x)}}
+return{ok:true,dir,tested,survived:seen.size,list,famTop,famCnt,...(opts.mk?{strict:true,lk:LK}:{}),sel:sel.map(q=>q.n?{c:q.c,n:q.n,ev:+(q.s/q.n).toFixed(3)}:{c:q.c,n:0,ev:null}),from:k[start].t,to:k[end].t,bars:n,pieces:B.slice(1).map(b=>k[Math.min(b,n-1)].t)}}
 // hidden recent part: learn without it, then use the page's own rule (best-scored matching survivor) bar by bar on it
 function holdoutSim(k,A,fee,dir,list,O,from,to,mk){const by={};let w=0,l=0,s=0,i=from;while(i<to){let x=null;for(const c of list)if((c.reg==null||c.reg===A.reg[i])&&c.cb.every(id=>A.F[id][i])){x=c;break}
 if(!x||!A.atr[i]){i++;continue}const o=O.find(q=>q.sk===x.sk&&q.rr===x.rr);const r=o.res[i];if(!r){i++;continue}const fr=2*fee*k[i].c/(skAt(o,i)*A.atr[i]),v=RV(o,i,r)-fr;if(r>0)w++;else l++;s+=v;if(mk){const t=mk[i]||'side',q=by[t]||(by[t]={n:0,w:0,s:0});q.n++;if(r>0)q.w++;q.s+=v}i=o.ex[i]+1}
 const n=w+l,res={n,w,l,wr:n?w/n:0,ev:n?s/n:0};if(mk){res.mk={};for(const t in by){const q=by[t];res.mk[t]={n:q.n,wr:+(q.w/q.n).toFixed(3),ev:+(q.s/q.n).toFixed(3)}}}return res}
 const HOLD=0.15;
 function* learnFullGen(k,A,fee,dir,opts={}){const go={lk:opts.lk,mk:opts.mk};const O=outcomes(k,A,dir,{trail:true});const sc=function*(g,a,b){let r;for(;;){r=g.next();if(r.done)return r.value;yield a+(b-a)*r.value}};
-const main=yield* sc(learnGen(k,A,fee,dir,{O,...go}),0,0.6);if(!main.ok)return main;const n=k.length,end=n-1,cut=Math.floor(210+(end-210)*(1-HOLD));
-const part=yield* sc(learnGen(k,A,fee,dir,{O,end:cut,...go}),0.6,1);if(part.ok){const h=holdoutSim(k,A,fee,dir,part.list,O,cut,end,opts.mk);main.hold={...h,from:k[cut].t,to:k[end].t,survived:part.survived};
+const main=yield* sc(learnGen(k,A,fee,dir,{O,...go}),0,0.6);if(!main.ok)return main;delete main.famTop;const n=k.length,end=n-1,cut=Math.floor(210+(end-210)*(1-HOLD));
+const part=yield* sc(learnGen(k,A,fee,dir,{O,end:cut,...go}),0.6,1);if(part.ok){const h=holdoutSim(k,A,fee,dir,part.list,O,cut,end,opts.mk);main.hold={...h,from:k[cut].t,to:k[end].t,survived:part.survived};{const fam={};const ids=new Set(featIds(dir,A));FAMS.forEach(([,fi],f)=>{if(!fi.some(id=>ids.has(id)))return;const top=part.famTop&&part.famTop[f]||[];const r=top.length?holdoutSim(k,A,fee,dir,top,O,cut,end):null;fam[f]={s:(main.famCnt&&main.famCnt[f])||0,h:r?{n:r.n,wr:+r.wr.toFixed(3),ev:+r.ev.toFixed(3)}:null}});main.fam=fam}
 if(opts.cmp){const tid=trendId(A,dir,opts.tf);const fl=part.list.map(c=>({...c,cb:c.cb.includes(tid)?c.cb:c.cb.concat(tid)}));main.cmp={trend:tid,before:h,after:holdoutSim(k,A,fee,dir,fl,O,cut,end,opts.mk)}}}else main.hold=null;return main}
 function trendId(A,dir,tf){const L=dir!=='S';return A.hasHtf?(L?'htf':'htfS'):(L?'aboveE50':'belowE50')}
 function learnRun(k,A,fee,dir){const g=learnFullGen(k,A,fee,dir);let r;do{r=g.next()}while(!r.done);return r.value}
 // a learned side is used only when the recent period it never saw had 20+ trades and averaged +0.1R or more
-const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=5;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
+const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=6;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='0d8b4e6053';
+const LOGIC_ID='103c211be1';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
 const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136','930638d5a1'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
@@ -257,9 +345,10 @@ for(const x of s.list){if(!x||!Array.isArray(x.cb)||!x.cb.length||x.cb.length>3|
 const o=x.oos,a=x.all;if(!o||!a||![o.n,o.w,o.l,o.wr,o.ev,a.n,a.wr,a.ev,x.score].every(fin))return null;if(!Array.isArray(x.win)||x.win.length>8)return null;
 const win=x.win.map(w=>Array.isArray(w)&&fin(w[0])?[w[0],fin(w[1])?w[1]:null]:[0,null]);
 const mk=mkValid(x.mk);list.push({cb:x.cb.slice(),reg:x.reg||null,sk:x.sk,rr:x.rr,score:x.score,oos:{n:o.n,w:o.w,l:o.l,wr:o.wr,ev:o.ev},all:{n:a.n,wr:a.wr,ev:a.ev},win,...(mk?{mk}:{})})}
+const fam={};if(s.fam&&typeof s.fam==='object')for(const f in s.fam){const fi=+f,v=s.fam[f];if(!Number.isInteger(fi)||fi<0||fi>=FAMS.length||!v||!fin(v.s))continue;const h=v.h&&[v.h.n,v.h.wr,v.h.ev].every(fin)?{n:v.h.n,wr:v.h.wr,ev:v.h.ev}:null;fam[fi]={s:v.s,h}}
 const sel=Array.isArray(s.sel)?s.sel.slice(0,8).map(q=>({c:fin(q&&q.c)?q.c:0,n:fin(q&&q.n)?q.n:0,ev:fin(q&&q.ev)?q.ev:null})):[];
 const h=s.hold;const hold=h&&[h.n,h.w,h.l,h.wr,h.ev,h.from,h.to].every(fin)?{n:h.n,w:h.w,l:h.l,wr:h.wr,ev:h.ev,from:h.from,to:h.to,survived:fin(h.survived)?h.survived:0}:null;if(hold){const m=mkValid(h.mk);if(m)hold.mk=m}
-return{ok:true,dir,tested:fin(s.tested)?s.tested:0,survived:fin(s.survived)?s.survived:list.length,list,sel,hold,...(s.strict===true?{strict:true,lk:fin(s.lk)?s.lk:LK}:{})}}
+return{ok:true,dir,tested:fin(s.tested)?s.tested:0,survived:fin(s.survived)?s.survived:list.length,list,sel,hold,...(Object.keys(fam).length?{fam}:{}),...(s.strict===true?{strict:true,lk:fin(s.lk)?s.lk:LK}:{})}}
 function mkValid(m){if(!m||typeof m!=='object')return null;const o={};for(const t of['up','down','side']){const q=m[t];if(q&&[q.n,q.wr,q.ev].every(fin))o[t]={n:q.n,wr:q.wr,ev:q.ev}}return Object.keys(o).length?o:null}
 function lrnValid(o){if(!o||typeof o!=='object')return null;if(typeof o.sym!=='string'||!/^[A-Z0-9_.-]{2,20}$/.test(o.sym)||!TF_MS[o.tf])return null;if(![o.at,o.fee,o.bars,o.from,o.to].every(fin)||!o.sides)return null;
 const L=lrnSideValid(o.sides.L,'L'),Sx=lrnSideValid(o.sides.S,'S');if(!L||!Sx)return null;const lg=typeof o.logic==='string'&&/^[A-Za-z0-9_]{1,40}$/.test(o.logic)?o.logic:'';
@@ -281,6 +370,9 @@ const q=(a,p)=>{const b=a.slice().sort((x,y)=>x-y);return b[Math.min(b.length-1,
 // funding rate history of the perpetual futures (every 8 hours). Optional: null when it can't be reached, then the funding conditions stay off.
 const FHOSTS=['https://fapi.binance.com'];const FUND_FROM=Date.UTC(2019,8,10);
 async function fetchFunding(fetchFn,sym,from,hosts=FHOSTS,stopped){for(const h of hosts){try{const out=[];let st=Math.max(from||FUND_FROM,FUND_FROM);for(let p=0;p<400;p++){if(stopped&&stopped())throw new Error('stop');const r=await fetchFn(`${h}/fapi/v1/fundingRate?symbol=${encodeURIComponent(sym)}&startTime=${st}&limit=1000`);if(!r.ok)throw new Error('funding '+r.status);const j=await r.json();if(!Array.isArray(j))throw new Error('funding');for(const x of j){const t=+x.fundingTime,v=+x.fundingRate;if(isFinite(t)&&isFinite(v)&&Math.abs(v)<0.05)out.push([t,v])}if(j.length<1000)break;st=+j[j.length-1].fundingTime+1}const seen=new Set();return out.filter(x=>!seen.has(x[0])&&seen.add(x[0])).sort((a,b)=>a[0]-b[0])}catch(e){if(e.message==='stop')throw e}}return null}
+// crypto fear & greed index (daily, since 2018). Optional: null when it can't be reached, then those conditions stay off.
+const FNG_URL='https://api.alternative.me/fng/?limit=0&format=json';
+async function fetchFng(fetchFn,url=FNG_URL){try{const r=await fetchFn(url);if(!r.ok)return null;const j=await r.json();const d=j&&Array.isArray(j.data)?j.data:null;if(!d)return null;const out=d.map(x=>[+x.timestamp*1000,+x.value]).filter(x=>isFinite(x[0])&&isFinite(x[1])&&x[1]>=0&&x[1]<=100).sort((a,b)=>a[0]-b[0]);return out.length>100?out:null}catch(e){return null}}
 async function fetchLongWith(fetchFn,sym,tf,pages,onp,stopped,hosts=BHOSTS){let last;for(const h of hosts){try{return await binancePaged(fetchFn,h,sym,tf,pages,onp,stopped)}catch(e){if(e.message==='stop'||e.bad)throw e;last=e}}throw last||new Error('연결 실패')}
 // one learning item, in the exact shape the page stores and imports
 function lrnItem(sym,tf,fee,k,A,sides){return lrnValid({logic:LOGIC_ID,sv:STRAT_V,hasFund:!!A.hasFund,sym,tf,at:Date.now(),fee,bars:k.length,from:k[0].t,to:k[k.length-1].t,hasHtf:A.hasHtf,sides})}
@@ -400,15 +492,16 @@ async function funding(sym){const f=path.join(cache,`${sym}_funding.json`);if(a.
 async function candles(sym,tf,pages){const f=path.join(cache,`${sym}_${tf}_${pages}.json`);if(a.offline){if(!fs.existsSync(f))throw new Error(`저장된 캔들이 없어요: ${f}`);return JSON.parse(fs.readFileSync(f,'utf8'))}
 const k=await fetchLongWith(fetchFn,sym,tf,pages,(p,P)=>process.stdout.write(`\r  ${tf} 캔들 받는 중 ${p}/${P}   `),null,hosts);process.stdout.write('\n');fs.writeFileSync(f,JSON.stringify(k));return k}
 const cmpsAll=new Map();const items=new Map(readItems(out).map(x=>[x.sym+'|'+x.tf,x]));const done=[];console.log(`계산법 ${LOGIC_ID} · ${syms.join(',')} · ${tfs.join(',')} · 수수료 ${((fee-slip/2)*100).toFixed(3)}% + 슬리피지 ${(slip*100).toFixed(2)}%`);
+let fngD;const fngAll=async()=>{if(fngD!==undefined)return fngD;const f=path.join(cache,'fng.json');if(a.offline){fngD=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):null;return fngD}fngD=await fetchFng(fetchFn,a['fng-url']?String(a['fng-url']):FNG_URL);if(fngD)fs.writeFileSync(f,JSON.stringify(fngD));else console.log('  공포·탐욕 지수를 못 받아서 그 조건은 빼고 해요.');return fngD};
 let btcD;const btcDaily=async()=>{if(btcD!==undefined)return btcD;try{btcD=await candles('BTCUSDT','1d',4)}catch(e){console.log(`  비트코인 일봉을 못 받아서 비트코인 조건은 빼고 해요: ${e.message}`);btcD=null}return btcD};
-for(const sym of syms){console.log(`\n========== ${sym} ==========`);const fund=await funding(sym);const btc=/^BTC/.test(sym)?null:await btcDaily();
+for(const sym of syms){console.log(`\n========== ${sym} ==========`);const fund=await funding(sym);const btc=/^BTC/.test(sym)?null:await btcDaily();const fng=await fngAll();
 for(const tf of tfs){const t0=Date.now();console.log(`\n[${sym} ${tfLabel[tf]}봉]`);let k;try{k=await candles(sym,tf,pagesFor(tf))}catch(e){if(e.bad){console.log(`  ${e.message} 이 종목은 건너뛰어요.`);break}throw e}let htf=null;const ht=HTF[tf];
 if(ht){try{htf={tf:ht,k:await candles(sym,ht,Math.ceil(pagesFor(tf)*TF_MS[tf]/TF_MS[ht])+1)}}catch(e){console.log(`  큰 시간 단위 ${ht}를 못 받아서 빼고 해요: ${e.message}`)}}
 if(k.length<1200){console.log(`  캔들이 ${k.length}개라 부족해요. 건너뛰어요.`);continue}
-if(fund)k.fund=fund;if(btc)k.btc=btc;const A=analyze(k,htf,tf);const lo=a.deep?{lk:8,mk:mkType(k,tf),cmp:true,tf}:a.compare?{cmp:true,tf}:{};const sides={};for(const d of['L','S']){const g=learnFullGen(k,A,fee,d,lo);let r,last=0;for(;;){r=g.next();if(r.done)break;const pc=Math.floor(r.value*20);if(pc!==last){last=pc;process.stdout.write(`\r  ${d==='L'?'롱':'숏'} 조건 시험 ${pc*5}%   `)}}process.stdout.write('\n');sides[d]=r.value}
+if(fund)k.fund=fund;if(btc)k.btc=btc;if(fng)k.fng=fng;const A=analyze(k,htf,tf);const lo=a.deep?{lk:8,mk:mkType(k,tf),cmp:true,tf}:a.compare?{cmp:true,tf}:{};const sides={};for(const d of['L','S']){const g=learnFullGen(k,A,fee,d,lo);let r,last=0;for(;;){r=g.next();if(r.done)break;const pc=Math.floor(r.value*20);if(pc!==last){last=pc;process.stdout.write(`\r  ${d==='L'?'롱':'숏'} 조건 시험 ${pc*5}%   `)}}process.stdout.write('\n');sides[d]=r.value}
 const it=lrnItem(sym,tf,fee,k,A,sides);const cmps={L:sides.L&&sides.L.cmp,S:sides.S&&sides.S.cmp};if(!it){console.log('  결과 모양이 이상해서 저장하지 않았어요.');continue}items.set(sym+'|'+tf,it);done.push(it);for(const d of['L','S'])if(cmps[d])cmpsAll.set(sym+'|'+tf+'|'+d,cmps[d]);
 const i=k.length-1;const now=['L','S'].map(d=>{const p=learnedPick(it.sides[d],A,i);return`${d==='L'?'롱':'숏'} ${p.state==='good'?`맞음(${p.best.cb.join('+')}, 확인 ${p.best.te.n}번 ${sgn(p.best.te.ev)})`:p.holdBad?'최근 따로 시험 +0.1R 미만이라 안 씀':p.holdThin?'최근 따로 시험 표본 부족이라 안 씀':'맞는 조건 없음'}`}).join(' · ');
-console.log(summary(it));for(const d of['L','S'])if(cmps[d])console.log(cmpLine(d,cmps[d]));console.log(`  마지막 마감 캔들 기준 지금: ${now}`);console.log(`  걸린 시간 ${((Date.now()-t0)/1000).toFixed(1)}초`);
+console.log(summary(it));for(const d of['L','S'])if(cmps[d])console.log(cmpLine(d,cmps[d]));{const fL=it.sides.L.ok&&it.sides.L.fam,fS=it.sides.S.ok&&it.sides.S.fam;if(fL||fS){const c=v=>!v?'-':!v.s?'통과 조합 없음':!v.h||!v.h.n?`${v.s}개, 최근엔 안 나옴`:`${v.h.n}번 ${(v.h.wr*100).toFixed(0)}% ${v.h.ev>=0?'+':''}${v.h.ev.toFixed(2)}R${v.h.n>=HOLD_N&&v.h.ev>=HOLD_EV?' ✓':''}`;console.log('  방법별 최근 따로 시험 (롱 | 숏):');FAMS.forEach(([nm],f)=>{const a=fL&&fL[f],b=fS&&fS[f];if(a||b)console.log(`    ${nm}: ${c(a)} | ${c(b)}`)})}}console.log(`  마지막 마감 캔들 기준 지금: ${now}`);console.log(`  걸린 시간 ${((Date.now()-t0)/1000).toFixed(1)}초`);
 fs.writeFileSync(out,JSON.stringify({app:'rrc-learn',v:1,logic:LOGIC_ID,items:[...items.values()]}))}}
 const pass=[];for(const it of done)for(const d of['L','S']){const s=it.sides[d],h=s.ok&&s.hold;if(holdPass(h))pass.push(`  ${it.sym} ${tfLabel[it.tf]}봉 ${d==='L'?'롱':'숏'}: 최근 따로 시험 ${h.n}번, 승률 ${(h.wr*100).toFixed(0)}%, 기대값 ${sgn(h.ev)}`)}
 console.log(`\n===== 최근 기간 시험을 통과해서 페이지 판정에 쓰이는 것 =====\n${pass.length?pass.join('\n'):'  없음. 이번에 학습한 종목·시간 단위에서는 믿을 만한 진입 조건을 못 찾았어요.'}`);
@@ -442,8 +535,9 @@ if(items.some(it=>!sameLogic(it.logic)))console.log('\n주의: 학습 결과 중
 const list=W.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`);console.log(`\n지켜볼 것 ${W.length}개: ${list.join(', ')}\n각 캔들이 끝날 때마다 확인해요. 이 창을 닫거나 컴퓨터가 잠들면 알림이 멈춰요. 끝내려면 Ctrl+C.`);
 const st=new Map(),due=new Map();
 const FUC={};const fundNow=async sym=>{const c=FUC[sym];if(c&&Date.now()-c.at<30*60000)return c.v;let v=null;try{v=await fetchFunding(fetchFn,sym,Date.now()-120*864e5,a.host?[String(a.host)]:FHOSTS)}catch(e){}FUC[sym]={at:Date.now(),v};return v};
+const FNG_C={};const fngNow=async()=>{if(FNG_C.at&&Date.now()-FNG_C.at<60*60000)return FNG_C.v;const v=await fetchFng(fetchFn,a['fng-url']?String(a['fng-url']):FNG_URL);FNG_C.at=Date.now();FNG_C.v=v;return v};
 const BTC_C={};const btcNow=async()=>{if(BTC_C.at&&Date.now()-BTC_C.at<30*60000)return BTC_C.v;let v=null;try{v=await fetchLongWith(fetchFn,'BTCUSDT','1d',1,null,null,hosts)}catch(e){}BTC_C.at=Date.now();BTC_C.v=v;return v};
-async function check(it){const tf=it.tf,TF=TF_MS[tf];const k=await fetchLongWith(fetchFn,it.sym,tf,3,null,null,hosts);{const f=await fundNow(it.sym);if(f)k.fund=f}if(!/^BTC/.test(it.sym)){const b=await btcNow();if(b)k.btc=b}let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(fetchFn,it.sym,ht,1,null,null,hosts)}}catch(e){}}
+async function check(it){const tf=it.tf,TF=TF_MS[tf];const k=await fetchLongWith(fetchFn,it.sym,tf,3,null,null,hosts);{const f=await fundNow(it.sym);if(f)k.fund=f}if(!/^BTC/.test(it.sym)){const b=await btcNow();if(b)k.btc=b}{const g=await fngNow();if(g)k.fng=g}let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(fetchFn,it.sym,ht,1,null,null,hosts)}}catch(e){}}
 if(k.length<320)return null;const n=k.length-1,i=k[n].t+TF>Date.now()?n-1:n;const A=analyze(k,htf,tf);const rg=A.reg[i]||undefined;const P={};
 for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const ls=it.sides[d];if(ls&&ls.ok){const lp=learnedPick(ls,A,i);const hf=!!(lp.holdBad||lp.holdThin);if(lp.state==='good')p=lp;else if(p.state==='good')p={...p,state:'thin',miss:true,holdFail:hf};else p={...p,holdFail:hf}}P[d]=p}
 const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}

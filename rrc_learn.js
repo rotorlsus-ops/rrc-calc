@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 103c211be1
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID e09c1f4966
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -100,7 +100,10 @@ const FEATS=[
 ['panL','[심리] 공포 투매 뒤: 3개 캔들에 ATR 3배 넘게 급락 + 거래량 2배'],
 ['strL','[심리] 지친 매도: 음봉 5개 이상 연속'],
 ['rndL','[심리] 큰 숫자 지지: 딱 떨어지는 가격(예: 90,000)에 닿았다가 위로 마감'],
-['fngL','[심리] 공포·탐욕 지수 20 아래 (극단적 공포)']];
+['fngL','[심리] 공포·탐욕 지수 20 아래 (극단적 공포)'],
+['hi52L','[논문 검증] 52주 신고가 근처: 1년 최고가의 5% 안 (George·Hwang 2004)'],
+['tsm12L','[논문 검증] 1년 추세: 지난 12개월 수익률 플러스 (Moskowitz·Ooi·Pedersen 2012)'],
+['cmomL','[논문 검증] 코인 1주 모멘텀: 지난 7일 수익률이 최근 1년 중 상위 20% (Liu·Tsyvinski 2021)']];
 const FEATS_S=[
 ['rsi70','RSI 70 위 (많이 오름)'],
 ['rsi60','RSI 60 위'],
@@ -156,10 +159,13 @@ const FEATS_S=[
 ['fomS','[심리] 추격 매수(포모) 뒤: 3개 캔들에 ATR 3배 넘게 급등 + 거래량 2배'],
 ['strS','[심리] 지친 매수: 양봉 5개 이상 연속'],
 ['rndS','[심리] 큰 숫자 저항: 딱 떨어지는 가격(예: 100,000)에 닿았다가 아래로 마감'],
-['fngS','[심리] 공포·탐욕 지수 80 위 (극단적 탐욕)']];
+['fngS','[심리] 공포·탐욕 지수 80 위 (극단적 탐욕)'],
+['lo52S','[논문 검증] 52주 신저가 근처: 1년 최저가의 5% 안 (George·Hwang 2004)'],
+['tsm12S','[논문 검증] 1년 추세: 지난 12개월 수익률 마이너스 (Moskowitz·Ooi·Pedersen 2012)'],
+['cmomS','[논문 검증] 코인 1주 모멘텀: 지난 7일 수익률이 최근 1년 중 하위 20% (Liu·Tsyvinski 2021)']];
 const KNOWN=new Set(['srL','srS','obL','obS','ibUp','ibDn','tsmom','rsi2','donch','squeeze','tsmomS','rsi2S','donchS','squeezeS','donch55','donch55S','boxL','boxS','pullE20','pullE20S']);
 // schools of trading: each condition belongs to one, so the page can show how each school did on its own
-const FAMS=[['RSI·스토캐스틱',['rsi30','rsi40','rsiDiv','rsi2','stoch','rsi70','rsi60','rsiDivS','rsi2S','stochS']],['MACD',['macdTurn','macdUp','macdDiv','macdTurnS','macdDn','macdDivS']],['볼린저·켈트너',['bbLow','squeeze','keltL','bbHigh','squeezeS','keltS']],['이동평균·추세',['aboveE50','e20e50','ma','tsmom','pullE20','gcL','belowE50','e20e50S','maS','tsmomS','pullE20S','gcS']],['큰 시간봉',['htf','htfS']],['일목균형표',['ichiL','ichiS']],['슈퍼트렌드·SAR',['stL','sarL','stS','sarS']],['거래량·OBV·MFI',['vol','volUp','obv','obvDiv','mfiL','volDn','obvS','obvDivS','mfiS']],['VWAP',['vwL','vwS']],['CCI·윌리엄스',['cciL','wrL','cciS','wrS']],['돌파 (돈치안·터틀·인사이드바)',['donch','donch55','ibUp','donchS','donch55S','ibDn']],['지지·저항·박스권',['srL','boxL','srS','boxS']],['피보나치',['fibL','fibS']],['스마트머니 (오더블록·FVG·스윕)',['obL','fvgL','swpL','obS','fvgS','swpS']],['캔들 모양',['engL','pinL','haL','engS','pinS','haS']],['주문 흐름',['takerHi','cvdUp','takerLo','cvdDn']],['펀딩비',['fundLo','fundHi']],['심리',['panL','strL','rndL','fngL','fomS','strS','rndS','fngS']],['비트코인 흐름',['btcUp','btcDn']],['시간대·변동성',['sesAsia','sesEU','sesUS','wkday','atrLo','atrHi']]];
+const FAMS=[['RSI·스토캐스틱',['rsi30','rsi40','rsiDiv','rsi2','stoch','rsi70','rsi60','rsiDivS','rsi2S','stochS']],['MACD',['macdTurn','macdUp','macdDiv','macdTurnS','macdDn','macdDivS']],['볼린저·켈트너',['bbLow','squeeze','keltL','bbHigh','squeezeS','keltS']],['이동평균·추세',['aboveE50','e20e50','ma','tsmom','pullE20','gcL','belowE50','e20e50S','maS','tsmomS','pullE20S','gcS']],['큰 시간봉',['htf','htfS']],['일목균형표',['ichiL','ichiS']],['슈퍼트렌드·SAR',['stL','sarL','stS','sarS']],['거래량·OBV·MFI',['vol','volUp','obv','obvDiv','mfiL','volDn','obvS','obvDivS','mfiS']],['VWAP',['vwL','vwS']],['CCI·윌리엄스',['cciL','wrL','cciS','wrS']],['돌파 (돈치안·터틀·인사이드바)',['donch','donch55','ibUp','donchS','donch55S','ibDn']],['지지·저항·박스권',['srL','boxL','srS','boxS']],['피보나치',['fibL','fibS']],['스마트머니 (오더블록·FVG·스윕)',['obL','fvgL','swpL','obS','fvgS','swpS']],['캔들 모양',['engL','pinL','haL','engS','pinS','haS']],['주문 흐름',['takerHi','cvdUp','takerLo','cvdDn']],['펀딩비',['fundLo','fundHi']],['심리',['panL','strL','rndL','fngL','fomS','strS','rndS','fngS']],['비트코인 흐름',['btcUp','btcDn']],['시간대·변동성',['sesAsia','sesEU','sesUS','wkday','atrLo','atrHi']],['논문 검증 (1년 추세·52주 고저·코인 모멘텀)',['hi52L','tsm12L','cmomL','lo52S','tsm12S','cmomS']]];
 const FAM_OF={};FAMS.forEach(([,ids],f)=>{for(const id of ids)FAM_OF[id]=f});
 const featsOf=dir=>dir==='S'?FEATS_S:FEATS;
 const SES=new Set(['sesAsia','sesEU','sesUS']),TAKER=new Set(['takerHi','takerLo','cvdUp','cvdDn']);const featIds=(dir,A)=>featsOf(dir).map(f=>f[0]).filter(id=>((id!=='htf'&&id!=='htfS')||A.hasHtf)&&(!SES.has(id)||A.hasSes)&&((id!=='fundLo'&&id!=='fundHi')||A.hasFund)&&(!TAKER.has(id)||A.hasTaker)&&((id!=='btcUp'&&id!=='btcDn')||A.hasBtc)&&((id!=='fngL'&&id!=='fngS')||A.hasFng));
@@ -226,7 +232,9 @@ if(A.e20[i]!=null&&e50!=null){F.pullE20[i]=A.e20[i]>e50&&k[i].l<=A.e20[i]&&k[i].
 let sq=false;for(let j=Math.max(0,i-5);j<i;j++)if(A.bwr[j]!=null&&A.bwr[j]<=0.2){sq=true;break}F.squeeze[i]=sq&&A.bbU[i]!=null&&k[i].c>A.bbU[i];F.squeezeS[i]=sq&&A.bbL[i]!=null&&k[i].c<A.bbL[i];
 const fp=A.fundP[i],fr=A.fund[i];F.fundLo[i]=fp!=null&&fp<=0.1&&fr<0.0001;F.fundHi[i]=fp!=null&&fp>=0.9&&fr>0.0001;if(A.tshP){const tp=A.tshP[i],cv=A.cvd[i];F.takerHi[i]=tp!=null&&tp>=0.8;F.takerLo[i]=tp!=null&&tp<=0.2;F.cvdUp[i]=cv!=null&&cv>=0.03;F.cvdDn[i]=cv!=null&&cv<=-0.03}if(A.btcUp){F.btcUp[i]=A.btcUp[i]===true;F.btcDn[i]=A.btcUp[i]===false}
 const ct=new Date(k[i].t+(A.tfMs||0)),hr=ct.getUTCHours(),wd=ct.getUTCDay();if(A.hasSes){F.sesAsia[i]=hr>=0&&hr<8;F.sesEU[i]=hr>=7&&hr<15;F.sesUS[i]=hr>=13&&hr<21}F.wkday[i]=wd!==0&&wd!==6;
-const am=A.atrM[i],ai=A.atr[i];if(am&&ai){F.atrLo[i]=ai<0.8*am;F.atrHi[i]=ai>1.3*am}}F.bearDiv=F.rsiDivS;return F}
+const am=A.atrM[i],ai=A.atr[i];if(am&&ai){F.atrLo[i]=ai<0.8*am;F.atrHi[i]=ai>1.3*am}}{const bpd=A.tfMs?864e5/A.tfMs:1,Y=Math.round(365*bpd),W=Math.max(1,Math.round(7*bpd)),c=A.c;if(n>Y+1){const mx=[],mn=[];for(let i=0;i<n;i++){while(mx.length&&k[mx[mx.length-1]].h<=k[i].h)mx.pop();mx.push(i);while(mn.length&&k[mn[mn.length-1]].l>=k[i].l)mn.pop();mn.push(i);while(mx[0]<=i-Y)mx.shift();while(mn[0]<=i-Y)mn.shift();if(i<Y)continue;const H=k[mx[0]].h,L=k[mn[0]].l;F.hi52L[i]=c[i]>=0.95*H;F.lo52S[i]=c[i]<=1.05*L;const r=c[i]/c[i-Y]-1;F.tsm12L[i]=r>0;F.tsm12S[i]=r<0}}
+if(n>W+Y/2){const rw=new Float64Array(n).fill(NaN);for(let i=W;i<n;i++)rw[i]=c[i]/c[i-W]-1;const step=Math.max(1,Math.round(bpd)),win=Math.min(Y,n);for(let i=W+Math.round(Y/2);i<n;i++){let hi=0,lo=0,m=0;for(let j=i-Math.min(win,i-W);j<i;j+=step){if(isNaN(rw[j]))continue;m++;if(rw[j]<rw[i])lo++;else if(rw[j]>rw[i])hi++}if(m>=60){F.cmomL[i]=lo/m>=0.8;F.cmomS[i]=hi/m>=0.8}}}}
+F.bearDiv=F.rsiDivS;return F}
 const STOPS=[1,1.5,2,3],RRS=[1,1.5,2,3],H=200;
 // outcomes for each (stopK, rr): +1 target first, -1 stop first (or both same bar), 0 unresolved
 const TRH=300;
@@ -335,7 +343,7 @@ const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=6;const holdPass=h=>!!h&&h.n>=HOLD
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='103c211be1';
+const LOGIC_ID='e09c1f4966';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
 const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136','930638d5a1'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);

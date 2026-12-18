@@ -203,6 +203,10 @@ section{scroll-margin-top:calc(116px + env(safe-area-inset-top))}
 <div><label for="learnMode">學習方式</label><select id="learnMode"><option value="single">每檔自己學</option><option value="pool">我的最愛一起學（樣本多、訊號多）</option></select></div>
 </div>
 <p class="note">零股的最低手續費很多券商是 1 元，可以改成 1。手續費和滑價改了之後，按「重新學習這檔」讓測試也用新的成本。</p>
+<h3>富果 Fugle 金鑰（選填，讓 15 分 K 馬上能用）</h3>
+<p class="note">貼上富果行情 API 的金鑰，App 會一次補兩個月的 15 分 K，不用等 33 個交易日。金鑰只存在這支手機，不會傳到別的地方（只送給富果）。不要把金鑰貼到聊天裡。</p>
+<label for="fugleKey">富果金鑰</label><input id="fugleKey" type="password" autocomplete="off">
+<div id="fgOut" class="note"></div>
 <details><summary>資料來源</summary>
 <p class="note">股價來自 FinMind 公開資料（日 K，通常收盤後傍晚更新），沒有即時報價。不登入每小時約可查 300 次；有 FinMind 帳號的話可以把 token 貼在下面，次數會變多（選填）。</p>
 <label for="token">FinMind token（選填）</label><input id="token" type="password" autocomplete="off">
@@ -223,6 +227,6 @@ section{scroll-margin-top:calc(116px + env(safe-area-inset-top))}
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="engine.js?v=7"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

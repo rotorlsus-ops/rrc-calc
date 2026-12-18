@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID ae7e143e2f
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 0d8b4e6053
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -25,6 +25,8 @@ const msgs=[],x=ratio.toFixed(2),dir=up?'상승':'하락',bong=up?'양봉':'음�
 if(brk||brkD){const w=brk?'위로 돌파':'아래로 이탈',bd=brk?'상승':'하락';if(ratio>=1.5)msgs.push(['y',`${w}한 캔들은 거래량이 평소의 ${x}배라 ${bd} 힘이 강해요(진짜 쪽).`]);else if(ratio<1)msgs.push(['w',`${w}한 캔들은 거래량이 평소의 ${x}배뿐이라 ${bd} 힘이 약해요(가짜 쪽, 속임수일 수 있어요).`]);else msgs.push(['',`${w}한 캔들은 거래량이 평소의 ${x}배라 ${bd} 힘은 보통이에요. 1.5배를 넘으면 진짜 쪽이에요.`])}
 else if(ratio>=1.5)msgs.push(['y',`마지막 ${bong}은 거래량이 평소의 ${x}배라 ${dir} 힘이 강해요(진짜 쪽).`]);else if(ratio<1)msgs.push(['w',`마지막 ${bong}은 거래량이 평소의 ${x}배라 ${dir} 힘이 약해요(가짜 쪽).`]);else msgs.push(['',`마지막 ${bong}은 거래량이 평소의 ${x}배라 ${dir} 힘은 보통이에요. 1.5배를 넘으면 진짜 쪽이에요.`]);
 if(vchg!=null){const go=pc>=0?'올라서 상승':'내려서 하락',dn=pc>=0?'상승':'하락';if(vchg>=1.2)msgs.push(['y',`최근 ${n}개 캔들은 거래량이 ${Math.round((vchg-1)*100)}% 늘면서 ${go} 쪽이 진짜에 가까워요.`]);else if(vchg<0.8)msgs.push(['w',`최근 ${n}개 캔들은 ${pc>=0?'올랐':'내렸'}는데 거래량이 ${Math.round((1-vchg)*100)}% 줄어서 ${dn} 쪽이 가짜에 가까워요(힘이 약해요).`]);else msgs.push(['',`최근 ${n}개 캔들은 거래량이 앞 ${n}개와 비슷해서(${vchg.toFixed(2)}배) ${dn} 쪽 힘은 보통이에요.`])}
+if(A.hasTaker&&A.tsh&&A.tsh[i]!=null){const t=Math.round(A.tsh[i]*100);if(t>=55)msgs.push(['y',`마지막 캔들은 시장가로 산 비율이 ${t}%라 사려는 쪽이 급해요(진짜 상승 쪽). 55%를 넘으면 사는 힘이 강해요.`]);else if(t<=45)msgs.push(['w',`마지막 캔들은 시장가로 산 비율이 ${t}%뿐이라 팔려는 쪽이 급해요(하락 쪽). 45% 아래면 파는 힘이 강해요.`]);else msgs.push(['',`마지막 캔들은 시장가로 산 비율이 ${t}%라 사고파는 힘이 비슷해요.`])}
+if(A.hasTaker&&A.cvd&&A.cvd[i]!=null){const c=Math.round(A.cvd[i]*100);if(c>=3)msgs.push(['y',`최근 20개 캔들은 시장가 매수가 매도보다 ${c}% 많아서 사는 돈이 밀고 있어요(진짜 상승 쪽).`]);else if(c<=-3)msgs.push(['w',`최근 20개 캔들은 시장가 매도가 매수보다 ${-c}% 많아서 파는 돈이 밀고 있어요(하락 쪽).`])}
 if(A.F.obvDivS&&A.F.obvDivS[i])msgs.push(['w','OBV 하락 다이버전스: 가격 고점은 높아졌는데 사는 돈(OBV)은 줄었어요. 상승이 가짜일 수 있어요(가짜 쪽).']);if(A.F.obvDiv&&A.F.obvDiv[i])msgs.push(['y','OBV 상승 다이버전스: 가격 저점은 낮아졌는데 사는 돈(OBV)은 늘었어요. 하락이 가짜일 수 있어요.']);
 return{ratio,vchg,pc,msgs,obvUp:A.obvM[i]!=null?A.obv[i]>A.obvM[i]:null}}
 function analyze(k,htf,tf){const n=k.length;const c=k.map(x=>x.c),v=k.map(x=>x.v);const r=rsiCalc(c),m7=sma(c,7),m25=sma(c,25),m99=sma(c,99),e20=ema(c,20),e50=ema(c,50),va=sma(v,20),atr=atrCalc(k),pv=pivots(k);
@@ -38,7 +40,11 @@ const adx=adxCalc(k),atrM=sma(atr.map(x=>x==null?NaN:x),100).map(x=>x==null||isN
 const A={c,v,r,m7,m25,m99,e20,e50,va,atr,pv,macd,sig,hist,bbm,bbU,bbL,K:st.K,D:st.D,obv,obvM,htfUp,hasHtf:htfUp.some(x=>x!=null),adx,atrM,bbw,reg,tsF,tsS,m200,r2,tsLen:[tf1,tf2]};A.bwr=bbw.map((_,i)=>bbwRank(A,i));
 A.hasSes=!!TF_MS[tf]&&TF_MS[tf]<864e5;A.tfMs=TF_MS[tf]||0;A.fund=new Array(n).fill(null);A.fundP=new Array(n).fill(null);
 const fu=Array.isArray(k.fund)?k.fund:null;if(fu&&fu.length>100&&TF_MS[tf]){const fp=fu.map((x,j)=>{if(j<90)return null;let lo=0,m=0;for(let q=Math.max(0,j-270);q<j;q++){m++;if(fu[q][1]<x[1])lo++}return lo/m});let j=-1;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j+1<fu.length&&fu[j+1][0]<=ct)j++;if(j>=0&&ct-fu[j][0]<12*36e5){A.fund[i]=fu[j][1];A.fundP[i]=fp[j]}}}
-A.hasFund=A.fundP.some(x=>x!=null);A.cf=null;if(A.hasFund){const cf=new Float64Array(n);let j=0,acc=0;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j<fu.length&&fu[j][0]<=ct){acc+=fu[j][1];j++}cf[i]=acc}A.cf=cf}A.F=features(k,A);Object.defineProperty(A,'k',{value:k,enumerable:false,configurable:true});return A}
+A.hasFund=A.fundP.some(x=>x!=null);A.cf=null;if(A.hasFund){const cf=new Float64Array(n);let j=0,acc=0;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j<fu.length&&fu[j][0]<=ct){acc+=fu[j][1];j++}cf[i]=acc}A.cf=cf}A.tsh=new Array(n).fill(null);A.tshP=new Array(n).fill(null);A.cvd=new Array(n).fill(null);A.hasTaker=n>0&&k.every(x=>x.tb!=null&&isFinite(x.tb)&&x.tb>=0)&&k.some(x=>x.tb>0);
+if(A.hasTaker){for(let i=0;i<n;i++)if(k[i].v>0)A.tsh[i]=Math.min(1,k[i].tb/k[i].v);let sd=0,sv=0;for(let i=0;i<n;i++){sd+=2*k[i].tb-k[i].v;sv+=k[i].v;if(i>=20){sd-=2*k[i-20].tb-k[i-20].v;sv-=k[i-20].v}if(i>=19&&sv>0)A.cvd[i]=sd/sv;
+const x=A.tsh[i];if(x!=null&&i>=100){let lo=0,m=0;for(let q=i-100;q<i;q++){if(A.tsh[q]==null)continue;m++;if(A.tsh[q]<x)lo++}if(m>=80)A.tshP[i]=lo/m}}}
+A.btcUp=new Array(n).fill(null);const bk=Array.isArray(k.btc)?k.btc:null;if(bk&&bk.length>55&&TF_MS[tf]){const bc=bk.map(x=>x.c),be=ema(bc,50);let j=-1;for(let i=0;i<n;i++){const ct=k[i].t+TF_MS[tf];while(j+1<bk.length&&bk[j+1].t+864e5<=ct)j++;if(j>=0&&be[j]!=null)A.btcUp[i]=bc[j]>be[j]}}A.hasBtc=A.btcUp.some(x=>x!=null);
+A.F=features(k,A);Object.defineProperty(A,'k',{value:k,enumerable:false,configurable:true});return A}
 const FEATS=[
 ['rsi30','RSI 30 아래 (많이 떨어짐)'],
 ['rsi40','RSI 40 아래'],
@@ -69,7 +75,10 @@ const FEATS=[
 ['sesUS','시간대: 미국장 (대만 밤 9시~새벽 5시)'],
 ['wkday','평일 (주말 빼고)'],
 ['atrLo','변동성 낮음 (ATR이 평소의 0.8배 아래)'],
-['atrHi','변동성 높음 (ATR이 평소의 1.3배 위)']];
+['atrHi','변동성 높음 (ATR이 평소의 1.3배 위)'],
+['takerHi','[주문 흐름] 이번 캔들 시장가 매수 비율이 최근 100개 중 상위 20% (사려는 쪽이 급함)'],
+['cvdUp','[주문 흐름] 최근 20개 캔들 시장가 매수가 매도보다 3% 이상 많음'],
+['btcUp','[비트코인] 비트코인 일봉도 상승 추세 (EMA50 위)']];
 const FEATS_S=[
 ['rsi70','RSI 70 위 (많이 오름)'],
 ['rsi60','RSI 60 위'],
@@ -100,10 +109,13 @@ const FEATS_S=[
 ['sesUS','시간대: 미국장 (대만 밤 9시~새벽 5시)'],
 ['wkday','평일 (주말 빼고)'],
 ['atrLo','변동성 낮음 (ATR이 평소의 0.8배 아래)'],
-['atrHi','변동성 높음 (ATR이 평소의 1.3배 위)']];
+['atrHi','변동성 높음 (ATR이 평소의 1.3배 위)'],
+['takerLo','[주문 흐름] 이번 캔들 시장가 매수 비율이 최근 100개 중 하위 20% (팔려는 쪽이 급함)'],
+['cvdDn','[주문 흐름] 최근 20개 캔들 시장가 매도가 매수보다 3% 이상 많음'],
+['btcDn','[비트코인] 비트코인 일봉도 하락 추세 (EMA50 아래)']];
 const KNOWN=new Set(['tsmom','rsi2','donch','squeeze','tsmomS','rsi2S','donchS','squeezeS','donch55','donch55S','boxL','boxS','pullE20','pullE20S']);
 const featsOf=dir=>dir==='S'?FEATS_S:FEATS;
-const SES=new Set(['sesAsia','sesEU','sesUS']);const featIds=(dir,A)=>featsOf(dir).map(f=>f[0]).filter(id=>((id!=='htf'&&id!=='htfS')||A.hasHtf)&&(!SES.has(id)||A.hasSes)&&((id!=='fundLo'&&id!=='fundHi')||A.hasFund));
+const SES=new Set(['sesAsia','sesEU','sesUS']),TAKER=new Set(['takerHi','takerLo','cvdUp','cvdDn']);const featIds=(dir,A)=>featsOf(dir).map(f=>f[0]).filter(id=>((id!=='htf'&&id!=='htfS')||A.hasHtf)&&(!SES.has(id)||A.hasSes)&&((id!=='fundLo'&&id!=='fundHi')||A.hasFund)&&(!TAKER.has(id)||A.hasTaker)&&((id!=='btcUp'&&id!=='btcDn')||A.hasBtc));
 function features(k,A){const n=k.length;const F={};for(const[id]of FEATS.concat(FEATS_S))F[id]=new Uint8Array(n);
 for(let i=2;i<n;i++){const r=A.r[i];F.rsi30[i]=r!=null&&r<30;F.rsi40[i]=r!=null&&r<40;F.rsi70[i]=r!=null&&r>70;F.rsi60[i]=r!=null&&r>60;
 const q=x=>x==null?null:Math.round(x*1e6)/1e6;const K=q(A.K[i]),D=q(A.D[i]),K1=q(A.K[i-1]),D1=q(A.D[i-1]),kd=K!=null&&D!=null&&K1!=null&&D1!=null;F.stoch[i]=kd&&K1<=D1&&K>D&&Math.min(K1,D1)<20;F.stochS[i]=kd&&K1>=D1&&K<D&&Math.max(K1,D1)>80;
@@ -124,7 +136,7 @@ if(i>=55){let hh=-Infinity,ll=Infinity;for(let j=i-55;j<i;j++){if(k[j].h>hh)hh=k
 if(i>=50&&A.adx[i]!=null&&A.adx[i]<20){let hh=-Infinity,ll=Infinity;for(let j=i-50;j<i;j++){if(k[j].h>hh)hh=k[j].h;if(k[j].l<ll)ll=k[j].l}const w=hh-ll;if(w>0){F.boxL[i]=k[i].c<=ll+0.15*w;F.boxS[i]=k[i].c>=hh-0.15*w}}
 if(A.e20[i]!=null&&e50!=null){F.pullE20[i]=A.e20[i]>e50&&k[i].l<=A.e20[i]&&k[i].c>A.e20[i];F.pullE20S[i]=A.e20[i]<e50&&k[i].h>=A.e20[i]&&k[i].c<A.e20[i]}
 let sq=false;for(let j=Math.max(0,i-5);j<i;j++)if(A.bwr[j]!=null&&A.bwr[j]<=0.2){sq=true;break}F.squeeze[i]=sq&&A.bbU[i]!=null&&k[i].c>A.bbU[i];F.squeezeS[i]=sq&&A.bbL[i]!=null&&k[i].c<A.bbL[i];
-const fp=A.fundP[i],fr=A.fund[i];F.fundLo[i]=fp!=null&&fp<=0.1&&fr<0.0001;F.fundHi[i]=fp!=null&&fp>=0.9&&fr>0.0001;
+const fp=A.fundP[i],fr=A.fund[i];F.fundLo[i]=fp!=null&&fp<=0.1&&fr<0.0001;F.fundHi[i]=fp!=null&&fp>=0.9&&fr>0.0001;if(A.tshP){const tp=A.tshP[i],cv=A.cvd[i];F.takerHi[i]=tp!=null&&tp>=0.8;F.takerLo[i]=tp!=null&&tp<=0.2;F.cvdUp[i]=cv!=null&&cv>=0.03;F.cvdDn[i]=cv!=null&&cv<=-0.03}if(A.btcUp){F.btcUp[i]=A.btcUp[i]===true;F.btcDn[i]=A.btcUp[i]===false}
 const ct=new Date(k[i].t+(A.tfMs||0)),hr=ct.getUTCHours(),wd=ct.getUTCDay();if(A.hasSes){F.sesAsia[i]=hr>=0&&hr<8;F.sesEU[i]=hr>=7&&hr<15;F.sesUS[i]=hr>=13&&hr<21}F.wkday[i]=wd!==0&&wd!==6;
 const am=A.atrM[i],ai=A.atr[i];if(am&&ai){F.atrLo[i]=ai<0.8*am;F.atrHi[i]=ai>1.3*am}}F.bearDiv=F.rsiDivS;return F}
 const STOPS=[1,1.5,2,3],RRS=[1,1.5,2,3],H=200;
@@ -231,11 +243,11 @@ if(opts.cmp){const tid=trendId(A,dir,opts.tf);const fl=part.list.map(c=>({...c,c
 function trendId(A,dir,tf){const L=dir!=='S';return A.hasHtf?(L?'htf':'htfS'):(L?'aboveE50':'belowE50')}
 function learnRun(k,A,fee,dir){const g=learnFullGen(k,A,fee,dir);let r;do{r=g.next()}while(!r.done);return r.value}
 // a learned side is used only when the recent period it never saw had 20+ trades and averaged +0.1R or more
-const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=4;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
+const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=5;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='ae7e143e2f';
+const LOGIC_ID='0d8b4e6053';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
 const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136','930638d5a1'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
@@ -260,7 +272,7 @@ const BHOSTS=['https://api.binance.com','https://data-api.binance.vision'];
 async function binancePaged(fetchFn,h,sym,tf,pages,onp,stopped,gap=150){let all=[],end=null;for(let p=0;p<pages;p++){if(stopped&&stopped())throw new Error('stop');const u=`${h}/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${tf}&limit=1000${end?`&endTime=${end}`:''}`;
 const r=await fetchFn(u);if(!r.ok)throw Object.assign(new Error(r.status===400?'종목 이름을 바이낸스에서 못 찾았어요.':'바이낸스 응답 '+r.status),{bad:r.status===400});
 const j=await r.json();if(!Array.isArray(j)||!j.length)break;all=j.concat(all);end=j[0][0]-1;if(onp)onp(p+1,pages);if(j.length<1000)break;if(gap)await new Promise(r=>setTimeout(r,gap))}
-const seen=new Set();const k=all.filter(x=>!seen.has(x[0])&&seen.add(x[0])).map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]})).sort((a,b)=>a.t-b.t);
+const seen=new Set();const k=all.filter(x=>!seen.has(x[0])&&seen.add(x[0])).map(x=>{const o={t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]};if(x[9]!=null&&isFinite(+x[9]))o.tb=+x[9];return o}).sort((a,b)=>a.t-b.t);
 if(k.length&&k[k.length-1].t+TF_MS[tf]>Date.now())k.pop();return k}
 // many possible orders of the same kind of trades: shuffle wins and losses and see how bad a run can get
 function mcSim(wr,winR,lossR,risk,trades=100,runs=2000,seed=7){let sd=seed;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const st=[],dd=[];let half=0,bust=0;
@@ -388,11 +400,12 @@ async function funding(sym){const f=path.join(cache,`${sym}_funding.json`);if(a.
 async function candles(sym,tf,pages){const f=path.join(cache,`${sym}_${tf}_${pages}.json`);if(a.offline){if(!fs.existsSync(f))throw new Error(`저장된 캔들이 없어요: ${f}`);return JSON.parse(fs.readFileSync(f,'utf8'))}
 const k=await fetchLongWith(fetchFn,sym,tf,pages,(p,P)=>process.stdout.write(`\r  ${tf} 캔들 받는 중 ${p}/${P}   `),null,hosts);process.stdout.write('\n');fs.writeFileSync(f,JSON.stringify(k));return k}
 const cmpsAll=new Map();const items=new Map(readItems(out).map(x=>[x.sym+'|'+x.tf,x]));const done=[];console.log(`계산법 ${LOGIC_ID} · ${syms.join(',')} · ${tfs.join(',')} · 수수료 ${((fee-slip/2)*100).toFixed(3)}% + 슬리피지 ${(slip*100).toFixed(2)}%`);
-for(const sym of syms){console.log(`\n========== ${sym} ==========`);const fund=await funding(sym);
+let btcD;const btcDaily=async()=>{if(btcD!==undefined)return btcD;try{btcD=await candles('BTCUSDT','1d',4)}catch(e){console.log(`  비트코인 일봉을 못 받아서 비트코인 조건은 빼고 해요: ${e.message}`);btcD=null}return btcD};
+for(const sym of syms){console.log(`\n========== ${sym} ==========`);const fund=await funding(sym);const btc=/^BTC/.test(sym)?null:await btcDaily();
 for(const tf of tfs){const t0=Date.now();console.log(`\n[${sym} ${tfLabel[tf]}봉]`);let k;try{k=await candles(sym,tf,pagesFor(tf))}catch(e){if(e.bad){console.log(`  ${e.message} 이 종목은 건너뛰어요.`);break}throw e}let htf=null;const ht=HTF[tf];
 if(ht){try{htf={tf:ht,k:await candles(sym,ht,Math.ceil(pagesFor(tf)*TF_MS[tf]/TF_MS[ht])+1)}}catch(e){console.log(`  큰 시간 단위 ${ht}를 못 받아서 빼고 해요: ${e.message}`)}}
 if(k.length<1200){console.log(`  캔들이 ${k.length}개라 부족해요. 건너뛰어요.`);continue}
-if(fund)k.fund=fund;const A=analyze(k,htf,tf);const lo=a.deep?{lk:8,mk:mkType(k,tf),cmp:true,tf}:a.compare?{cmp:true,tf}:{};const sides={};for(const d of['L','S']){const g=learnFullGen(k,A,fee,d,lo);let r,last=0;for(;;){r=g.next();if(r.done)break;const pc=Math.floor(r.value*20);if(pc!==last){last=pc;process.stdout.write(`\r  ${d==='L'?'롱':'숏'} 조건 시험 ${pc*5}%   `)}}process.stdout.write('\n');sides[d]=r.value}
+if(fund)k.fund=fund;if(btc)k.btc=btc;const A=analyze(k,htf,tf);const lo=a.deep?{lk:8,mk:mkType(k,tf),cmp:true,tf}:a.compare?{cmp:true,tf}:{};const sides={};for(const d of['L','S']){const g=learnFullGen(k,A,fee,d,lo);let r,last=0;for(;;){r=g.next();if(r.done)break;const pc=Math.floor(r.value*20);if(pc!==last){last=pc;process.stdout.write(`\r  ${d==='L'?'롱':'숏'} 조건 시험 ${pc*5}%   `)}}process.stdout.write('\n');sides[d]=r.value}
 const it=lrnItem(sym,tf,fee,k,A,sides);const cmps={L:sides.L&&sides.L.cmp,S:sides.S&&sides.S.cmp};if(!it){console.log('  결과 모양이 이상해서 저장하지 않았어요.');continue}items.set(sym+'|'+tf,it);done.push(it);for(const d of['L','S'])if(cmps[d])cmpsAll.set(sym+'|'+tf+'|'+d,cmps[d]);
 const i=k.length-1;const now=['L','S'].map(d=>{const p=learnedPick(it.sides[d],A,i);return`${d==='L'?'롱':'숏'} ${p.state==='good'?`맞음(${p.best.cb.join('+')}, 확인 ${p.best.te.n}번 ${sgn(p.best.te.ev)})`:p.holdBad?'최근 따로 시험 +0.1R 미만이라 안 씀':p.holdThin?'최근 따로 시험 표본 부족이라 안 씀':'맞는 조건 없음'}`}).join(' · ');
 console.log(summary(it));for(const d of['L','S'])if(cmps[d])console.log(cmpLine(d,cmps[d]));console.log(`  마지막 마감 캔들 기준 지금: ${now}`);console.log(`  걸린 시간 ${((Date.now()-t0)/1000).toFixed(1)}초`);
@@ -429,7 +442,8 @@ if(items.some(it=>!sameLogic(it.logic)))console.log('\n주의: 학습 결과 중
 const list=W.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`);console.log(`\n지켜볼 것 ${W.length}개: ${list.join(', ')}\n각 캔들이 끝날 때마다 확인해요. 이 창을 닫거나 컴퓨터가 잠들면 알림이 멈춰요. 끝내려면 Ctrl+C.`);
 const st=new Map(),due=new Map();
 const FUC={};const fundNow=async sym=>{const c=FUC[sym];if(c&&Date.now()-c.at<30*60000)return c.v;let v=null;try{v=await fetchFunding(fetchFn,sym,Date.now()-120*864e5,a.host?[String(a.host)]:FHOSTS)}catch(e){}FUC[sym]={at:Date.now(),v};return v};
-async function check(it){const tf=it.tf,TF=TF_MS[tf];const k=await fetchLongWith(fetchFn,it.sym,tf,3,null,null,hosts);{const f=await fundNow(it.sym);if(f)k.fund=f}let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(fetchFn,it.sym,ht,1,null,null,hosts)}}catch(e){}}
+const BTC_C={};const btcNow=async()=>{if(BTC_C.at&&Date.now()-BTC_C.at<30*60000)return BTC_C.v;let v=null;try{v=await fetchLongWith(fetchFn,'BTCUSDT','1d',1,null,null,hosts)}catch(e){}BTC_C.at=Date.now();BTC_C.v=v;return v};
+async function check(it){const tf=it.tf,TF=TF_MS[tf];const k=await fetchLongWith(fetchFn,it.sym,tf,3,null,null,hosts);{const f=await fundNow(it.sym);if(f)k.fund=f}if(!/^BTC/.test(it.sym)){const b=await btcNow();if(b)k.btc=b}let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(fetchFn,it.sym,ht,1,null,null,hosts)}}catch(e){}}
 if(k.length<320)return null;const n=k.length-1,i=k[n].t+TF>Date.now()?n-1:n;const A=analyze(k,htf,tf);const rg=A.reg[i]||undefined;const P={};
 for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const ls=it.sides[d];if(ls&&ls.ok){const lp=learnedPick(ls,A,i);const hf=!!(lp.holdBad||lp.holdThin);if(lp.state==='good')p=lp;else if(p.state==='good')p={...p,state:'thin',miss:true,holdFail:hf};else p={...p,holdFail:hf}}P[d]=p}
 const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}

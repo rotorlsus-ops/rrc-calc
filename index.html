@@ -146,6 +146,18 @@ details.more.big>summary{font-size:16px}
 .vt .vpct{font-size:1em}.vt .vstar{font-size:1em}.vt .vstar.on{color:#e5303a}
 .qt .vpct{font-size:1em;color:inherit}.qt .qstar{font-size:1em;color:var(--bg)}.qt .qstar.on{color:#e5303a}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
+.favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
+.favstar[aria-pressed=true]{color:#f5b301}
+#favBox{margin-top:10px;background:var(--card);border-radius:14px;padding:8px 10px}
+.favh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 4px 6px}.favh .note{margin:0;font-size:12px}
+.favr{display:flex;align-items:center;gap:8px;padding:10px 4px;border-top:1px solid rgba(127,127,127,.18);cursor:pointer}
+.favr.on{background:rgba(127,127,127,.12);border-radius:10px}
+.favr .fs{border:0;background:none;color:#f5b301;font-size:22px;min-width:36px;min-height:36px;cursor:pointer;padding:0}
+.favr .fn{flex:1;min-width:0}.favr .fn b{display:block;font-size:16px}.favr .fn span{font-size:12px;color:var(--mut)}
+.favr .fp{text-align:right;font-variant-numeric:tabular-nums}.favr .fp b{display:block;font-size:16px}.favr .fp span{font-size:13px}
+.favr .up{color:#f04452}.favr .dn{color:#3182f6}
+.favr .fv{min-width:66px;text-align:center;font-size:13px;font-weight:700;border-radius:8px;padding:5px 6px;background:rgba(127,127,127,.15)}
+.favr .fv.L{background:var(--up);color:#fff}.favr .fv.S{background:var(--dn);color:#fff}
 </style>
 </head>
 <body>
@@ -158,9 +170,11 @@ details.more.big>summary{font-size:16px}
 <div class="row">
 <div class="seg" id="mkt"><button data-v="coin" aria-pressed="true">코인</button><button data-v="stock" aria-pressed="false">미국 주식</button><button data-v="gold" aria-pressed="false" title="PAXG: 금 1온스 가격을 따라가는 코인 시세">금</button></div>
 <div style="flex:1 1 140px"><input id="sym" value="BTCUSDT" aria-label="종목" autocapitalize="characters" autocomplete="off"></div>
+<button class="favstar" id="favStar" aria-pressed="false" aria-label="즐겨찾기에 넣기">☆</button>
 <button class="btn" id="load">불러오기</button>
 </div>
 <div class="seg" id="coinQ" style="margin-top:8px" aria-label="코인 고르기"><button data-v="BTCUSDT" aria-pressed="false">BTC</button><button data-v="ETHUSDT" aria-pressed="false">ETH</button><button data-v="XRPUSDT" aria-pressed="false">XRP</button></div>
+<div id="favBox" hidden><div class="favh"><b>즐겨찾기</b><span class="note" id="favNote"></span></div><div id="favList"></div></div>
 <div id="tdBox" hidden style="margin-top:8px"><div class="seg" id="usQ" aria-label="미국 주식 고르기"><button data-v="SPY" aria-pressed="false">SPY</button><button data-v="QQQ" aria-pressed="false">QQQ</button><button data-v="NVDA" aria-pressed="false">NVDA</button><button data-v="TSLA" aria-pressed="false">TSLA</button><button data-v="AAPL" aria-pressed="false">AAPL</button></div><label for="tdKey" style="margin-top:8px">Twelve Data 무료 키 (미국 주식 시세용, 이 기기에만 저장)</label><input id="tdKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="twelvedata.com 가입 후 받은 API key"><p class="note">키는 시세 받기에만 써요. 주문·계좌 연결은 없어요. 무료는 1분에 8번·하루 800번까지라 장중 1~2분마다 새로 받아요.</p></div>
 <div class="seg" id="tf" style="margin-top:8px"><button data-v="1m" aria-pressed="false">1분</button><button data-v="5m" aria-pressed="false">5분</button><button data-v="15m" aria-pressed="false">15분</button><button data-v="1h" aria-pressed="true">1시간</button><button data-v="4h" aria-pressed="false">4시간</button><button data-v="1d" aria-pressed="false">1일</button></div>
 <div class="pricebar"><div class="price"><span class="big num" id="last">-</span><span class="status" id="chg"></span></div><div class="quick"><button class="btn acc" id="qGo">롱 숏 제안받기</button><div class="alarm" id="alBox"><button class="btn ghost" id="alGo">신호 알림 켜기</button><p class="note" id="alNote">켜 두면 신호가 날 때 소리·진동으로 알려요. 이 화면이 켜져 있어야 해요.</p><div id="alLog"></div></div><div class="qout" id="qOut" aria-live="polite"></div></div></div>
@@ -757,17 +771,17 @@ const FNAME=Object.fromEntries(FEATS.concat(FEATS_S));
 // ---- data sources ----
 async function binanceKlines(h,sym,tf,pages){let all=[],end=null;for(let p=0;p<pages;p++){const u=`${h}/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${tf}&limit=1000${end?`&endTime=${end}`:''}`;const r=await fetch(u,{signal:AbortSignal.timeout(9000)});if(!r.ok)throw Object.assign(new Error(r.status===400?'종목 이름을 바이낸스에서 못 찾았어요. 예: BTCUSDT, ETHUSDT':'바이낸스 응답 '+r.status),{bad:r.status===400});const j=await r.json();if(!Array.isArray(j)||!j.length)break;all=j.concat(all);end=j[0][0]-1;if(j.length<1000)break}
 const seen=new Set();return all.filter(x=>!seen.has(x[0])&&seen.add(x[0])).map(x=>{const o={t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]};if(x[9]!=null&&isFinite(+x[9]))o.tb=+x[9];return o})}
-async function fromBinance(sym,tf){let last;for(const h of['https://api.binance.com','https://data-api.binance.vision']){try{const k=await binanceKlines(h,sym,tf,3);if(typeof fundRecent==='function'){try{const f=await fundRecent(sym);if(f)k.fund=f}catch(e){}}if(typeof fetchFng==='function'){const c=fromBinance.fng;if(c&&Date.now()-c.at<60*60000){if(c.v)k.fng=c.v}else{const v=await fetchFng(u=>fetch(u,{signal:AbortSignal.timeout(9000)}));fromBinance.fng={at:Date.now(),v};if(v)k.fng=v}}if(!/^BTC/.test(sym)){try{const c=fromBinance.btc;if(c&&Date.now()-c.at<30*60000)k.btc=c.k;else{const b=await binanceKlines(h,'BTCUSDT','1d',1);fromBinance.btc={at:Date.now(),k:b};k.btc=b}}catch(e){}}let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await binanceKlines(h,sym,ht,1)}}catch(e){}}return{k,htf}}catch(e){last=e;if(e.bad)throw e}}throw last||new Error('연결 실패')}
+async function fromBinance(sym,tf){let last;for(const h of['https://api.binance.com','https://data-api.binance.vision']){try{const k=await binanceKlines(h,sym,tf,3);if(typeof fundRecent==='function'){try{const f=await fundRecent(sym);if(f)k.fund=f}catch(e){}}const gold=sym==='PAXGUSDT';if(gold){try{if(tdKey()){const c=fromBinance.usd;if(c&&Date.now()-c.at<6*36e5)k.btc=c.k;else{const b=await tdSeries('UUP','1d',1);fromBinance.usd={at:Date.now(),k:b};k.btc=b}}}catch(e){}}if(!gold&&typeof fetchFng==='function'){const c=fromBinance.fng;if(c&&Date.now()-c.at<60*60000){if(c.v)k.fng=c.v}else{const v=await fetchFng(u=>fetch(u,{signal:AbortSignal.timeout(9000)}));fromBinance.fng={at:Date.now(),v};if(v)k.fng=v}}if(!gold&&!/^BTC/.test(sym)){try{const c=fromBinance.btc;if(c&&Date.now()-c.at<30*60000)k.btc=c.k;else{const b=await binanceKlines(h,'BTCUSDT','1d',1);fromBinance.btc={at:Date.now(),k:b};k.btc=b}}catch(e){}}let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await binanceKlines(h,sym,ht,1)}}catch(e){}}return{k,htf}}catch(e){last=e;if(e.bad)throw e}}throw last||new Error('연결 실패')}
 // ---- US stocks: Twelve Data (free key, prices only) ----
 const TD_IV={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};
 const TD={calls:[]};
 const tdKey=()=>String(store.get('tdKey','')||'').trim();
 function tdDay(){const d=new Date().toISOString().slice(0,10),o=store.get('tdUse',null);return o&&o.d===d&&isFinite(o.n)?o:{d,n:0}}
-async function tdFetch(params,stop){const key=tdKey();if(!key)throw Object.assign(new Error('Twelve Data 키를 먼저 넣어 주세요.'),{bad:true,nokey:true});
-for(;;){const now=Date.now();TD.calls=TD.calls.filter(t=>now-t<61000);if(TD.calls.length<7)break;if(stop&&stop())throw new Error('stop');{const wt='Twelve Data 무료 횟수(1분에 8번) 때문에 잠깐 기다리는 중이에요.';if(typeof LR!=='undefined'&&LR.run)$('lrnMsg').textContent=wt;if(S.loading)$('src').textContent=wt+(typeof LR!=='undefined'&&LR.run?' 학습과 같이 쓰고 있어서 조금 더 걸려요.':'')}await new Promise(r=>setTimeout(r,Math.min(5000,61000-(now-TD.calls[0])+300)))}
-TD.calls.push(Date.now());const u=tdDay();u.n++;store.set('tdUse',u);
-const q=new URLSearchParams(Object.assign({},params,{apikey:key,timezone:'UTC',order:'asc',format:'JSON'}));
-const r=await fetch('https://api.twelvedata.com/time_series?'+q.toString(),{signal:AbortSignal.timeout(15000)});
+async function tdFetch(params,stop){const key=tdKey();params=Object.assign({},params);const path=params._p||'time_series',cr=Math.max(1,+params._c||1),bg=!!params._bg;delete params._p;delete params._c;delete params._bg;if(!key)throw Object.assign(new Error('Twelve Data 키를 먼저 넣어 주세요.'),{bad:true,nokey:true});
+for(;;){const now=Date.now();TD.calls=TD.calls.filter(t=>now-t<61000);if(TD.calls.length+cr<=7)break;if(bg)throw Object.assign(new Error('busy'),{busy:true});if(stop&&stop())throw new Error('stop');{const wt='Twelve Data 무료 횟수(1분에 8번) 때문에 잠깐 기다리는 중이에요.';if(typeof LR!=='undefined'&&LR.run)$('lrnMsg').textContent=wt;if(S.loading)$('src').textContent=wt+(typeof LR!=='undefined'&&LR.run?' 학습과 같이 쓰고 있어서 조금 더 걸려요.':'')}await new Promise(r=>setTimeout(r,Math.min(5000,61000-(now-TD.calls[0])+300)))}
+for(let i=0;i<cr;i++)TD.calls.push(Date.now());const u=tdDay();u.n+=cr;store.set('tdUse',u);
+const q=new URLSearchParams(Object.assign({},params,path==='time_series'?{apikey:key,timezone:'UTC',order:'asc',format:'JSON'}:{apikey:key,format:'JSON'}));
+const r=await fetch('https://api.twelvedata.com/'+path+'?'+q.toString(),{signal:AbortSignal.timeout(15000)});
 let j=null;try{j=await r.json()}catch(e){}
 if(!r.ok||!j||j.status==='error'){const c=(j&&+j.code)||r.status;const m=c===401||c===403?'Twelve Data 키가 맞지 않아요. 키를 다시 확인해 주세요.':c===429?'Twelve Data 무료 횟수(1분 8번·하루 800번)를 넘었어요. 잠시 뒤 다시 받아요.':c===400||c===404?'종목 이름을 Twelve Data에서 못 찾았어요. 예: AAPL, NVDA, SPY':'Twelve Data 응답 '+c;throw Object.assign(new Error(m),{bad:c!==429,code:c})}
 return j}
@@ -808,7 +822,7 @@ try{if(S.mkt==='stock'&&tdKey()){let got;try{got=await fromTwelve(S.sym,S.tf)}ca
 S.k=got.k;S.htf=got.htf;S.src='Twelve Data';S.live=true;$('src').textContent='';$('src').append(bold('Twelve Data 미국 주식'),` · 캔들 ${S.k.length}개${got.htf?` · 큰 시간 단위 ${got.htf.tf} ${got.htf.k.length}개`:''} · ${usOpen()?'장중':'장 닫힘 (마지막 거래 기준)'} · ${new Date().toLocaleTimeString('ko-KR')} 받음 · 오늘 ${tdDay().n}/800번 씀`);compute(!quiet);if(typeof lrnAuto==='function')setTimeout(lrnAuto,2500);return}
 if(S.mkt==='stock'){S.live=false;if(S.src!=='paste'){$('tdBox').hidden=false;$('src').textContent='';$('src').append('미국 주식 시세는 위 칸에 ',bold('Twelve Data 무료 키'),'를 넣으면 받아요 (twelvedata.com 가입, 증권 계좌와 상관없음). 키 없이도 아래 ',bold('캔들 직접 붙여넣기'),'로 계산할 수 있어요.');$('manual').open=true}return}
 let got=null,src='',e1=null,e2=null;
-try{got=await fromBinance(S.sym,S.tf);src='바이낸스 실시간'}catch(e){e1=e}
+try{got=await fromBinance(S.sym,S.tf);src=S.sym==='PAXGUSDT'?'바이낸스 실시간 금 (PAXG = 금 1온스 가격을 따라가는 코인)':'바이낸스 실시간'}catch(e){e1=e}
 if(!got&&!(e1&&e1.bad)){try{got=await fromMcp(S.sym,S.tf);src='Crypto.com 실시간 (바이낸스와 가격 거의 같음, 거래량 규모는 다름)'}catch(e){e2=e}}
 if(!got||got.k.length<2){S.live=false;$('src').textContent=e1&&e1.bad?e1.message:(e2&&e2.code!=='none'?mcpMsg(e2)+' ':'')+NO_LIVE;if(!quiet)$('manual').open=true;return}
 S.k=got.k;S.htf=got.htf;S.src=src;S.live=true;$('src').textContent='';$('src').append(bold(src),` · 캔들 ${S.k.length}개${got.htf?` · 큰 시간 단위 ${got.htf.tf} ${got.htf.k.length}개`:''} · ${new Date().toLocaleTimeString('ko-KR')} 받음`);compute(!quiet);if(typeof lrnAuto==='function')setTimeout(lrnAuto,2500)}
@@ -841,7 +855,7 @@ function li(cls,m,t,s){const e=el('li',cls);e.append(el('span','m',m));const d=e
 function runSearch(){const box=$('search');S.search=null;if(S.k.length<320){box.textContent='';box.append(el('p','note',`캔들이 ${S.k.length}개라 조합 시험을 못 해요. 320개 이상 필요해요 (바이낸스 연결이나 붙여넣기).`));renderVerdict();return}
 box.textContent='';box.append(el('p','note','롱·숏 지표 조합 수백 개를 지난 캔들로 시험하는 중이에요.'));
 setTimeout(()=>{if(!S.A)return;const fee=costF(),rg=S.A.reg[evalIdx()]||undefined;S.search={L:search(S.k,S.A,fee,'L',{regime:rg}),S:search(S.k,S.A,fee,'S',{regime:rg})};renderSearch();renderVerdict()},30)}
-const condTxt=cb=>cb.map(id=>S.mkt==='stock'&&(id==='btcUp'||id==='btcDn')?FNAME[id].replace('[비트코인] 비트코인 일봉','[시장] S&P500(SPY) 일봉'):FNAME[id]).join(' + ');
+const condTxt=cb=>cb.map(id=>(id==='btcUp'||id==='btcDn')&&S.mkt==='stock'?FNAME[id].replace('[비트코인] 비트코인 일봉','[시장] S&P500(SPY) 일봉'):(id==='btcUp'||id==='btcDn')&&S.sym==='PAXGUSDT'?FNAME[id].replace('[비트코인] 비트코인 일봉도','[달러] 달러(UUP) 일봉이'):FNAME[id]).join(' + ');
 function ranked(){const R=S.search&&S.search[S.side];if(!R||!R.ok)return[];const L=dedupe(R.list);for(const x of L){x.ok=x.te.n>=10&&x.te.ev>0}const key=S.sort==='ev'?(x=>x.tr.ev):(x=>x.tr.wr);L.sort((a,b)=>(b.ok-a.ok)||(key(b)-key(a))||(b.tr.n-a.tr.n));return L}
 function renderSearch(){const box=$('search');if(!S.search)return;const R=S.search[S.side];box.textContent='';if(!R.ok){box.append(el('p','note','캔들이 부족해서 조합 시험을 못 해요.'));return}
 const L=ranked();const i=evalIdx();const now=L.filter(x=>matchesNow(S.A,x.cb,i));const sn=SN[S.side];
@@ -1094,6 +1108,7 @@ const TFN={'1m':'1분','5m':'5분','15m':'15분','1h':'1시간','4h':'4시간','
 const LR={map:{},run:false,stop:false,clr:0};
 const lKey=(sym,tf)=>sym+'|'+tf;
 const lrnGet=()=>S.mkt==='coin'||S.mkt==='stock'&&S.live?LR.map[lKey(S.sym,S.tf)]||null:null;
+const GOLD_SYM='PAXGUSDT',GOLD_FIX=Date.UTC(2026,11,18,10,30);
 const isCoinSym=s=>/(USDT|USDC|FDUSD|BUSD)$/.test(String(s||''));
 const ymd=t=>{const d=new Date(t);return`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`};
 function lrnAdd(m){let n=0;if(m&&typeof m==='object')for(const key of Object.keys(m)){const v=lrnValid(m[key]);if(v){const kk=lKey(v.sym,v.tf),o=LR.map[kk];if(!o||(v.at||0)>(o.at||0)){LR.map[kk]=v;n++}}}return n}
@@ -1112,7 +1127,7 @@ function lrnP(v,t){$('lrnBar').value=Math.max(0,Math.min(1,v));$('lrnMsg').textC
 function autoNote(t){let p=$('autoLrn');if(!p){const s=$('src');if(!s)return;p=el('p','note');p.id='autoLrn';s.after(p)}p.textContent=t;p.hidden=!t}
 // relearn by itself when there is no result yet, a new strategy version came out, or the last learning is 30+ days old
 const LRN_DAYS=30;function lrnShortWhy(sym,tf){if(!SHORT_TF.includes(tf))return'';const it=Object.values(LR.map).find(x=>x.sym===sym&&x.tf===tf);if(!it)return`${TFN[tf]}봉 학습 결과가 없어서`;if((it.sv||1)<STRAT_V)return'새 전략이 추가돼서';return Date.now()-(it.at||0)>LRN_DAYS*864e5?`${TFN[tf]}봉 학습한 지 ${LRN_DAYS}일이 지나서`:''}
-function lrnStaleWhy(sym){const its=Object.values(LR.map).filter(x=>x.sym===sym&&!SHORT_TF.includes(x.tf));if(!its.length)return'학습 결과가 없어서';if(its.some(x=>(x.sv||1)<STRAT_V))return'새 전략이 추가돼서';const at=Math.max(...its.map(x=>x.at||0));return Date.now()-at>LRN_DAYS*864e5?`학습한 지 ${LRN_DAYS}일이 지나서`:''}
+function lrnStaleWhy(sym){const its=Object.values(LR.map).filter(x=>x.sym===sym&&!SHORT_TF.includes(x.tf));if(!its.length)return'학습 결과가 없어서';if(sym===GOLD_SYM&&its.some(x=>(x.at||0)<GOLD_FIX))return'금에서 코인 지표를 빼서';if(its.some(x=>(x.sv||1)<STRAT_V))return'새 전략이 추가돼서';const at=Math.max(...its.map(x=>x.at||0));return Date.now()-at>LRN_DAYS*864e5?`학습한 지 ${LRN_DAYS}일이 지나서`:''}
 function lrnAuto(){if(!LR.ready||LR.run||(S.mkt!=='coin'&&S.mkt!=='stock')||!S.live||document.hidden)return;let why=(LR.autoTried&&LR.autoTried[S.sym])?'':lrnStaleWhy(S.sym),tk=S.sym;if(!why){why=lrnShortWhy(S.sym,S.tf);tk=S.sym+'_'+S.tf;if(!why||(LR.autoTried&&LR.autoTried[tk]))return}const ak='autoLrn_'+tk,last=+store.get(ak,0)||0;if(Date.now()-last<6*36e5)return;LR.only=tk!==S.sym?[S.tf]:null;(LR.autoTried||(LR.autoTried={}))[tk]=true;store.set(ak,Date.now());LR.auto=why;lrnStart({currentTarget:{id:'lrnDeep'}})}
 async function lrnStart(ev){const deep=!!(ev&&ev.currentTarget&&ev.currentTarget.id==='lrnDeep');if(LR.run)return;const us=S.mkt==='stock';if(!(S.mkt==='coin'||us&&tdKey())){$('lrnMsg').textContent='미국 주식은 위에 Twelve Data 무료 키를 넣으면 길게 학습해요.';return}
 const only=LR.only;LR.only=null;const tfs=deep?(only||['1d','4h','1h','15m'].concat(SHORT_TF.includes(S.tf)?[S.tf]:[])):[...document.querySelectorAll('#lrnTfs input:checked')].map(x=>x.value).filter(tf=>TF_MS[tf]);const FIRST=Date.UTC(2017,7,14),dpg=tf=>DEEP_DAYS[tf]?Math.ceil(DEEP_DAYS[tf]*864e5/TF_MS[tf]/1000):Math.ceil((Date.now()-FIRST)/TF_MS[tf]/1000)+1,pg=tf=>us?(SHORT_TF.includes(tf)||tf==='15m'?3:1):deep?dpg(tf):LPAGES[tf];const getK=(s,tf,p,onp)=>us?tdSeries(s,tf,p,onp,()=>LR.stop):fetchLong(s,tf,p,onp);let wl=null;try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}if(!tfs.length){$('lrnMsg').textContent='시간 단위를 하나 이상 골라 주세요.';return}
@@ -1121,8 +1136,8 @@ try{for(let t=0;t<N;t++){const tf=tfs[t],pre=`${TFN[tf]}봉 (${t+1}/${N})`;lrnP(
 const k=await getK(sym,tf,pg(tf),(p,P)=>lrnP((t+0.3*p/P)/N,`${pre} 캔들 받는 중 ${p}/${P}`));
 let htf=null;const ht=HTF[tf];if(ht){lrnP((t+0.31)/N,`${pre} 큰 시간 단위(${TFN[ht]}봉) 받는 중`);try{htf={tf:ht,k:await getK(sym,ht,us?1:Math.ceil(pg(tf)*TF_MS[tf]/TF_MS[ht])+1,null)}}catch(e){if(e.message==='stop')throw e}}
 if(fund===undefined&&us)fund=null;if(fund===undefined){lrnP((t+0.32)/N,`${pre} 펀딩비 기록 받는 중`);try{fund=await fetchFunding(bfetch,sym,FUND_FROM,FHOSTS,()=>LR.stop)}catch(e){if(e.message==='stop')throw e;fund=null}}if(fund)k.fund=fund;
-if(btc===undefined&&us){lrnP((t+0.325)/N,`${pre} S&P500(SPY) 일봉 받는 중`);if(sym==='SPY')btc=null;else try{btc=await tdSeries('SPY','1d',1,null,()=>LR.stop)}catch(e){if(e.message==='stop')throw e;btc=null}}if(btc===undefined){if(/^BTC/.test(sym))btc=null;else{lrnP((t+0.325)/N,`${pre} 비트코인 일봉 받는 중`);try{btc=await fetchLong('BTCUSDT','1d',5,null)}catch(e){if(e.message==='stop')throw e;btc=null}}}if(btc)k.btc=btc;
-if(fng===undefined&&us)fng=null;if(fng===undefined){lrnP((t+0.328)/N,`${pre} 공포·탐욕 지수 받는 중`);fng=await fetchFng(bfetch)}if(fng)k.fng=fng;
+if(btc===undefined&&sym===GOLD_SYM){btc=null;if(tdKey()){lrnP((t+0.325)/N,`${pre} 달러(UUP) 일봉 받는 중`);try{btc=await tdSeries('UUP','1d',1,null,()=>LR.stop)}catch(e){if(e.message==='stop')throw e;btc=null}}}if(btc===undefined&&us){lrnP((t+0.325)/N,`${pre} S&P500(SPY) 일봉 받는 중`);if(sym==='SPY')btc=null;else try{btc=await tdSeries('SPY','1d',1,null,()=>LR.stop)}catch(e){if(e.message==='stop')throw e;btc=null}}if(btc===undefined){if(/^BTC/.test(sym))btc=null;else{lrnP((t+0.325)/N,`${pre} 비트코인 일봉 받는 중`);try{btc=await fetchLong('BTCUSDT','1d',5,null)}catch(e){if(e.message==='stop')throw e;btc=null}}}if(btc)k.btc=btc;
+if(fng===undefined&&(us||sym===GOLD_SYM))fng=null;if(fng===undefined){lrnP((t+0.328)/N,`${pre} 공포·탐욕 지수 받는 중`);fng=await fetchFng(bfetch)}if(fng)k.fng=fng;
 lrnP((t+0.33)/N,`${pre} 지표 계산 중 (캔들 ${k.length.toLocaleString('ko-KR')}개)`);await sleep(20);if(LR.stop)throw new Error('stop');
 const A=analyze(k,htf,tf);const sides={};const lo=deep?{lk:8,mk:mkType(k,tf),cmp:true,tf}:{};
 for(const[si,dir]of[[0,'L'],[1,'S']]){const g=learnFullGen(k,A,fee,dir,lo);let r,last=performance.now();for(;;){r=g.next();if(r.done)break;if(performance.now()-last>45){lrnP((t+0.35+0.32*si+0.32*r.value)/N,`${pre} ${SN[dir]} 조건 시험 중 ${Math.round(r.value*100)}%`);await sleep(0);if(LR.stop)throw new Error('stop');last=performance.now()}}sides[dir]=r.value}
@@ -1148,7 +1163,7 @@ if(!sameLogic(lr.logic))d.append(el('p','note','이 결과는 다른 버전의 �
 if(Math.abs(lr.fee-costF())>1e-9)d.append(el('p','note',`지금 수수료·슬리피지 칸(${num('fee')||0}%, ${num('slip')??0.05}%)과 학습 때 비용이 달라요. 맞추려면 다시 학습하세요.`));
 {const fL=lr.sides.L.ok&&lr.sides.L.fam,fS=lr.sides.S.ok&&lr.sides.S.fam;if(fL||fS){const det=el('details');det.append(el('summary','',`매매 방법별 성적 (${FAMS.length}가지, 학습에 안 쓴 최근 기간)`));
 const cell=v=>{if(!v)return'-';if(!v.s)return'통과 조합 없음';if(!v.h||!v.h.n)return`${v.s}개 살아남음, 최근엔 안 나옴`;const ok=v.h.n>=HOLD_N&&v.h.ev>=HOLD_EV;return`${v.h.n}번 ${pct(v.h.wr)} ${sg(v.h.ev)}R${ok?' ✓':''}`};
-const key=v=>v&&v.h&&v.h.n>=5?v.h.ev:-9;const rows=FAMS.map(([nm],f)=>[S.mkt==='stock'&&nm==='비트코인 흐름'?'시장 흐름 (SPY)':nm,fL&&fL[f],fS&&fS[f]]).filter(r=>r[1]||r[2]).sort((a,b)=>Math.max(key(b[1]),key(b[2]))-Math.max(key(a[1]),key(a[2])));
+const key=v=>v&&v.h&&v.h.n>=5?v.h.ev:-9;const rows=FAMS.map(([nm],f)=>[nm==='비트코인 흐름'&&S.mkt==='stock'?'시장 흐름 (SPY)':nm==='비트코인 흐름'&&S.sym===GOLD_SYM?'달러 흐름 (UUP)':nm,fL&&fL[f],fS&&fS[f]]).filter(r=>r[1]||r[2]).sort((a,b)=>Math.max(key(b[1]),key(b[2]))-Math.max(key(a[1]),key(a[2])));
 const t=el('table','tb');const hd=el('tr');for(const h of['방법','롱','숏'])hd.append(el('th','',h));t.append(hd);for(const r of rows){const tr=el('tr');tr.append(el('td','',r[0]),el('td','n',cell(r[1])),el('td','n',cell(r[2])));t.append(tr)}
 det.append(t,el('p','note',`숫자는 학습에 한 번도 안 쓴 최근 기간에서 그 방법이 들어간 조건만으로 매매했을 때예요 (횟수 · 승률 · 수수료 뺀 기대값). ✓는 ${HOLD_N}번 이상, +${HOLD_EV}R 이상이에요. 승률보다 기대값이 중요해요. 판정은 이 중 지금 맞는 가장 좋은 조건을 저절로 골라요.`));d.append(det)}}
 for(const dir of['L','S']){const s=lr.sides[dir];if(!s.ok||!s.list.length)continue;const det=el('details');det.append(el('summary','',`${SN[dir]} 살아남은 조건 상위 ${Math.min(8,s.list.length)}개`));const ul=el('ul');for(const x of s.list.slice(0,8))ul.append(lrnLi(x,dir));det.append(ul);d.append(det)}
@@ -1196,7 +1211,7 @@ const FAPI='https://fapi.binance.com';
 const fgKo={'Extreme Fear':'극단적 공포','Fear':'공포','Neutral':'중립','Greed':'탐욕','Extreme Greed':'극단적 탐욕'};
 async function mdGet(u){const r=await fetch(u,{signal:AbortSignal.timeout(9000)});if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});return r.json()}
 function moodMaybe(force){if(S.mkt!=='coin'||!S.k.length){const b=$('mood');if(b)b.textContent='';return}const key=S.sym+'|'+S.tf;if(!force&&MD.key===key&&Date.now()-MD.ts<300000){moodRender();return}if(MD.busy)return;moodLoad(key)}
-async function moodLoad(key){MD.busy=true;const sym=S.sym,p=S.tf,q=`symbol=${encodeURIComponent(sym)}&period=${p}&limit=30`;const jobs={top:mdGet(`${FAPI}/futures/data/topLongShortPositionRatio?${q}`),all:mdGet(`${FAPI}/futures/data/globalLongShortAccountRatio?${q}`),taker:mdGet(`${FAPI}/futures/data/takerlongshortRatio?${q}`),oi:mdGet(`${FAPI}/futures/data/openInterestHist?${q}`),fund:mdGet(`${FAPI}/fapi/v1/premiumIndex?symbol=${encodeURIComponent(sym)}`),fg:mdGet('https://api.alternative.me/fng/?limit=2')};
+async function moodLoad(key){MD.busy=true;const sym=S.sym,p=S.tf,q=`symbol=${encodeURIComponent(sym)}&period=${p}&limit=30`;const jobs={top:mdGet(`${FAPI}/futures/data/topLongShortPositionRatio?${q}`),all:mdGet(`${FAPI}/futures/data/globalLongShortAccountRatio?${q}`),taker:mdGet(`${FAPI}/futures/data/takerlongshortRatio?${q}`),oi:mdGet(`${FAPI}/futures/data/openInterestHist?${q}`),fund:mdGet(`${FAPI}/fapi/v1/premiumIndex?symbol=${encodeURIComponent(sym)}`),fg:sym===GOLD_SYM?Promise.resolve(null):mdGet('https://api.alternative.me/fng/?limit=2')};
 const d={sym,tf:p};for(const k of Object.keys(jobs)){try{d[k]=await jobs[k]}catch(e){d[k]={err:e.status===400?'nofut':'fail'}}}
 MD.d=d;MD.key=key;MD.ts=Date.now();MD.busy=false;if(S.A&&S.sides&&S.sym===d.sym&&S.tf===d.tf)renderVerdict();else moodRender()}
 const mdArr=x=>Array.isArray(x)&&x.length?x.slice().sort((a,b)=>+a.timestamp-+b.timestamp):null;
@@ -1215,14 +1230,14 @@ if(o.fg!=null){if(o.fg>=75)w.push(['dn',`공포·탐욕 지수 ${o.fg} (극단�
 if(o.oiCh!=null&&o.pxCh!=null&&Math.abs(o.oiCh)>=0.03){if(o.oiCh>0&&o.pxCh<0)w.push(['dn','가격은 내리는데 미결제약정이 늘었어요. 새 숏이 들어오는 중이에요.']);else if(o.oiCh>0&&o.pxCh>0)w.push(['up','가격이 오르면서 미결제약정도 늘었어요. 새 롱이 들어오는 중이에요.']);else if(o.oiCh<0)w.push(['','미결제약정이 줄었어요. 포지션을 정리하는 중이라 힘이 약할 수 있어요.'])}
 if(side&&o.top!=null){if(side==='L'&&o.top<0.45)w.unshift(['dn','판정은 롱 우세인데 고래는 숏 쪽이에요. 들어간다면 수량을 줄이는 게 안전해요.']);if(side==='S'&&o.top>0.55)w.unshift(['up','판정은 숏 우세인데 고래는 롱 쪽이에요. 들어간다면 수량을 줄이는 게 안전해요.'])}
 return w}
-function moodRender(){const box=$('mood');if(!box)return;box.textContent='';if(S.mkt!=='coin')return;const d=MD.d;box.append(el('h3','','사람들 심리 (참고용 경고)'));
+function moodRender(){const box=$('mood');if(!box)return;box.textContent='';if(S.mkt!=='coin')return;const d=MD.d;const gold=S.sym===GOLD_SYM;box.append(el('h3','',gold?'금(PAXG 선물) 거래자 심리 (참고용 경고)':'사람들 심리 (참고용 경고)'));
 if(!d||d.sym!==S.sym||d.tf!==S.tf){box.append(el('p','note','불러오는 중이에요.'));return}
 const fails=['top','all','taker','oi','fund'].filter(k=>d[k]&&d[k].err);if(fails.length===5){box.append(el('p','note',d.top.err==='nofut'?`${S.sym}은 바이낸스 선물에 없어서 고래·개미 자료가 없어요.`:'고래·개미 자료를 불러오지 못했어요. Claude 안에서는 안 되고, html 파일을 Chrome으로 열어야 해요.'))}
 const o=moodCalc(d),pc=x=>Math.round(x*100)+'%',arrow=(a,b)=>b==null?'':a>b+0.01?' (늘어남)':a<b-0.01?' (줄어듦)':'';
-const rows=[['고래 (증거금 상위 20%) 롱 비율',o.top!=null?pc(o.top)+arrow(o.top,o.topPrev):'불러오기 실패'],['개미 (전체 계정) 롱 비율',o.all!=null?pc(o.all)+arrow(o.all,o.allPrev):'불러오기 실패'],['최근 6캔들 시장가 매수 비중',o.buyShare!=null?pc(o.buyShare):'불러오기 실패'],['펀딩비',o.fund!=null?(o.fund*100).toFixed(3)+'%':'불러오기 실패'],['미결제약정 (6캔들 전 대비)',o.oiCh!=null?(o.oiCh>=0?'+':'')+(o.oiCh*100).toFixed(1)+'%':'불러오기 실패'],['공포·탐욕 지수 (코인 전체)',o.fg!=null?`${o.fg} ${o.fgTxt}`:'불러오기 실패']];
+const rows=[['고래 (증거금 상위 20%) 롱 비율',o.top!=null?pc(o.top)+arrow(o.top,o.topPrev):'불러오기 실패'],['개미 (전체 계정) 롱 비율',o.all!=null?pc(o.all)+arrow(o.all,o.allPrev):'불러오기 실패'],['최근 6캔들 시장가 매수 비중',o.buyShare!=null?pc(o.buyShare):'불러오기 실패'],['펀딩비',o.fund!=null?(o.fund*100).toFixed(3)+'%':'불러오기 실패'],['미결제약정 (6캔들 전 대비)',o.oiCh!=null?(o.oiCh>=0?'+':'')+(o.oiCh*100).toFixed(1)+'%':'불러오기 실패'],['공포·탐욕 지수 (코인 전체)',o.fg!=null?`${o.fg} ${o.fgTxt}`:'불러오기 실패']].filter(r=>!(gold&&/공포·탐욕/.test(r[0])));
 const g=el('div','nums mgrid');for(const[a,b]of rows){const x=el('div');x.append(el('span','',a),el('b','',b));g.append(x)}box.append(g);
 const w=moodWarn(o);const ul=el('ul','mwarn');if(w.length)for(const[c,t]of w)ul.append(el('li',c,t));else ul.append(el('li','','지금은 눈에 띄는 쏠림이 없어요.'));box.append(ul);
-box.append(el('p','note',`바이낸스 선물 공개 자료(${TFN[S.tf]} 단위)와 alternative.me 공포·탐욕 지수예요. 최근 30일치만 있어서 학습과 롱·숏 판정에는 쓰지 않고 경고로만 보여 줘요. ${new Date(MD.ts).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} 받음, 5분마다 새로 받아요.`))}
+box.append(el('p','note',gold?`바이낸스 PAXG 선물 공개 자료(${TFN[S.tf]} 단위)예요. PAXG는 금 1온스 가격을 따라가는 코인이라, 여기서 사고파는 사람들 심리예요. 코인 공포·탐욕 지수는 금과 상관없어서 뺐어요. 최근 30일치만 있어서 학습과 판정에는 쓰지 않아요. ${new Date(MD.ts).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} 받음, 5분마다 새로 받아요.`:`바이낸스 선물 공개 자료(${TFN[S.tf]} 단위)와 alternative.me 공포·탐욕 지수예요. 최근 30일치만 있어서 학습과 롱·숏 판정에는 쓰지 않고 경고로만 보여 줘요. ${new Date(MD.ts).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} 받음, 5분마다 새로 받아요.`))}
 
 // ---- stricter star and the pre-entry checklist ----
 function trendItem(side){const A=S.A,i=evalIdx(),L=side==='L';if(A.hasHtf){const ht=HTF[S.tf];return[`큰 시간 단위(${TFN[ht]}봉)도 ${L?'상승':'하락'} 추세 (EMA50 ${L?'위':'아래'})`,!!(A.F[L?'htf':'htfS']&&A.F[L?'htf':'htfS'][i])]}
@@ -1269,7 +1284,7 @@ function setSeg(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.se
 function reset(){S.k=[];S.A=null;S.search=null;S.searchKey='';S.src='';S.sides=null;S.verdict=null;S.fillInfo=null;$('last').textContent='-';$('chg').textContent='';$('chart').innerHTML='';$('chk').textContent='';$('chkS').textContent='';$('score').textContent='-';$('search').textContent='';$('sides').textContent='';$('star').textContent='';S.star=null;$('mstate').textContent='';const v=$('verdict');v.className='verdict';v.textContent='';v.append(el('p','note','시세를 받으면 롱과 숏을 비교해요.'));first=true}
 const GOLD='PAXGUSDT',mktMark=()=>setSeg('mkt',S.mkt==='coin'&&S.sym===GOLD?'gold':S.mkt);
 const usSym=()=>{const v=store.get('usSym','AAPL');return typeof v==='string'&&/^[A-Z0-9.-]{1,12}$/.test(v)?v:'AAPL'};
-function setMkt(m){S.mkt=m;store.set('mkt',m);setSeg('mkt',m);const st=m==='stock';$('curBox').hidden=!st;$('tdBox').hidden=!st;if(st)$('cur').value='$';$('fee').value='0.1';$('autoTxt').textContent=st?'장중 1~2분마다 새로 받기':'30초마다 새로 받기'}
+function setMkt(m){S.mkt=m;store.set('mkt',m);setSeg('mkt',m);{const cq=$('coinQ');if(cq)cq.hidden=m!=='coin'}const st=m==='stock';$('curBox').hidden=!st;$('tdBox').hidden=!st;if(st)$('cur').value='$';$('fee').value='0.1';$('autoTxt').textContent=st?'장중 1~2분마다 새로 받기':'30초마다 새로 받기'}
 $('mkt').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b&&b.dataset.v==='gold'){if(S.mkt==='coin'&&S.sym===GOLD)return;if(S.mkt!=='coin')setMkt('coin');$('sym').value=GOLD;$('load').click();setTimeout(mktMark,0);return}if(!b||b.dataset.v===S.mkt&&!(S.mkt==='coin'&&S.sym===GOLD&&b.dataset.v==='coin'))return;setMkt(b.dataset.v);$('sym').value=S.mkt==='stock'?usSym():'BTCUSDT';S.sym=$('sym').value;if(S.mkt==='coin')store.set('sym',S.sym);reset();calc();load()});
 $('tf').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;S.tf=b.dataset.v;setSeg('tf',S.tf);store.set('tf',S.tf);if(S.mkt==='coin'||S.mkt==='stock'&&tdKey()){reset();load()}});
 $('sort').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;S.sort=b.dataset.v;setSeg('sort',S.sort);renderSearch()});
@@ -1328,6 +1343,45 @@ calc();jInit();lrnInit();load();
 {const cq=$('coinQ');if(cq){const mark=()=>{for(const b of cq.querySelectorAll('button'))b.setAttribute('aria-pressed',String(S.mkt==='coin'&&b.dataset.v===S.sym));cq.hidden=S.mkt!=='coin'};
 cq.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||S.mkt!=='coin'||S.loading&&b.dataset.v===S.sym)return;$('sym').value=b.dataset.v;$('load').click();mark()});
 $('load').addEventListener('click',()=>setTimeout(mark,0));$('mkt').addEventListener('click',()=>setTimeout(mark,0));mark()}}
+
+// ---- favourites (즐겨찾기): star any coin, gold or US stock; list shows price, change and the latest verdict ----
+const FV={q:{},qAt:{coin:0,stock:0},vAt:{},busy:false};
+const favList=()=>{const a=store.get('favs',[]);return Array.isArray(a)?a.filter(f=>f&&(f.m==='coin'||f.m==='stock')&&typeof f.s==='string'&&/^[A-Z0-9_.-]{1,20}$/.test(f.s)).slice(0,20):[]};
+const favMap=()=>{const o=store.get('favV',{});return o&&typeof o==='object'?o:{}};
+const favCur=()=>({m:S.mkt==='stock'?'stock':'coin',s:S.sym});
+const favHas=f=>favList().some(x=>x.m===f.m&&x.s===f.s);
+const favName=f=>f.m==='coin'?(f.s===GOLD?'금':f.s.replace(/USDT$/,'')):f.s;
+const favKind=f=>f.m==='stock'?'미국 주식':f.s===GOLD?'금 (PAXG)':'코인';
+function favSave(){try{if(!S.verdict||!S.sides||!S.sym)return;const v=S.verdict,X=S.sides,side=v.kind==='win'?v.side:null,b=side&&X[side]&&X[side].p&&X[side].p.best;const m=favMap();m[(S.mkt==='stock'?'stock:':'coin:')+S.sym]={side,wr:b&&b.te?b.te.wr:null,star:!!side&&S.star===side,tf:S.tf,ts:Date.now()};const ks=Object.keys(m);if(ks.length>40)for(const k of ks.sort((a,b)=>m[a].ts-m[b].ts).slice(0,ks.length-40))delete m[k];store.set('favV',m);favRender()}catch(e){}}
+{const _rv=renderVerdict;renderVerdict=function(){const r=_rv.apply(this,arguments);favSave();return r}}
+function favMark(){const b=$('favStar'),on=!!S.sym&&favHas(favCur());b.setAttribute('aria-pressed',String(on));b.textContent=on?'★':'☆';b.setAttribute('aria-label',on?'즐겨찾기에서 빼기':'즐겨찾기에 넣기')}
+function favToggle(f){let a=favList();if(a.some(x=>x.m===f.m&&x.s===f.s))a=a.filter(x=>!(x.m===f.m&&x.s===f.s));else{if(a.length>=20){$('favNote').textContent='20개까지 넣을 수 있어요.';return}a.push(f)}store.set('favs',a);favMark();favRender();favTick(true)}
+function favOpen(f){if(S.loading&&f.s===S.sym)return;if(f.m==='stock'){if(S.mkt!=='stock'){setMkt('stock');setSeg('mkt','stock')}}else if(S.mkt!=='coin')setMkt('coin');$('sym').value=f.s;$('load').click();favMark();favRender();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}}
+const favAgo=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'방금':m<60?m+'분 전':Math.round(m/60)+'시간 전'};
+function favRender(){const box=$('favBox'),ls=$('favList');if(!box)return;const a=favList();box.hidden=!a.length;ls.textContent='';if(!a.length)return;const V=favMap();
+for(const f of a){const key=f.m+':'+f.s,cur=f.m===(S.mkt==='stock'?'stock':'coin')&&f.s===S.sym,q=FV.q[key]||{},v=V[key];
+const r=el('div','favr'+(cur?' on':''));r.setAttribute('role','button');r.tabIndex=0;
+const st=el('button','fs','★');st.setAttribute('aria-label',favName(f)+' 즐겨찾기에서 빼기');st.onclick=ev=>{ev.stopPropagation();favToggle(f)};
+const n=el('div','fn');n.append(el('b','',favName(f)),el('span','',favKind(f)+(v?` · ${TFN[v.tf]||v.tf}봉 판정 ${favAgo(v.ts)}`:'')));
+let price=q.p,chg=q.c;if(cur&&S.k&&S.k.length&&S.live)price=S.k[S.k.length-1].c;
+const p=el('div','fp');p.append(el('b','',isFinite(price)?fmt(price):'-'));const c=el('span',isFinite(chg)?(chg>=0?'up':'dn'):'',isFinite(chg)?`${chg>=0?'+':''}${chg.toFixed(2)}%`:(f.m==='stock'&&!tdKey()?'키 필요':''));p.append(c);
+const vv=el('div','fv'+(v&&v.side?' '+v.side:''),v?(v.side?`${SN[v.side]}${v.wr!=null?' '+pct(v.wr):''}${v.star?' ★':''}`:'쉬기'):'판정 전');
+r.append(st,n,p,vv);r.onclick=()=>favOpen(f);r.onkeydown=ev=>{if(ev.key==='Enter')favOpen(f)};ls.append(r)}
+const sk=a.some(f=>f.m==='stock');$('favNote').textContent=sk&&tdKey()?`등락은 하루 기준 · 미국 주식 오늘 ${tdDay().n}/800번`:'등락은 24시간(주식은 하루) 기준'}
+async function favQuotes(force){const a=favList(),now=Date.now();
+const coins=a.filter(f=>f.m==='coin').map(f=>f.s);if(coins.length&&(force||now-FV.qAt.coin>60000)){FV.qAt.coin=now;for(const h of['https://api.binance.com','https://data-api.binance.vision']){try{const r=await fetch(`${h}/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(coins))}`,{signal:AbortSignal.timeout(9000)});if(!r.ok)continue;const j=await r.json();if(Array.isArray(j)){for(const x of j)if(x&&x.symbol)FV.q['coin:'+x.symbol]={p:+x.lastPrice,c:+x.priceChangePercent};break}}catch(e){}}}
+const st=a.filter(f=>f.m==='stock').map(f=>f.s);if(st.length&&tdKey()&&tdDay().n<700){const gap=usOpen()?5*60000:60*60000,due=force||now-FV.qAt.stock>gap,miss=st.filter(x=>!FV.q['stock:'+x]),want=due?st:miss;if(want.length){let ok=true;for(let i=0;i<want.length;i+=6){const ch=want.slice(i,i+6);let j=null;try{j=await tdFetch({_p:'quote',_c:ch.length,_bg:true,symbol:ch.join(',')})}catch(e){ok=false;break}const one=x=>{if(x&&x.symbol&&x.status!=='error'){const p=+x.close,c=+x.percent_change;FV.q['stock:'+x.symbol]={p,c}}};if(ch.length===1)one(j);else for(const s of ch)one(j&&j[s])}if(ok&&due)FV.qAt.stock=now}}}
+async function favVerdicts(){const a=favList(),now=Date.now(),busy=()=>S.loading||(typeof LR!=='undefined'&&LR.run);if(busy())return;
+for(const f of a){if(busy())return;const key=f.m+':'+f.s;if(f.m===(S.mkt==='stock'?'stock':'coin')&&f.s===S.sym)continue;const st=f.m==='stock',gap=st?30*60000:5*60000;if(now-(FV.vAt[key]||0)<gap)continue;
+if(st&&(!tdKey()||!usOpen()&&favMap()[key]||tdDay().n>=600||TD.calls.filter(t=>now-t<61000).length>2))continue;FV.vAt[key]=now;
+try{const tf=S.tf,keep=S.tdLast;const got=st?await fromTwelve(f.s,tf):await fromBinance(f.s,tf);if(st)S.tdLast=keep;const it=LR.map[lKey(f.s,tf)]||{sym:f.s,tf,sides:{}};const r=alEval(it,got.k,got.htf);
+const m=favMap();if(r){const side=r.v.kind==='win'?r.v.side:null,b=side&&r.P[side].best;m[key]={side,wr:b&&b.te?b.te.wr:null,star:false,tf,ts:Date.now()}}if(!st){const k=got.k,n=k.length-1;if(n>0&&!FV.q[key])FV.q[key]={p:k[n].c,c:NaN}}store.set('favV',m)}catch(e){}
+favRender();return}}
+async function favTick(force){if(document.hidden||!favList().length)return;if(FV.busy){if(force)FV.pend=true;return}FV.busy=true;try{await favQuotes(force);favRender();await favVerdicts()}finally{FV.busy=false}if(FV.pend){FV.pend=false;setTimeout(()=>favTick(true),500)}}
+$('favStar').addEventListener('click',()=>{if(!S.sym)return;favToggle(favCur())});
+$('load').addEventListener('click',()=>setTimeout(()=>{favMark();favRender()},0));$('mkt').addEventListener('click',()=>setTimeout(()=>{favMark();favRender()},0));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)favTick()});
+setInterval(()=>favTick(),20000);favMark();favRender();setTimeout(()=>favTick(true),4000);
 }
 </script>
 </body>

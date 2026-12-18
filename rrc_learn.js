@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID e09c1f4966
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 2e3022fbc5
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -328,22 +328,25 @@ const seen=new Map();for(const x of surv){const sig=[x.sk,x.rr,x.reg,x.oos.w,x.o
 const sorted=[...seen.values()].sort((a,b)=>(b.score-a.score)||(b.oos.n-a.oos.n)),list=sorted.slice(0,40);const famTop={},famCnt={};for(const x of sorted){const fs=new Set(x.cb.map(id=>FAM_OF[id]).filter(f=>f!=null));for(const f of fs){famCnt[f]=(famCnt[f]||0)+1;const a=famTop[f]||(famTop[f]=[]);if(a.length<5)a.push(x)}}
 return{ok:true,dir,tested,survived:seen.size,list,famTop,famCnt,...(opts.mk?{strict:true,lk:LK}:{}),sel:sel.map(q=>q.n?{c:q.c,n:q.n,ev:+(q.s/q.n).toFixed(3)}:{c:q.c,n:0,ev:null}),from:k[start].t,to:k[end].t,bars:n,pieces:B.slice(1).map(b=>k[Math.min(b,n-1)].t)}}
 // hidden recent part: learn without it, then use the page's own rule (best-scored matching survivor) bar by bar on it
-function holdoutSim(k,A,fee,dir,list,O,from,to,mk){const by={};let w=0,l=0,s=0,i=from;while(i<to){let x=null;for(const c of list)if((c.reg==null||c.reg===A.reg[i])&&c.cb.every(id=>A.F[id][i])){x=c;break}
-if(!x||!A.atr[i]){i++;continue}const o=O.find(q=>q.sk===x.sk&&q.rr===x.rr);const r=o.res[i];if(!r){i++;continue}const fr=2*fee*k[i].c/(skAt(o,i)*A.atr[i]),v=RV(o,i,r)-fr;if(r>0)w++;else l++;s+=v;if(mk){const t=mk[i]||'side',q=by[t]||(by[t]={n:0,w:0,s:0});q.n++;if(r>0)q.w++;q.s+=v}i=o.ex[i]+1}
-const n=w+l,res={n,w,l,wr:n?w/n:0,ev:n?s/n:0};if(mk){res.mk={};for(const t in by){const q=by[t];res.mk[t]={n:q.n,wr:+(q.w/q.n).toFixed(3),ev:+(q.s/q.n).toFixed(3)}}}return res}
+function holdoutSim(k,A,fee,dir,list,O,from,to,mk){const by={},os=[];let w=0,l=0,s=0,i=from;while(i<to){let x=null;for(const c of list)if((c.reg==null||c.reg===A.reg[i])&&c.cb.every(id=>A.F[id][i])){x=c;break}
+if(!x||!A.atr[i]){i++;continue}const o=O.find(q=>q.sk===x.sk&&q.rr===x.rr);const r=o.res[i];if(!r){i++;continue}const fr=2*fee*k[i].c/(skAt(o,i)*A.atr[i]),v=RV(o,i,r)-fr;if(r>0)w++;else l++;s+=v;os.push(o);if(mk){const t=mk[i]||'side',q=by[t]||(by[t]={n:0,w:0,s:0});q.n++;if(r>0)q.w++;q.s+=v}i=o.ex[i]+1}
+const n=w+l,res={n,w,l,wr:n?w/n:0,ev:n?s/n:0};Object.defineProperty(res,'os',{value:os,enumerable:false});if(mk){res.mk={};for(const t in by){const q=by[t];res.mk[t]={n:q.n,wr:+(q.w/q.n).toFixed(3),ev:+(q.s/q.n).toFixed(3)}}}return res}
+// chance check: how often do random entries in the same recent period, with the same stop/target styles and the same number of trades, do at least as well
+function chanceP(k,A,fee,h,from,to,M=400){if(!h||!h.n||!h.os||!h.os.length)return null;const pool=new Map();for(const o of h.os){if(pool.has(o))continue;const v=[];for(let i=from;i<to;i++){const r=o.res[i];if(!r||!A.atr[i])continue;v.push(RV(o,i,r)-2*fee*k[i].c/(skAt(o,i)*A.atr[i]))}pool.set(o,v)}
+let sd=12345;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};let ge=0;for(let m=0;m<M;m++){let t=0;for(const o of h.os){const v=pool.get(o);if(!v.length)return null;t+=v[Math.floor(rnd()*v.length)]}if(t/h.n>=h.ev-1e-12)ge++}return +((ge+1)/(M+1)).toFixed(3)}
 const HOLD=0.15;
 function* learnFullGen(k,A,fee,dir,opts={}){const go={lk:opts.lk,mk:opts.mk};const O=outcomes(k,A,dir,{trail:true});const sc=function*(g,a,b){let r;for(;;){r=g.next();if(r.done)return r.value;yield a+(b-a)*r.value}};
 const main=yield* sc(learnGen(k,A,fee,dir,{O,...go}),0,0.6);if(!main.ok)return main;delete main.famTop;const n=k.length,end=n-1,cut=Math.floor(210+(end-210)*(1-HOLD));
-const part=yield* sc(learnGen(k,A,fee,dir,{O,end:cut,...go}),0.6,1);if(part.ok){const h=holdoutSim(k,A,fee,dir,part.list,O,cut,end,opts.mk);main.hold={...h,from:k[cut].t,to:k[end].t,survived:part.survived};{const fam={};const ids=new Set(featIds(dir,A));FAMS.forEach(([,fi],f)=>{if(!fi.some(id=>ids.has(id)))return;const top=part.famTop&&part.famTop[f]||[];const r=top.length?holdoutSim(k,A,fee,dir,top,O,cut,end):null;fam[f]={s:(main.famCnt&&main.famCnt[f])||0,h:r?{n:r.n,wr:+r.wr.toFixed(3),ev:+r.ev.toFixed(3)}:null}});main.fam=fam}
+const part=yield* sc(learnGen(k,A,fee,dir,{O,end:cut,...go}),0.6,1);if(part.ok){const h=holdoutSim(k,A,fee,dir,part.list,O,cut,end,opts.mk);main.hold={...h,from:k[cut].t,to:k[end].t,survived:part.survived};{const cp=chanceP(k,A,fee,h,cut,end);if(cp!=null)main.hold.p=cp}{const fam={};const ids=new Set(featIds(dir,A));FAMS.forEach(([,fi],f)=>{if(!fi.some(id=>ids.has(id)))return;const top=part.famTop&&part.famTop[f]||[];const r=top.length?holdoutSim(k,A,fee,dir,top,O,cut,end):null;fam[f]={s:(main.famCnt&&main.famCnt[f])||0,h:r?{n:r.n,wr:+r.wr.toFixed(3),ev:+r.ev.toFixed(3)}:null}});main.fam=fam}
 if(opts.cmp){const tid=trendId(A,dir,opts.tf);const fl=part.list.map(c=>({...c,cb:c.cb.includes(tid)?c.cb:c.cb.concat(tid)}));main.cmp={trend:tid,before:h,after:holdoutSim(k,A,fee,dir,fl,O,cut,end,opts.mk)}}}else main.hold=null;return main}
 function trendId(A,dir,tf){const L=dir!=='S';return A.hasHtf?(L?'htf':'htfS'):(L?'aboveE50':'belowE50')}
 function learnRun(k,A,fee,dir){const g=learnFullGen(k,A,fee,dir);let r;do{r=g.next()}while(!r.done);return r.value}
 // a learned side is used only when the recent period it never saw had 20+ trades and averaged +0.1R or more
-const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=6;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
+const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=7,CHANCE_P=0.2,STAR_P=0.05;const holdPass=h=>!!h&&h.n>=HOLD_N&&h.ev>=HOLD_EV&&(h.p==null||h.p<=CHANCE_P)&&(!h.mk||Object.values(h.mk).every(q=>q.n<MK_N||q.ev>0));
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='e09c1f4966';
+const LOGIC_ID='2e3022fbc5';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
 const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136','930638d5a1'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
@@ -355,7 +358,7 @@ const win=x.win.map(w=>Array.isArray(w)&&fin(w[0])?[w[0],fin(w[1])?w[1]:null]:[0
 const mk=mkValid(x.mk);list.push({cb:x.cb.slice(),reg:x.reg||null,sk:x.sk,rr:x.rr,score:x.score,oos:{n:o.n,w:o.w,l:o.l,wr:o.wr,ev:o.ev},all:{n:a.n,wr:a.wr,ev:a.ev},win,...(mk?{mk}:{})})}
 const fam={};if(s.fam&&typeof s.fam==='object')for(const f in s.fam){const fi=+f,v=s.fam[f];if(!Number.isInteger(fi)||fi<0||fi>=FAMS.length||!v||!fin(v.s))continue;const h=v.h&&[v.h.n,v.h.wr,v.h.ev].every(fin)?{n:v.h.n,wr:v.h.wr,ev:v.h.ev}:null;fam[fi]={s:v.s,h}}
 const sel=Array.isArray(s.sel)?s.sel.slice(0,8).map(q=>({c:fin(q&&q.c)?q.c:0,n:fin(q&&q.n)?q.n:0,ev:fin(q&&q.ev)?q.ev:null})):[];
-const h=s.hold;const hold=h&&[h.n,h.w,h.l,h.wr,h.ev,h.from,h.to].every(fin)?{n:h.n,w:h.w,l:h.l,wr:h.wr,ev:h.ev,from:h.from,to:h.to,survived:fin(h.survived)?h.survived:0}:null;if(hold){const m=mkValid(h.mk);if(m)hold.mk=m}
+const h=s.hold;const hold=h&&[h.n,h.w,h.l,h.wr,h.ev,h.from,h.to].every(fin)?{n:h.n,w:h.w,l:h.l,wr:h.wr,ev:h.ev,from:h.from,to:h.to,survived:fin(h.survived)?h.survived:0}:null;if(hold){if(fin(h.p)&&h.p>=0&&h.p<=1)hold.p=h.p;const m=mkValid(h.mk);if(m)hold.mk=m}
 return{ok:true,dir,tested:fin(s.tested)?s.tested:0,survived:fin(s.survived)?s.survived:list.length,list,sel,hold,...(Object.keys(fam).length?{fam}:{}),...(s.strict===true?{strict:true,lk:fin(s.lk)?s.lk:LK}:{})}}
 function mkValid(m){if(!m||typeof m!=='object')return null;const o={};for(const t of['up','down','side']){const q=m[t];if(q&&[q.n,q.wr,q.ev].every(fin))o[t]={n:q.n,wr:q.wr,ev:q.ev}}return Object.keys(o).length?o:null}
 function lrnValid(o){if(!o||typeof o!=='object')return null;if(typeof o.sym!=='string'||!/^[A-Z0-9_.-]{2,20}$/.test(o.sym)||!TF_MS[o.tf])return null;if(![o.at,o.fee,o.bars,o.from,o.to].every(fin)||!o.sides)return null;
@@ -475,7 +478,7 @@ const sgn=x=>x==null?'-':(x>=0?'+':'')+x.toFixed(2)+'R';
 function summary(it){const out=[`${it.sym} ${tfLabel[it.tf]}봉  ${ymd2(it.from)}~${ymd2(it.to)}  캔들 ${it.bars}개  수수료 ${(it.fee*100).toFixed(2)}%`];
 for(const d of['L','S']){const s=it.sides[d],nm=d==='L'?'롱':'숏';if(!s.ok){out.push(`  ${nm}: 캔들 부족`);continue}
 out.push(`  ${nm}: 시험 ${s.tested}개 중 ${s.survived}개 살아남음 · 다음 조각 평균 기대값 ${s.sel.map(q=>sgn(q.ev)).join(' / ')}`);
-if(s.hold&&!s.hold.n)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 못 함 (앞부분만으로 ${s.hold.survived?'살아남은 조건이 그 기간에 안 맞음':'살아남은 조건 없음'}) → 페이지 판정에 안 씀`);else if(s.hold)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 ${s.hold.n}번, 승률 ${(s.hold.wr*100).toFixed(0)}%, 기대값 ${sgn(s.hold.ev)}${holdPass(s.hold)?' → 통과, 페이지 판정에 씀':s.hold.n>=HOLD_N&&s.hold.ev>0?' → +0.1R 미만이라 페이지 판정에 안 씀':' → 페이지 판정에 안 씀'}`);
+if(s.hold&&!s.hold.n)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 못 함 (앞부분만으로 ${s.hold.survived?'살아남은 조건이 그 기간에 안 맞음':'살아남은 조건 없음'}) → 페이지 판정에 안 씀`);else if(s.hold)out.push(`  ${nm}: 학습에 안 쓴 최근 ${ymd2(s.hold.from)}~${ymd2(s.hold.to)} 따로 시험 ${s.hold.n}번, 승률 ${(s.hold.wr*100).toFixed(0)}%, 기대값 ${sgn(s.hold.ev)}${holdPass(s.hold)?' → 통과, 페이지 판정에 씀':s.hold.n>=HOLD_N&&s.hold.ev>0&&s.hold.ev<HOLD_EV?' → +0.1R 미만이라 페이지 판정에 안 씀':s.hold.p!=null&&s.hold.p>CHANCE_P?' → 우연일 수 있어서 페이지 판정에 안 씀':' → 페이지 판정에 안 씀'}${s.hold.p!=null?` (우연일 확률 ${Math.round(s.hold.p*100)}%)`:''}`);
 if(s.strict)out.push(`  ${nm}: 깐깐한 기준(기간 ${s.lk}개로 나눔 + 상승장·하락장·횡보장 각각 플러스)`);if(s.hold&&s.hold.mk)out.push(`  ${nm}: 최근 기간 시장별 ${mkTxt(s.hold.mk)}`);
 for(const x of s.list.slice(0,3))out.push(`    · ${x.cb.join('+')}${x.reg?' ['+x.reg+']':''} ${x.sk===SKC?'근거겹침':'ATR×'+x.sk} ${isFx(x.rr)?'피보확장'+fxExt(x.rr):x.rr<0?'절반익절+1:'+(-x.rr):x.rr?'1:'+x.rr:'추세따라가기'} 확인 ${x.oos.n}번 ${(x.oos.wr*100).toFixed(0)}% ${sgn(x.oos.ev)}`)}
 return out.join('\n')}

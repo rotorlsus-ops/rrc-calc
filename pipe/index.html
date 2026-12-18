@@ -195,7 +195,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-18-2";
+const APPV="2026-12-18-3";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -443,6 +443,9 @@ function calcMulti(size,R,G,r,svg){
   const sumL=L0+B.reduce((a,b)=>a+b.len,0),sumG=gains.reduce((a,g)=>a+g,0);
   const EX=toMM(S.mb.extra)>0?toMM(S.mb.extra):0;
   out+=`<div class="kv" style="margin-top:8px"><span>자를 튜브 전체 길이${EX?` (끝 여유 ${n1(EX)} 포함)`:""}</span>${fmt(sumL-sumG+EX)}</div>
+  ${(()=>{const q=v=>Math.round(v*10)/10,mk=marks.map(q),tot=q(sumL-sumG+EX),seg=mk.map((m,i)=>[i?`${i}번 마킹 → ${i+1}번 마킹`:"튜브 끝 → 1번 마킹",i?m-mk[i-1]:m]);
+   seg.push([`${n}번 마킹 → 튜브 끝${EX?" (끝 여유 포함)":""}`,tot-mk[n-1]]);
+   return `<div class="sub" style="margin-top:10px">구간별 길이 (마킹 사이를 재는 값)</div>`+seg.map(([t,v])=>`<div class="kv"><span>${t}</span>${fmt(v)}</div>`).join("")})()}
   ${EX?`<div class="note">여유 없이 딱 맞는 길이는 ${(sumL-sumG).toFixed(1)} mm예요. 다 꺾은 뒤 마지막 길이를 재고 남는 만큼 자르세요.</div>`:""}
   <div class="note">도면 길이 합 ${sumL.toFixed(1)} − 벤딩으로 줄어드는 길이 합 <b style="color:#ff8a7a">${sumG.toFixed(1)}</b> mm (${B.map((b,i)=>`${CN[i]||i+1} ${b.a}° ${gains[i].toFixed(1)}`).join(", ")})</div>`;
   const stock=toMM(S.mb.stock);

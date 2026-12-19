@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID 2e3022fbc5
+// 손익비 계산기 길게 학습 (컴퓨터용). 아래 계산 부분은 페이지와 같은 logic.js에서 만들어져요. LOGIC_ID d49d823fae
 "use strict";
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){s=0;c=0;continue}s+=v;c++;if(c>n){s-=a[i-n];c=n}if(c===n)o[i]=s/n}return o};
 const ema=(a,n)=>{const o=new Array(a.length).fill(null);const k=2/(n+1);let e=null,c=0,s=0;for(let i=0;i<a.length;i++){const v=a[i];if(v==null)continue;if(e==null){s+=v;c++;if(c===n){e=s/n;o[i]=e}}else{e=v*k+e*(1-k);o[i]=e}}return o};
@@ -287,13 +287,26 @@ if(A.cf){const cf=A.cf,sg=L?1:-1;for(const o of P){const rv=o.rv||new Float64Arr
 const RV=(o,i,r)=>o.rv?o.rv[i]:(r>0?o.rr:-1);
 function walk(mask,o,from,to,feeR){let w=0,l=0,sumR=0,i=from;while(i<to){if(!mask[i]||!o.res[i]){i++;continue}const r=o.res[i];const fr=feeR[i];if(r>0)w++;else l++;sumR+=RV(o,i,r)-fr;i=o.ex[i]+1}return{w,l,n:w+l,wr:w+l?w/(w+l):0,ev:w+l?sumR/(w+l):0}}
 function walkIdx(idx,o,from,to,feeR){let w=0,l=0,sumR=0,next=from;for(let p=0;p<idx.length;p++){const i=idx[p];if(i<next)continue;if(i>=to)break;const r=o.res[i];if(!r)continue;const fr=feeR[i];if(r>0)w++;else l++;sumR+=RV(o,i,r)-fr;next=o.ex[i]+1}return{w,l,n:w+l,wr:w+l?w/(w+l):0,ev:w+l?sumR/(w+l):0}}
-function search(k,A,fee,dir='L',opts={}){const n=k.length,start=110,end=n-1,split=Math.floor(start+(end-start)*0.7);if(end-start<200)return{ok:false,reason:'short',n,dir};
+function searchPlain(k,A,fee,dir='L',opts={}){const n=k.length,start=110,end=n-1,split=Math.floor(start+(end-start)*0.7);if(end-start<200)return{ok:false,reason:'short',n,dir};
 const ids=featIds(dir,A);const F=A.F;const O=outcomes(k,A,dir);
 const feeRs=STOPS.map(sk=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=A.atr[i]?2*fee*k[i].c/(sk*A.atr[i]):9;return a});
 const combos=[];for(let a=0;a<ids.length;a++){combos.push([ids[a]]);for(let b=a+1;b<ids.length;b++){combos.push([ids[a],ids[b]]);for(let c=b+1;c<ids.length;c++)combos.push([ids[a],ids[b],ids[c]])}}
 const minTrain=opts.minTrain||30;const out=[];const mask=new Uint8Array(n);const rg=opts.regime;
 for(const cb of combos){let any=0;for(let i=0;i<n;i++){let m=rg&&A.reg[i]!==rg?0:1;if(m)for(const id of cb)if(!F[id][i]){m=0;break}mask[i]=m;any+=m}if(any<minTrain)continue;const idx=[];for(let i=start;i<end;i++)if(mask[i])idx.push(i);if(idx.length<minTrain)continue;
 for(let p=0;p<O.length;p++){const o=O[p];const fr=feeOf(o,k,A,fee,feeRs);const tr=walkIdx(idx,o,start,split,fr);if(tr.n<minTrain||tr.ev<=0)continue;const te=walkIdx(idx,o,split,end,fr);out.push({cb,sk:o.sk,rr:o.rr,tr,te,dir})}}
+return{ok:true,list:out,split,start,end,n,dir,regime:rg||null,trainBars:split-start,testBars:end-split}}
+function search(k,A,fee,dir='L',opts={}){const n=k.length,start=110,end=n-1,split=Math.floor(start+(end-start)*0.7);if(end-start<200)return{ok:false,reason:'short',n,dir};
+const ids=featIds(dir,A);const F=A.F;const O=outcomes(k,A,dir);
+const feeRs=STOPS.map(sk=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=A.atr[i]?2*fee*k[i].c/(sk*A.atr[i]):9;return a});
+const minTrain=opts.minTrain||30;const out=[];const rg=opts.regime;
+// bitset version of the same combo scan: a combo's rows are the AND of its features' rows (and the regime); counts only shrink when a feature is added,
+// so a single or pair under minTrain can skip every larger combo that contains it. Same combos, same order, same results as the plain scan.
+const NW=(n+31)>>>5,BS=ids.map(id=>{const f=F[id],b=new Uint32Array(NW);for(let i=0;i<n;i++)if(f[i]&&!(rg&&A.reg[i]!==rg))b[i>>>5]|=1<<(i&31);return b});
+const pc=x=>{x=x-((x>>>1)&0x55555555);x=(x&0x33333333)+((x>>>2)&0x33333333);return(((x+(x>>>4))&0x0F0F0F0F)*0x01010101)>>>24};const cnt=b=>{let c=0;for(let w=0;w<NW;w++)if(b[w])c+=pc(b[w]);return c};
+const tryCb=(cb,b)=>{const idx=[];for(let w=start>>>5;w<NW;w++){let x=b[w];while(x){const t=x&-x,i=(w<<5)+(31-Math.clz32(t));x^=t;if(i>=start&&i<end)idx.push(i)}}if(idx.length<minTrain)return;
+for(let p=0;p<O.length;p++){const o=O[p];const fr=feeOf(o,k,A,fee,feeRs);const tr=walkIdx(idx,o,start,split,fr);if(tr.n<minTrain||tr.ev<=0)continue;const te=walkIdx(idx,o,split,end,fr);out.push({cb,sk:o.sk,rr:o.rr,tr,te,dir})}};
+const m2=new Uint32Array(NW),m3=new Uint32Array(NW);
+for(let a=0;a<ids.length;a++){const A1=BS[a];if(cnt(A1)<minTrain)continue;tryCb([ids[a]],A1);for(let b=a+1;b<ids.length;b++){const B1=BS[b];for(let w=0;w<NW;w++)m2[w]=A1[w]&B1[w];if(cnt(m2)<minTrain)continue;tryCb([ids[a],ids[b]],m2);for(let c=b+1;c<ids.length;c++){const C1=BS[c];for(let w=0;w<NW;w++)m3[w]=m2[w]&C1[w];if(cnt(m3)<minTrain)continue;tryCb([ids[a],ids[b],ids[c]],m3)}}}
 return{ok:true,list:out,split,start,end,n,dir,regime:rg||null,trainBars:split-start,testBars:end-split}}
 
 // ---- long learning: anchored walk-forward over LK chronological pieces ----
@@ -346,9 +359,9 @@ const HOLD_N=20,HOLD_EV=0.1,CONF_N=50,STRAT_V=7,CHANCE_P=0.2,STAR_P=0.05;const h
 function learnedPick(Ls,A,i){if(!Ls||!Ls.ok)return{state:'nodata'};const h=Ls.hold;if(!holdPass(h))return{state:'none',holdBad:!!h&&h.n>=20,holdThin:!h||h.n<20};const now=Ls.list.filter(x=>x.oos.n>=CONF_N&&(x.reg==null||x.reg===A.reg[i])&&x.cb.every(id=>A.F[id]&&A.F[id][i])&&(!isFx(x.rr)||!A.k||(planPx(A.k,A,i,x,Ls.dir!=='S')||{}).rr!=null));if(!now.length)return{state:'none',learnedOnly:true};
 const b=now[0];return{state:'good',count:now.length,best:{cb:b.cb,sk:b.sk,rr:b.rr,reg:b.reg,te:b.oos,tr:b.all,dir:Ls.dir,learned:true,win:b.win,hold:Ls.hold||null}}}
 const rrTxt=(rr,sk,dir)=>isFx(rr)?`익절은 피보나치 ${fxExt(rr)} 확장 자리 (손익비는 그때그때 1:1~1:5)`:rr<0?`1R에서 절반 익절 후 손절을 본전으로, 나머지는 손익비 1:${-rr}`:rr?`손익비 1:${rr}`:`추세 따라가기(목표 없이 손절선을 ${dir==='S'?'최저가':'최고가'}${sk?` ${dir==='S'?'+':'−'} ATR×${sk}`:''}로 ${dir==='S'?'내림':'올림'})`;
-const LOGIC_ID='2e3022fbc5';
+const LOGIC_ID='d49d823fae';
 // results learned by these earlier ids were made by the same learning code (only the rule for using them changed)
-const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136','930638d5a1'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
+const LOGIC_SAME=['4f4e68606a','16b653c2b6','3bafe16ce3','781e798c8a','931407ea21','1190004920','ff59059d1e','eb39b8b136','930638d5a1','2e3022fbc5'];const sameLogic=id=>id===LOGIC_ID||LOGIC_SAME.includes(id);
 const fin=x=>typeof x==='number'&&isFinite(x);
 function lrnSideValid(s,dir){if(!s||typeof s!=='object')return null;if(s.ok!==true)return{ok:false,reason:'short',n:fin(s.n)?s.n:0};
 const ids=new Set(featsOf(dir).map(f=>f[0]));if(!Array.isArray(s.list)||s.list.length>60)return null;const list=[];

@@ -195,7 +195,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{d
 
 <div class="stopday" id="guard" hidden></div>
 <nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button></nav>
-<div class="tabp" data-tab="g" hidden><section><h2>차트</h2><p class="note" id="jChartNote" style="margin:6px 0 0"></p><div id="chartBox" style="margin-top:10px"><svg id="chart" width="100%" height="470" role="img" aria-label="캔들, 이동평균선, 볼린저 밴드, RSI, MACD 차트"></svg></div></section></div>
+<div class="tabp" data-tab="g" hidden><section><h2>차트</h2><p class="note" id="jChartNote" style="margin:6px 0 0"></p><p class="note mtfl" id="liqLine" hidden></p><div id="chartBox" style="margin-top:10px"><svg id="chart" width="100%" height="470" role="img" aria-label="캔들, 이동평균선, 볼린저 밴드, RSI, MACD 차트"></svg></div></section></div>
 <div class="tabp" data-tab="v">
 
 <section>
@@ -861,7 +861,7 @@ let first=true;
 function compute(fill){const k=S.k;if(k.length<2)return;S.A=analyze(k,S.htf,S.tf);const n=k.length-1;
 $('last').textContent=fmt(k[n].c);const p=(k[n].c/k[n-1].c-1)*100;$('chg').textContent=`${p>=0?'+':''}${p.toFixed(2)}% (직전 캔들 대비) · ${unit()}`;$('chg').style.color=p>=0?'var(--up)':'var(--dn)';
 S.div=divAt(k,S.A.r,S.A.pv,n);drawChart();renderChecks();renderState();
-const jl=S.jLock;if(jl&&jl.sym===S.sym&&jl.tf===S.tf&&(jl.mkt==='stock'?'stock':'coin')===S.mkt){jApply(jl);first=false}else{S.jLock=null;if(fill&&(first||num('entry')==null)){doSuggest();first=false}else calc()}lrnSync();
+const jl=S.jLock;if(jl&&jl.sym===S.sym&&jl.tf===S.tf&&(jl.mkt==='stock'?'stock':'coin')===S.mkt){jApply(jl);first=false}else{S.jLock=null;if(fill&&(first||num('entry')==null)){doSuggest();first=false}else calc()}lrnSync();liqUpd().catch(()=>{});
 checkOpen();
 const key=[S.sym,S.tf,k.length>1?k[evalIdx()].t:0,k.length,$('fee').value].join('|');if(key!==S.searchKey){S.searchKey=key;runSearch()}else{renderSearch();renderVerdict()}}
 function stateInfo(){const A=S.A,i=evalIdx();return{adx:A.adx[i],reg:A.reg[i],vr:A.atr[i]&&A.atrM[i]?A.atr[i]/A.atrM[i]:null,bw:bbwRank(A,i)}}
@@ -1190,6 +1190,20 @@ const why=shWhy(h),ok=!why;if(ok)can++;p.textContent=`${SN[d]}: ${ymd(h.from)}~$
 const tail=el('p','note',any?(can?`★이 뜰 수 있는 건 ${can}곳이에요. 그 시간봉을 보고 있을 때만 ★이 떠요.`:`지금 ${u}는 어느 시간봉에서도 ★이 안 떠요. 과거에 학습한 조건이 학습에 안 쓴 최근 기간에서 기준을 못 넘었기 때문이에요. 기준을 낮추면 ★은 자주 뜨지만 믿을 수 없어요. 30일마다 저절로 다시 학습하니 그때 바뀔 수 있어요.`):'아직 학습 결과가 없어요. 이 화면을 켜 두면 저절로 학습해요.');box.append(tail);
 if(sm)sm.textContent=`${u} 과거 ★ 기록 보기 (${any?(can?`★ 가능 ${can}곳`:'지금은 ★ 안 뜸'):'학습 전'})`}
 
+// estimated liquidation clusters (display only, never used by verdict or learning)
+// method: each hour the futures open interest grows, new positions are assumed opened near that hour's typical price,
+// split into longs/shorts by the share of market buys, spread over common leverages; a level is dropped once price has passed it
+const LIQ_LEV=[[10,.3],[25,.3],[50,.25],[100,.15]];let LIQQ=0;
+const liqQ=q=>q>=1000?Math.round(q).toLocaleString('ko-KR'):q>=10?Math.round(q)+'':q.toFixed(1);
+function liqCalc(k,oi){if(!k||k.length<50||!oi||oi.length<50)return null;const O=new Map(oi.map(x=>[+x.timestamp,+x.sumOpenInterest]));let act=[],prev=null;const step=TF_MS['1h'];
+for(const c of k){const a=O.get(c.t),b=O.get(c.t+step);act=act.filter(e=>e.s==='L'?c.l>e.p:c.h<e.p);if(a==null||b==null||!(a>0)){prev=b;continue}const d=b-a;if(d<0){const r=b/a;for(const e of act)e.q*=r}else if(d>0){const p=(c.h+c.l+c.c)/3,ls=c.v>0&&c.tb>=0?Math.min(0.8,Math.max(0.2,c.tb/c.v)):0.5;for(const[lev,w]of LIQ_LEV){act.push({s:'L',p:p*(1-1/lev+0.005),q:d*ls*w});act.push({s:'S',p:p*(1+1/lev-0.005),q:d*(1-ls)*w})}}}
+const last=k[k.length-1].c,bw=last*0.003,bins=new Map();for(const e of act){if(Math.abs(e.p/last-1)>0.15)continue;const key=e.s+Math.round(e.p/bw);const x=bins.get(key)||{side:e.s,p:Math.round(e.p/bw)*bw,q:0};x.q+=e.q;bins.set(key,x)}
+return{bins:[...bins.values()],bw,at:Date.now(),last}}
+function liqPick(L,price){if(!L||!L.bins)return null;const up=L.bins.filter(b=>b.side==='S'&&b.p>price).sort((a,b)=>b.q-a.q).slice(0,3),dn=L.bins.filter(b=>b.side==='L'&&b.p<price).sort((a,b)=>b.q-a.q).slice(0,3);const mx=Math.max(1e-9,...up.concat(dn).map(b=>b.q));return up.concat(dn).map(b=>({...b,w:b.q/mx}))}
+async function liqUpd(){if(S.mkt!=='coin'||!S.sym){const p=$('liqLine');if(p)p.hidden=true;return}const sym=S.sym,q=++LIQQ;if(!(S.liq&&S.liq.sym===sym&&Date.now()-S.liq.at<10*60e3)){let k=null,oi=null;try{const h='https://fapi.binance.com';const [r1,r2]=await Promise.all([fetch(`${h}/fapi/v1/klines?symbol=${sym}&interval=1h&limit=500`),fetch(`${h}/futures/data/openInterestHist?symbol=${sym}&period=1h&limit=500`)]);if(r1.ok&&r2.ok){const j=await r1.json();oi=await r2.json();k=Array.isArray(j)?j.map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5],tb:+x[9]})):null}}catch(e){}if(q!==LIQQ||S.sym!==sym)return;const L=Array.isArray(oi)?liqCalc(k,oi):null;if(!L){const p=$('liqLine');if(p)p.hidden=true;return}S.liq={...L,sym,u:sym.replace(/(USDT|USDC|BUSD)$/,'')};drawChart()}liqShow()}
+function liqShow(){const p=$('liqLine');if(!p)return;const L=S.liq;if(!L||L.sym!==S.sym||!S.k.length){p.hidden=true;return}const price=S.k[S.k.length-1].c,pk=liqPick(L,price)||[];const up=pk.filter(b=>b.side==='S'),dn=pk.filter(b=>b.side==='L');const near=a=>a.slice().sort((x,y)=>Math.abs(x.p-price)-Math.abs(y.p-price))[0];const nu=near(up),nd=near(dn);
+const f=b=>`${fmt(b.p)} (${liqQ(b.q)} ${L.u}, 지금보다 ${((b.p/price-1)*100).toFixed(1)}%)`;p.textContent=`청산 몰림 (추정): 위쪽 숏 청산 ${nu?f(nu):'-'} · 아래쪽 롱 청산 ${nd?f(nd):'-'}. 가격이 이런 구간에 닿으면 강제 청산이 몰려 빠르게 튈 수 있어요. 미결제약정이 늘어난 가격과 흔한 레버리지(10~100배)로 계산한 추정치라 참고만 하고, 판정에는 안 써요.`;p.hidden=false}
+
 // ---- long learning (walk-forward) ----
 const TFN={'1m':'1분','5m':'5분','15m':'15분','1h':'1시간','4h':'4시간','1d':'1일'};
 const LR={map:{},run:false,stop:false,clr:0};
@@ -1350,11 +1364,12 @@ function pageOrder(k,A,i,b,d,tf,sym){const coin=S.mkt==='coin';const lev=coin?Ma
 const unitOf=sym=>S.mkt==='coin'?String(sym||'').replace(/USDT$|USDC$|BUSD$/,''):'주';
 
 function drawChart(){const svg=$('chart'),k=S.k,A=S.A;if(!k.length||!A)return;const W=Math.max(300,svg.clientWidth||360),H=470,ph=250,rt=272,rh=80,mt=372,mh=90,padR=64;const N=Math.min(k.length,W<500?60:110);const s0=k.length-N;const cw=(W-padR)/N;
-let hi=-Infinity,lo=Infinity;for(let i=s0;i<k.length;i++){hi=Math.max(hi,k[i].h,A.bbU[i]??-Infinity);lo=Math.min(lo,k[i].l,A.bbL[i]??Infinity)}for(const v of[num('entry'),num('stop'),num('target')])if(v!=null&&isFinite(v)){hi=Math.max(hi,v);lo=Math.min(lo,v)}const pad=(hi-lo)*0.05||1;hi+=pad;lo-=pad;
+let hi=-Infinity,lo=Infinity;for(let i=s0;i<k.length;i++){hi=Math.max(hi,k[i].h,A.bbU[i]??-Infinity);lo=Math.min(lo,k[i].l,A.bbL[i]??Infinity)}for(const v of[num('entry'),num('stop'),num('target')])if(v!=null&&isFinite(v)){hi=Math.max(hi,v);lo=Math.min(lo,v)}const LQ=(S.mkt==='coin'&&S.liq&&S.liq.sym===S.sym)?liqPick(S.liq,k[k.length-1].c):null;if(LQ){const r0=hi-lo;for(const b of LQ)if(b.p<hi+r0*0.6&&b.p>lo-r0*0.6){hi=Math.max(hi,b.p*(1+S.liq.bw/2/b.p));lo=Math.min(lo,b.p-S.liq.bw/2)}}const pad=(hi-lo)*0.05||1;hi+=pad;lo-=pad;
 const y=v=>8+(hi-v)/(hi-lo)*(ph-8),x=i=>(i-s0+0.5)*cw,ry=v=>rt+(100-v)/100*rh;let vmax=0;for(let i=s0;i<k.length;i++)vmax=Math.max(vmax,k[i].v);
 let mmax=0;for(let i=s0;i<k.length;i++)for(const v of[A.macd[i],A.sig[i],A.hist[i]])if(v!=null)mmax=Math.max(mmax,Math.abs(v));mmax=mmax||1;const my=v=>mt+mh/2-(v/mmax)*(mh/2);
 let o=`<line x1="0" x2="${W-padR}" y1="${ph}" y2="${ph}" stroke="var(--hair)"/>`;
 const line=(arr,col,yy,w=1.5,dash='')=>{let d='';for(let i=s0;i<k.length;i++){if(arr[i]==null)continue;d+=(d?'L':'M')+x(i).toFixed(1)+','+yy(arr[i]).toFixed(1)}return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''}/>`:''};
+if(LQ)for(const b of LQ){if(b.p>hi||b.p<lo)continue;const y1=y(b.p+S.liq.bw/2),y2=y(b.p-S.liq.bw/2),col=b.side==='S'?'var(--up)':'var(--dn)';o+=`<rect x="0" y="${y1}" width="${W-padR}" height="${Math.max(6,y2-y1)}" fill="${col}" opacity="${(0.12+0.18*b.w).toFixed(2)}"/><text x="6" y="${(y1+y2)/2+5}" style="fill:${col};font-weight:800;font-size:14px">${b.side==='S'?'숏':'롱'} 청산 몰림 ${liqQ(b.q)} ${S.liq.u}</text>`}
 o+=line(A.bbU,'var(--mut)',y,1,'2 3')+line(A.bbL,'var(--mut)',y,1,'2 3');
 for(let i=s0;i<k.length;i++){const c=k[i],col=c.c>=c.o?'var(--up)':'var(--dn)';if(vmax)o+=`<rect x="${x(i)-cw*0.35}" y="${ph-(c.v/vmax)*40}" width="${Math.max(1,cw*0.7)}" height="${(c.v/vmax)*40}" fill="${col}" opacity=".2"/>`;
 o+=`<line x1="${x(i)}" x2="${x(i)}" y1="${y(c.h)}" y2="${y(c.l)}" stroke="${col}"/><rect x="${x(i)-cw*0.35}" y="${Math.min(y(c.o),y(c.c))}" width="${Math.max(1,cw*0.7)}" height="${Math.max(1,Math.abs(y(c.o)-y(c.c)))}" fill="${col}"/>`}
@@ -1372,7 +1387,7 @@ const ro=new ResizeObserver(()=>drawChart());ro.observe($('chartBox'));
 
 // ---- events ----
 function setSeg(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))}
-function reset(){S.k=[];S.A=null;S.search=null;S.searchKey='';S.src='';S.sides=null;S.verdict=null;S.fillInfo=null;$('last').textContent='-';$('chg').textContent='';$('chart').innerHTML='';$('chk').textContent='';$('chkS').textContent='';$('score').textContent='-';$('search').textContent='';$('sides').textContent='';$('star').textContent='';S.star=null;$('mstate').textContent='';const v=$('verdict');v.className='verdict';v.textContent='';v.append(el('p','note','시세를 받으면 롱과 숏을 비교해요.'));first=true;try{lrnSync()}catch(e){}}
+function reset(){S.k=[];S.A=null;S.search=null;S.searchKey='';S.src='';S.sides=null;S.verdict=null;S.fillInfo=null;$('last').textContent='-';$('chg').textContent='';$('chart').innerHTML='';$('chk').textContent='';$('chkS').textContent='';$('score').textContent='-';$('search').textContent='';$('sides').textContent='';$('star').textContent='';S.star=null;$('mstate').textContent='';const v=$('verdict');v.className='verdict';v.textContent='';v.append(el('p','note','시세를 받으면 롱과 숏을 비교해요.'));first=true;try{lrnSync();liqShow()}catch(e){}}
 const GOLD='PAXGUSDT',mktMark=()=>setSeg('mkt',S.mkt==='coin'&&S.sym===GOLD?'gold':S.mkt);
 const usSym=()=>{const v=store.get('usSym','AAPL');return typeof v==='string'&&/^[A-Z0-9.-]{1,12}$/.test(v)?v:'AAPL'};
 function setMkt(m){S.mkt=m;store.set('mkt',m);setSeg('mkt',m);{const cq=$('coinQ');if(cq)cq.hidden=m!=='coin'}const st=m==='stock';$('curBox').hidden=!st;$('tdBox').hidden=!st;if(st)$('cur').value='$';$('fee').value='0.1';$('autoTxt').textContent=st?'장중 1~2분마다 새로 받기':'30초마다 새로 받기'}

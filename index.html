@@ -150,6 +150,7 @@ details.more.big>summary{font-size:16px}
 
 .pricebar .pcol{flex:0 1 auto;min-width:0}.cdall{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.cdall .cdc{background:#ffd21f;color:#111;border-radius:10px;padding:4px 8px;font-size:14px;line-height:1.2;display:inline-flex;gap:5px;align-items:baseline}.cdall .cdc b{font-weight:700;color:#111}.cdall .cdc .num{font-weight:800;color:#111;font-variant-numeric:tabular-nums}.cdall .cdc.on{outline:3px solid #ff9500;font-size:16px}
 body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{display:none}.simpl{display:inline-flex;gap:8px;align-items:center;margin:6px 0 2px;font-size:16px;font-weight:700;color:inherit}.simpl input{width:22px;min-height:22px}
+.shrow{border-top:1px solid var(--hair);padding:8px 0}.shrow p{margin:2px 0}.shl{font-size:15px;color:var(--ink)}.shl.ok{color:var(--up);font-weight:700}.shl.no{color:var(--mut)}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -201,7 +202,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{d
 <h2>최종 판정 <span class="note" id="vNote"></span></h2>
 <div class="verdict" id="verdict"><p class="note">시세를 받으면 롱과 숏을 비교해요.</p></div>
 <div id="pre"></div>
-<div id="star"></div>
+<div id="star"></div><details class="more" id="shBox"><summary id="shSum">과거 ★ 기록 보기 (학습에 안 쓴 기간)</summary><div id="starHist"></div></details>
 <p class="note mtfl" id="mtfLine" hidden></p><p class="note mtfl" id="obLine" hidden></p>
 <details class="more"><summary>롱·숏 가격과 숫자 보기</summary><div class="sides" id="sides"></div></details>
 <details class="more"><summary>고래·개미 심리 보기</summary><div class="mood" id="mood"></div>
@@ -944,7 +945,7 @@ if(src){m=mcFor(wr,wR,1,rp/100);box.append(el('p','worst',worstTxt(m,rp)),fold('
 for(const d of['L','S']){const p=X[d].p;box.append(el('p','',p.best?`${SN[d]}: ${p.best.learned?`길게 학습 확인 ${p.best.te.n}번 중`:`확인 구간 ${p.best.te.n}번 중`} 승률 ${p.best.te.n?pct(p.best.te.wr):'-'}, ${rrTxt(p.best.rr,p.best.sk,d)}, 기대값 ${p.best.te.n?sg(p.best.te.ev):'-'}`:`${SN[d]}: ${p.state==='nodata'?'시험 전이거나 캔들 부족':'지금 맞는 조합 없음'}`))}
 if(S.src&&S.src.startsWith('Crypto.com')&&S.k.length<150)box.append(el('p','note','Claude 안에서는 Crypto.com이 캔들을 50개까지만 줘서 판정과 과거 시험을 못 해요. 판정을 보려면 손익비_계산기.html 파일을 받아 휴대폰이나 컴퓨터의 Chrome으로 여세요. 그러면 바이낸스에서 캔들을 충분히 받아요.'));
 const lrv=lrnGet();if(lrv)box.append(el('p','note',`${TFN[lrv.tf]}봉은 길게 학습(${ymd(lrv.from)}~${ymd(lrv.to)}, 캔들 ${lrv.bars.toLocaleString('ko-KR')}개)에서 여러 기간 계속 플러스였고, 학습에 안 쓴 최근 기간 시험(20번 이상)에서도 평균 +0.1R 이상인 쪽만 판정에 써요. 그런 조건이 지금 안 맞으면 최근 캔들 시험 결과는 판단 보류로 낮춰요.`));const R=S.search&&S.search.L;box.append(el('p','note',`${R&&R.ok&&R.regime?`지금과 같은 ${REGN[R.regime]} 캔들만으로 시험, `:''}수수료 뺀 결과예요. 확인 구간 표본이 20번 안 되면 판단 보류로 둬요. 과거 결과라 앞으로를 보장하지 않아요.`));}vbox.append(fold('vd','숫자와 판정 기준 보기',...vdet));
-const gs=guardState();renderStar(X,v,gs);mtfShow(v).catch(()=>{});obShow().catch(()=>{});if(gs.on)box.append(el('p','',S.star&&v.kind==='win'&&S.star===v.side?`오늘은 멈춤 기준을 넘었지만(${gs.why.join(' · ')}) ★ 자리라 그대로 보여 드려요. 들어간다면 위험을 평소의 절반으로 줄이세요.`:'오늘은 멈춤 기준에 닿았어요. ★ 자리가 아니면 쉬는 걸 권해요. ★ 자리가 나오면 그래도 보여 주고 알려요.'));{const t=$('verdict')&&$('verdict').querySelector('.vt'),b=v.kind==='win'&&X[v.side]&&X[v.side].p.best;if(t&&b&&b.te&&b.te.n){const st=S.star===v.side;t.textContent=v.title+' ';t.append('(',el('span','vpct',pct(b.te.wr)),' ',el('span','vstar'+(st?' on':''),st?'★':'☆'),')');t.title=st?'★ 높은 확률 자리 기준을 모두 넘었어요':'☆ 높은 확률 자리 기준 중 못 넘은 게 있어요'}}renderLearn();
+const gs=guardState();renderStar(X,v,gs);mtfShow(v).catch(()=>{});try{starHist()}catch(e){console.error(e)}obShow().catch(()=>{});if(gs.on)box.append(el('p','',S.star&&v.kind==='win'&&S.star===v.side?`오늘은 멈춤 기준을 넘었지만(${gs.why.join(' · ')}) ★ 자리라 그대로 보여 드려요. 들어간다면 위험을 평소의 절반으로 줄이세요.`:'오늘은 멈춤 기준에 닿았어요. ★ 자리가 아니면 쉬는 걸 권해요. ★ 자리가 나오면 그래도 보여 주고 알려요.'));{const t=$('verdict')&&$('verdict').querySelector('.vt'),b=v.kind==='win'&&X[v.side]&&X[v.side].p.best;if(t&&b&&b.te&&b.te.n){const st=S.star===v.side;t.textContent=v.title+' ';t.append('(',el('span','vpct',pct(b.te.wr)),' ',el('span','vstar'+(st?' on':''),st?'★':'☆'),')');t.title=st?'★ 높은 확률 자리 기준을 모두 넘었어요':'☆ 높은 확률 자리 기준 중 못 넘은 게 있어요'}}renderLearn();
 sd.textContent='';for(const d of['L','S']){const x=X[d],p=x.p,g=x.g,win=v.kind==='win'&&v.side===d;const c=el('div','sidec '+d+(win?' win':''));c.append(el('h3','',`${SN[d]} 관점${win?' · 우세':''}`));const rr=Math.abs(g.target-g.entry)/Math.abs(g.entry-g.stop);
 const bt=x.bt,bwr=bt&&bt.total?bt.wins/bt.total:null;const nums=el('div','nums');for(const[a,b]of[['제안 손익비',`1:${rr.toFixed(2)}`],['비슷한 상황 승률',bwr==null?'-':pct(bwr)],['표본',bt?`${bt.total}번`:'-']]){const dd=el('div');dd.append(el('span','',a),el('b','',b));nums.append(dd)}c.append(nums);
 c.append(el('p','',`진입 ${fmt(g.entry)} · 손절 ${fmt(g.stop)} · 목표 ${fmt(g.target)}`));
@@ -1177,6 +1178,17 @@ const side=(L,up)=>{let s=0,w=null;for(const[p,q]of L){if(up?p>mid*(1+rg):p<mid*
 async function obShow(){const p=$('obLine');if(!p)return;if(S.mkt!=='coin'||!S.sym){p.hidden=true;return}const q=++OBQ,sym=S.sym;let o=null;try{o=await obGet(sym)}catch(e){o=null}if(q!==OBQ||S.sym!==sym)return;if(!o||!(o.bs>0)||!(o.as>0)){p.hidden=true;return}
 const u=sym.replace(/(USDT|USDC|BUSD)$/,''),f=x=>x>=100?Math.round(x).toLocaleString('ko-KR'):x>=1?x.toFixed(1):x.toPrecision(2),r=o.bs/o.as;const vd=r>=1.5?`사려는 대기 주문이 ${r.toFixed(1)}배 많아요 (아래에서 받쳐 주는 쪽)`:r<=1/1.5?`팔려는 대기 주문이 ${(1/r).toFixed(1)}배 많아요 (위에서 누르는 쪽)`:'사려는 쪽과 팔려는 쪽이 비슷해요';
 p.textContent=`호가창 (바이낸스 ${o.src}, 지금 가격 ±${(o.rg*100).toFixed(2)}% 안): 사려는 대기 ${f(o.bs)} ${u} · 팔려는 대기 ${f(o.as)} ${u}. ${vd}. 가장 큰 매수 벽 ${fmt(o.wb.p)} (${f(o.wb.q)} ${u}) · 매도 벽 ${fmt(o.wa.p)} (${f(o.wa.q)} ${u}). 대기 주문은 언제든 취소돼서 참고만 하고, 판정·학습에는 안 써요.`;p.hidden=false}
+
+// past star record: per timeframe, what the learned conditions did in the recent period that learning never saw
+function shWhy(h){if(!h)return'학습 결과가 없어요';if(!h.n)return'그 기간에 조건이 한 번도 안 맞았어요';if(h.n<HOLD_N)return`${HOLD_N}번이 안 돼서 판단 못 해요`;if(h.ev<HOLD_EV)return h.ev<=0?'비용 빼면 마이너스였어요':'평균이 +0.1R이 안 돼요';if(h.p!=null&&h.p>CHANCE_P)return'아무 때나 들어간 것과 별 차이 없어요 (우연일 수 있음)';if(!holdPass(h))return'상승·하락·횡보장 중 마이너스인 장이 있어요';if(h.p==null)return'우연 검사를 아직 안 했어요 (다시 학습하면 생겨요)';if(h.p>STAR_P)return`우연일 확률 ${Math.round(h.p*100)}%라 ★ 기준(5% 이하)에 못 미쳐요`;return''}
+function starHist(){const box=$('starHist'),sm=$('shSum');if(!box)return;const bx=$('shBox');if(S.mkt!=='coin'||!S.sym){if(bx)bx.hidden=true;return}if(bx)bx.hidden=false;box.textContent='';const u=S.sym.replace(/USDT$/,'');let can=0,any=0;
+for(const tf of['1m','5m','15m','1h','4h','1d']){const it=LR.map[lKey(S.sym,tf)];const row=el('div','shrow');const head=el('p','',''),b=el('b','',`${TFN[tf]}봉`);head.append(b);row.append(head);
+if(!it){head.append(' · 아직 학습 안 했어요');box.append(row);continue}any++;
+for(const d of['L','S']){const s=it.sides&&it.sides[d],h=s&&s.ok?s.hold:null;const p=el('p','shl');if(!s||!s.ok){p.textContent=`${SN[d]}: 여러 기간에서 계속 플러스인 조건이 없었어요 → ★ 안 떠요`;row.append(p);continue}
+if(!h||!h.n){p.textContent=`${SN[d]}: ${h?`${ymd(h.from)}~${ymd(h.to)} `:''}조건이 한 번도 안 맞았어요 → ★ 안 떠요`;row.append(p);continue}
+const why=shWhy(h),ok=!why;if(ok)can++;p.textContent=`${SN[d]}: ${ymd(h.from)}~${ymd(h.to)} 동안 조건이 맞은 횟수 ${h.n}번 · 승률 ${pct(h.wr)} · 비용 뺀 평균 ${sg(h.ev)}R${h.p!=null?` · 우연일 확률 ${Math.round(h.p*100)}%`:''} → ${ok?'★ 뜰 수 있어요 (그때 큰 추세·거래량·손익비까지 맞으면)':'★ 안 떠요: '+why}`;p.classList.add(ok?'ok':'no');row.append(p)}box.append(row)}
+const tail=el('p','note',any?(can?`★이 뜰 수 있는 건 ${can}곳이에요. 그 시간봉을 보고 있을 때만 ★이 떠요.`:`지금 ${u}는 어느 시간봉에서도 ★이 안 떠요. 과거에 학습한 조건이 학습에 안 쓴 최근 기간에서 기준을 못 넘었기 때문이에요. 기준을 낮추면 ★은 자주 뜨지만 믿을 수 없어요. 30일마다 저절로 다시 학습하니 그때 바뀔 수 있어요.`):'아직 학습 결과가 없어요. 이 화면을 켜 두면 저절로 학습해요.');box.append(tail);
+if(sm)sm.textContent=`${u} 과거 ★ 기록 보기 (${any?(can?`★ 가능 ${can}곳`:'지금은 ★ 안 뜸'):'학습 전'})`}
 
 // ---- long learning (walk-forward) ----
 const TFN={'1m':'1분','5m':'5분','15m':'15분','1h':'1시간','4h':'4시간','1d':'1일'};

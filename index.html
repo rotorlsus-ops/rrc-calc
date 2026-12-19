@@ -329,7 +329,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{d
 </div>
 <label class="tick"><input type="checkbox" id="autoPaper" checked> 자동 모의 기록: 판정이 롱·숏 우세일 때, 그리고 본전에 가장 가까운 롱·숏 조건(시험용)이 맞을 때 저절로 일지에 적어요 (돈 안 걸림)</label><div id="jstats"></div>
 <div id="jlist"></div>
-<div class="row" style="margin-top:10px"><button class="btn ghost" id="jcopy">일지를 글로 복사</button><button class="btn ghost" id="paperPick">Termux 자동 모의 불러오기</button><input type="file" id="paperFile" accept=".json,application/json" hidden></div><p class="note" id="paperNote"></p>
+<div class="row" style="margin-top:10px"><button class="btn ghost" id="jcopy">일지를 글로 복사</button><button class="btn ghost" id="paperPick">Termux 자동 모의 불러오기</button><button class="btn ghost" id="trialFill">시험용 과거로 채우기</button><input type="file" id="paperFile" accept=".json,application/json" hidden></div><p class="note" id="paperNote"></p><p class="note" id="trialFillNote"></p>
 <textarea id="jtext" hidden readonly aria-label="복사할 일지"></textarea>
 <p class="note" id="jstore"></p>
 </section>
@@ -1108,7 +1108,7 @@ function renderJ(){renderGuard();const box=$('jlist');box.textContent='';const a
 let jf=store.get('jf',null);if(!JF[jf])jf=all.some(JF.open[1])?'open':'all';const seg=el('div','seg jseg');for(const k of Object.keys(JF)){const n=all.filter(JF[k][1]).length;const b=el('button','',`${JF[k][0]} ${n}`);b.setAttribute('aria-pressed',String(k===jf));b.onclick=()=>{store.set('jf',k);renderJ()};seg.append(b)}if(all.length)box.append(seg);
 const list=all.filter(JF[jf][1]);if(all.length&&!list.length)box.append(el('p','note',`${JF[jf][0]} 기록이 없어요.`));
 for(const tr of list.slice(0,30)){const c=el('div','trade '+(tr.status==='open'?'open':tr.status==='cancel'?'':tr.R>0?'win':'loss'));
-c.append(el('h3','',`${tr.trial?'[시험용 모의] ':tr.auto?'[자동 모의] ':tr.paper?'[모의] ':''}${tr.star?'★ ':''}${dt(tr.ts)} · ${tr.sym} ${tr.tf} · ${SN[tr.dir]}${tr.lev>1?` ${tr.lev}배`:''} · ${tr.status==='open'?(tr.filled===false?'체결 기다림 (지정가)':'진행 중'):tr.status==='cancel'?'체결 안 됨':HOW[tr.how]}`));
+c.append(el('h3','',`${tr.past?'[과거 시험] ':tr.trial?'[시험용 모의] ':tr.auto?'[자동 모의] ':tr.paper?'[모의] ':''}${tr.star?'★ ':''}${dt(tr.ts)} · ${tr.sym} ${tr.tf} · ${SN[tr.dir]}${tr.lev>1?` ${tr.lev}배`:''} · ${tr.status==='open'?(tr.filled===false?'체결 기다림 (지정가)':'진행 중'):tr.status==='cancel'?'체결 안 됨':HOW[tr.how]}`));
 c.append(el('p','',`진입 ${fmt(tr.e)} · 손절 ${fmt(tr.s)} · 목표 ${fmt(tr.t)} · 수량 ${fmt(tr.qty)} · 손익비 1:${tr.rr.toFixed(2)}`));
 if(tr.status==='cancel')c.append(el('p','',`지정가 ${fmt(tr.e)}에 ${dt(tr.fillBy||tr.exitT)}까지 가격이 닿지 않았어요. 바이낸스 앱에 주문이 남아 있으면 취소하세요. 손익과 하루 매매 횟수에는 안 넣어요.`));if(tr.status==='open'&&tr.filled===false)c.append(el('p','note',`${dt(tr.fillBy)}까지 지정가에 닿는지 보고 있어요.`));
 if(tr.status==='closed')c.append(el('p','',`결과: ${fmt(tr.exit)}에서 끝 · ${tr.pnl>=0?'+':'−'}${fmt(Math.abs(tr.pnl))} ${tr.unit} (${sg(tr.R)}R, 수수료 포함)`));
@@ -1121,7 +1121,7 @@ renderStats()}
 const PAPER_N=30,PAPER_D=30;function paperBox(C){const Pp=C.filter(x=>x.paper),Rl=C.filter(x=>!x.paper);const days=Pp.length?(Date.now()-Math.min(...Pp.map(x=>x.ts)))/864e5:0;const PE=Pp.filter(x=>x.exp);const pa=Pp.length?mean(Pp.map(x=>x.R)):null,pe=PE.length?mean(PE.map(x=>x.exp.ev)):null;
 const ready=Pp.length>=PAPER_N&&days>=PAPER_D&&pa>0&&(pe==null||pa>=pe*0.5);const pb=el('div','paper');pb.append(el('p','vt',ready?'모의 매매 성적이 과거 시험에 가까워요':'실전 전'),el('p','',`모의 매매 ${Pp.length}/${PAPER_N}번, ${Math.floor(days)}/${PAPER_D}일 · 모의 기대값 ${pa==null?'-':sg(pa)+'R'}${pe!=null?` · 과거 시험 예상 ${sg(pe)}R`:''} · 실제 돈 매매 ${Rl.length}번`),
 el('p','note',ready?'그래도 실제 돈은 아주 작게 시작하세요. 모의와 실전은 마음이 달라요.':`실제 돈을 넣기 전에 1~2달은 모의로만 해 보세요. ${PAPER_N}번·${PAPER_D}일을 채우고, 모의 기대값이 플러스이면서 과거 시험 예상의 절반 이상이 되면 "실전 전" 표시가 바뀌어요.`));return pb}
-function renderStats(){const box=$('jstats');box.textContent='';{const g=guardState();box.append(el('p','',`오늘 매매 ${g.nT}${g.mt?'/'+g.mt:''}번 · 오늘 손익 ${g.pnl>=0?'+':''}${g.pnl.toFixed(2)}% (전체 돈 대비)`))}{const A2=J.list.filter(x=>x.auto&&!x.trial),C2=A2.filter(x=>x.status==='closed'&&isFinite(x.R)),O2=A2.filter(x=>x.status==='open').length;if(A2.length){const w=C2.filter(x=>x.R>0).length,avg=C2.length?C2.reduce((a,x)=>a+x.R,0)/C2.length:0,S2=C2.filter(x=>x.star),ws=S2.filter(x=>x.R>0).length;box.append(el('p','autost',`자동 모의 성적: 끝난 ${C2.length}번 · 승률 ${C2.length?pct(w/C2.length):'-'} · 비용 뺀 평균 ${C2.length?sg(avg)+'R':'-'}${S2.length?` · ★만 ${S2.length}번 승률 ${pct(ws/S2.length)}`:''} · 진행 중 ${O2}번. 30번 넘게 쌓이고 평균이 플러스여야 믿을 만해요.`))}}{const T=J.list.filter(x=>x.trial);if(T.length){const ln=[];for(const d of['L','S']){const A3=T.filter(x=>x.dir===d),C3=A3.filter(x=>x.status==='closed'&&isFinite(x.R)),O3=A3.filter(x=>x.status==='open').length;if(!A3.length)continue;const w=C3.filter(x=>x.R>0).length,avg=C3.length?C3.reduce((a,x)=>a+x.R,0)/C3.length:0;ln.push(`${SN[d]} 끝난 ${C3.length}번 · 승률 ${C3.length?pct(w/C3.length):'-'} · 비용 뺀 평균 ${C3.length?sg(avg)+'R':'-'} · 진행 중 ${O3}번`)}box.append(el('p','autost',`시험용 모의 성적 (기준 못 넘은 조건, 판정·★와 상관없음): ${ln.join(' / ')}`))}}{const cb=coachBox();if(cb)box.append(cb)}const C=J.list.filter(x=>!x.auto&&x.status==='closed'),O=J.list.filter(x=>!x.auto&&x.status==='open');
+function renderStats(){const box=$('jstats');box.textContent='';{const g=guardState();box.append(el('p','',`오늘 매매 ${g.nT}${g.mt?'/'+g.mt:''}번 · 오늘 손익 ${g.pnl>=0?'+':''}${g.pnl.toFixed(2)}% (전체 돈 대비)`))}{const A2=J.list.filter(x=>x.auto&&!x.trial),C2=A2.filter(x=>x.status==='closed'&&isFinite(x.R)),O2=A2.filter(x=>x.status==='open').length;if(A2.length){const w=C2.filter(x=>x.R>0).length,avg=C2.length?C2.reduce((a,x)=>a+x.R,0)/C2.length:0,S2=C2.filter(x=>x.star),ws=S2.filter(x=>x.R>0).length;box.append(el('p','autost',`자동 모의 성적: 끝난 ${C2.length}번 · 승률 ${C2.length?pct(w/C2.length):'-'} · 비용 뺀 평균 ${C2.length?sg(avg)+'R':'-'}${S2.length?` · ★만 ${S2.length}번 승률 ${pct(ws/S2.length)}`:''} · 진행 중 ${O2}번. 30번 넘게 쌓이고 평균이 플러스여야 믿을 만해요.`))}}{const T=J.list.filter(x=>x.trial);if(T.length){const ln=[];for(const d of['L','S']){const A3=T.filter(x=>x.dir===d),C3=A3.filter(x=>x.status==='closed'&&isFinite(x.R)),O3=A3.filter(x=>x.status==='open').length;if(!A3.length)continue;const w=C3.filter(x=>x.R>0).length,avg=C3.length?C3.reduce((a,x)=>a+x.R,0)/C3.length:0;const P3=C3.filter(x=>x.past).length;ln.push(`${SN[d]} 끝난 ${C3.length}번${P3?` (그중 과거 시험 ${P3}번)`:''} · 승률 ${C3.length?pct(w/C3.length):'-'} · 비용 뺀 평균 ${C3.length?sg(avg)+'R':'-'} · 진행 중 ${O3}번`)}box.append(el('p','autost',`시험용 모의 성적 (기준 못 넘은 조건, 판정·★와 상관없음): ${ln.join(' / ')}`))}}{const cb=coachBox();if(cb)box.append(cb)}const C=J.list.filter(x=>!x.auto&&x.status==='closed'),O=J.list.filter(x=>!x.auto&&x.status==='open');
 if(!C.length){box.append(paperBox(C));if(O.length)box.append(el('p','note',`진행 중 ${O.length}건. 끝나면 실제 승률과 기대값을 페이지 예상과 비교해요.`));return}
 const w=C.filter(x=>x.R>0).length,avg=mean(C.map(x=>x.R)),sum=C.reduce((a,x)=>a+(x.cap?x.pnl/x.cap*100:0),0);const E=C.filter(x=>x.exp);const ew=E.length?mean(E.map(x=>x.exp.wr)):null,ee=E.length?mean(E.map(x=>x.exp.ev)):null;
 const g=el('div','stats');for(const[a,b]of[['끝난 매매',`${C.length}건`],['실제 승률',pct(w/C.length)],['실제 기대값',sg(avg)+'R'],['누적 (전체 돈 대비)',(sum>=0?'+':'')+sum.toFixed(2)+'%'],['페이지 예상 승률',ew==null?'-':pct(ew)],['페이지 예상 기대값',ee==null?'-':sg(ee)+'R']]){const d=el('div');d.append(el('span','',a),el('b','',b));g.append(d)}box.append(g);
@@ -1283,6 +1283,29 @@ for(const d of['L','S']){const t=trialSelP(S.sym,d);if(!t||t.tf!==S.tf)continue;
 const op=pageOrder(S.k,S.A,i,b,d,S.tf,S.sym);if(!op||op.skip||!isFinite(op.t)||!isFinite(op.s))continue;const e=op.lp??op.e;const risk=Math.abs(e-op.s);if(!(risk>0))continue;
 const tr={auto:true,trial:true,paper:true,star:false,id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),sym:S.sym,mkt:S.mkt,tf:S.tf,unit:unit(),dir:d,lev:1,e,s:op.s,t:op.t,qty:op.qty||1,cap:num('cap')||0,risk:num('riskp')||0,fee:(num('fee')||0)/100,rr:Math.abs(op.t-e)/risk,minrr:num('minrr')||2,liq:null,maxLev:null,margin:0,verdict:{t:'시험용',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:b.te&&b.te.n?{wr:b.te.wr,ev:b.te.ev,n:b.te.n,src:'길게 학습'}:null,why:{entry:`시험용 모의: 기준을 못 넘었지만 본전에 가장 가까웠던 ${SN[d]} 조건이 맞아서 저절로 적었어요. 판정과는 상관없어요. 지정가 ${fmt(e)}에 닿으면 체결로 봐요.`,stop:`${fmt(op.s)}`,tp:`${fmt(op.t)}`},flags:[],status:'open',memo:'',filled:false,fillBy:Math.max(op.until||0,Date.now()+15*60000),autoKey:key};
 jSave(tr);add++}if(add)renderJ()}catch(e){console.error(e)}}
+
+// fill the trial record from the past: replay the trial long/short conditions over the period the learning did not use (from the hold-out start to now),
+// with the same limit-entry, stop and target rules as the live trial trades, and log each one as "과거 시험". Display/journal only, never used by verdicts.
+async function trialBackfill(){const say=t=>{const n=$('trialFillNote');if(n)n.textContent=t};const bt=$('trialFill');
+if(S.mkt!=='coin'||!S.sym){say('코인 화면에서 눌러 주세요.');return}if(bt)bt.disabled=true;const sym=S.sym,fee=(num('fee')||0)/100,out=[];let add=0;
+try{for(const d of['L','S']){const t=trialSelP(sym,d);if(!t){out.push(`${SN[d]}: 시험용 조건이 없어요 (학습에 안 쓴 기간 20번 이상인 조건 필요)`);continue}
+const it=LR.map[lKey(sym,t.tf)],ls=it.sides[d],h=ls.hold||{},TF=TF_MS[t.tf],from=fin(h.from)?h.from:fin(it.to)?it.to:Date.now()-180*864e5;
+say(`${SN[d]} ${TFN[t.tf]}봉 캔들 받는 중…`);const pages=Math.min(8,Math.ceil((Date.now()-from)/TF/1000)+3);const k=await fetchLongWith(bfetch,sym,t.tf,pages,null,null);
+let htf=null;const ht=HTF[t.tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(bfetch,sym,ht,Math.ceil(pages*TF/TF_MS[ht])+1,null,null)}}catch(e){}}
+try{const f=await fetchFunding(bfetch,sym,from-120*864e5);if(f)k.fund=f}catch(e){}
+if(!/^BTC/.test(sym)&&sym!=='PAXGUSDT'){try{const b=await fetchLongWith(bfetch,'BTCUSDT','1d',5,null,null);if(b)k.btc=b}catch(e){}}
+if(sym!=='PAXGUSDT'){try{const g=await fetchFng(bfetch);if(g)k.fng=g}catch(e){}}
+say(`${SN[d]} ${TFN[t.tf]}봉 지난 기간 다시 돌리는 중…`);await new Promise(r=>setTimeout(r,20));const A=analyze(k,htf,t.tf);const now=Date.now(),last=k.length-1-(k[k.length-1].t+TF>now?1:0);
+let i=k.findIndex(c=>c.t>=from),n=0,w=0,sR=0,cx=0;if(i<0){out.push(`${SN[d]}: 지난 기간 캔들을 못 받았어요`);continue}
+while(i<last){const b=trialPick(ls,A,i);if(!b){i++;continue}const op=orderPlan(k.slice(0,i+1),A,i,b,d,t.tf,{});if(!op||!isFinite(op.s)||!isFinite(op.t)){i++;continue}const e=op.lp??op.e,rk=Math.abs(e-op.s);if(!(rk>0)){i++;continue}
+const key=`T|${sym}|${t.tf}|${d}|${k[i].t}`,ts=k[i].t+TF;let j=-1;for(let q=i+1;q<=last&&k[q].t<=op.until;q++)if(k[q].l<=e&&e<=k[q].h){j=q;break}
+const L=d==='L',tr={auto:true,trial:true,past:true,paper:true,star:false,id:'a'+(now+add).toString(36)+Math.random().toString(36).slice(2,6),ts,u:now,sym,mkt:'coin',tf:t.tf,unit:sym.replace(/USDT$/,''),dir:d,lev:1,e,s:op.s,t:op.t,qty:1,cap:0,risk:0,fee,rr:Math.abs(op.t-e)/rk,minrr:2,liq:null,maxLev:null,margin:0,verdict:{t:'과거 시험',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:b.te&&b.te.n?{wr:b.te.wr,ev:b.te.ev,n:b.te.n,src:'길게 학습'}:null,why:{entry:`과거 시험: 학습에 안 쓴 지난 기간에 시험용 ${SN[d]} 조건이 맞았던 자리를 다시 돌려 적었어요. 지정가 ${fmt(e)}.`,stop:fmt(op.s),tp:fmt(op.t)},flags:[],memo:'',autoKey:key};
+let nx=i+1;if(j<0){tr.status='cancel';tr.how='nofill';tr.exitT=op.until;tr.filled=false;cx++}else{tr.filled=true;tr.fillT=k[j].t;let ex=-1,how=null;for(let m=j+1;m<=last;m++){if(L?k[m].l<=op.s:k[m].h>=op.s){ex=m;how='stop';break}if(L?k[m].h>=op.t:k[m].l<=op.t){ex=m;how='target';break}}
+if(ex<0){tr.status='open';tr.fillBy=op.until;nx=last+1}else{const px=how==='target'?op.t:op.s,sg2=L?1:-1;tr.status='closed';tr.exit=px;tr.how=how;tr.exitT=k[ex].t+TF;tr.pR=sg2*(px-e)/rk;tr.pnl=sg2*(px-e)-fee*(e+px);tr.R=tr.pnl/rk;tr.fb=[how==='target'?`목표가에 먼저 닿았어요 (${sg(tr.R)}R, 비용 뺌).`:`손절가에 먼저 닿았어요 (${sg(tr.R)}R, 비용 뺌).`];n++;if(tr.R>0)w++;sR+=tr.R;nx=ex+1}}
+if(!J.list.some(x=>x.autoKey===key)){J.list.push(tr);add++}i=nx}
+out.push(`${SN[d]} ${TFN[t.tf]}봉: ${ymd(from)}부터 끝난 ${n}번 · 승률 ${n?pct(w/n):'-'} · 비용 뺀 평균 ${n?sg(sR/n)+'R':'-'}${cx?` · 지정가 안 닿아 취소 ${cx}번`:''}`)}
+store.set('journal',J.list);if(J.db)for(const x of J.list.filter(x=>x.past&&!x._up)){J.db.doc('data/users/'+J.uid+'/'+x.id).set(clean(x)).catch(()=>{})}renderJ();say(`과거 시험을 일지에 ${add}개 새로 적었어요. ${out.join(' / ')}. 과거 결과라 앞으로를 보장하지 않아요.`)}
+catch(e){say('캔들을 받지 못했어요. 잠시 뒤 다시 눌러 주세요.');console.error(e)}finally{if(bt)bt.disabled=false}}
 
 // real forced liquidations from Binance futures' public stream (no key, display only). Binance sends at most one per symbol per second, so totals run low.
 const LR2={ws:[],sym:null,st:{},ev:[],last:0,sv:0,tm:[]};
@@ -1597,8 +1620,9 @@ for(const id of['srBox','liqBox']){const b=$(id);if(b)b.addEventListener('toggle
 {const ap=$('autoPaper');if(ap){ap.checked=store.get('autoPaper',true)!==false;ap.addEventListener('change',()=>{store.set('autoPaper',ap.checked);if(ap.checked){autoPaper();trialPaper()}})}}
 document.addEventListener('visibilitychange',()=>{try{liqWs()}catch(e){}});
 {const pk=$('paperPick'),pf=$('paperFile');if(pk&&pf){pk.addEventListener('click',()=>pf.click());pf.addEventListener('change',()=>{const f=pf.files&&pf.files[0];if(!f)return;if(f.size>5e6){$('paperNote').textContent='파일이 너무 커요.';return}const r=new FileReader();r.onload=()=>{$('paperNote').textContent=paperImport(String(r.result));pf.value=''};r.readAsText(f)})}}
-}
 
+{const tb=$('trialFill');if(tb)tb.addEventListener('click',()=>{trialBackfill()})}
+}
 </script>
 </body>
 </html>

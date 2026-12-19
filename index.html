@@ -325,7 +325,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{d
 </div>
 <label class="tick"><input type="checkbox" id="autoPaper" checked> 자동 모의 기록: 판정이 롱·숏 우세일 때 저절로 일지에 적어요 (돈 안 걸림)</label><div id="jstats"></div>
 <div id="jlist"></div>
-<div class="row" style="margin-top:10px"><button class="btn ghost" id="jcopy">일지를 글로 복사</button></div>
+<div class="row" style="margin-top:10px"><button class="btn ghost" id="jcopy">일지를 글로 복사</button><button class="btn ghost" id="paperPick">Termux 자동 모의 불러오기</button><input type="file" id="paperFile" accept=".json,application/json" hidden></div><p class="note" id="paperNote"></p>
 <textarea id="jtext" hidden readonly aria-label="복사할 일지"></textarea>
 <p class="note" id="jstore"></p>
 </section>
@@ -1256,6 +1256,14 @@ b.textContent='';b.append(el('b','',`실제 강제 청산 (바이낸스 선물) 
 const w=h1L.q+h1S.q;if(w>0){const r=h1L.q/w;b.append(el('p','',r>=0.7?'롱이 훨씬 많이 털렸어요. 아래로 급하게 빠진 뒤라 반등이 나오기도 해요.':r<=0.3?'숏이 훨씬 많이 털렸어요. 위로 급하게 오른 뒤라 되돌림이 나오기도 해요.':'롱·숏 청산이 비슷해요.'))}
 b.append(el('p','note','이 화면을 켜 둔 동안 받은 것만 세요. 바이낸스가 1초에 1건씩만 알려 줘서 실제보다 적게 잡혀요. 판정에는 안 써요.'))}
 
+// merge paper trades that the Termux watcher wrote to rrc_paper.json (only well-formed automatic paper trades are taken)
+function paperImport(txt){let a;try{a=JSON.parse(txt)}catch(e){return'파일을 읽지 못했어요. Termux 폴더의 rrc_paper.json을 골라 주세요.'}if(!Array.isArray(a))return'자동 모의 파일이 아니에요.';const F=x=>typeof x==='number'&&isFinite(x),Sx=(x,n=400)=>typeof x==='string'?x.slice(0,n):'';let add=0,upd=0,bad=0;
+for(const x of a.slice(-2000)){if(!x||x.auto!==true||typeof x.id!=='string'||!/^a[0-9a-z]{4,40}$/.test(x.id)||typeof x.sym!=='string'||!/^[A-Z0-9]{2,20}$/.test(x.sym)||(x.dir!=='L'&&x.dir!=='S')||!TF_MS[x.tf]||![x.ts,x.e,x.s,x.t].every(F)||!['open','closed','cancel'].includes(x.status)){bad++;continue}
+const tr={auto:true,paper:true,src:'termux',star:!!x.star,id:x.id,ts:x.ts,u:F(x.u)?x.u:x.ts,sym:x.sym,mkt:'coin',tf:x.tf,unit:Sx(x.unit,10)||x.sym.replace(/USDT$/,''),dir:x.dir,lev:1,e:x.e,s:x.s,t:x.t,qty:F(x.qty)&&x.qty>0?x.qty:1,cap:F(x.cap)?x.cap:0,risk:F(x.risk)?x.risk:0,fee:F(x.fee)?x.fee:0,rr:F(x.rr)?x.rr:Math.abs(x.t-x.e)/Math.abs(x.e-x.s),minrr:F(x.minrr)?x.minrr:2,liq:null,maxLev:null,margin:0,verdict:x.verdict&&typeof x.verdict==='object'?{t:Sx(x.verdict.t,40),side:x.verdict.side==='S'?'S':'L',kind:'win'}:null,rule:null,reg:null,conds:[],exp:x.exp&&F(x.exp.wr)&&F(x.exp.ev)&&F(x.exp.n)?{wr:x.exp.wr,ev:x.exp.ev,n:x.exp.n,src:Sx(x.exp.src,20)}:null,why:{entry:'자동 모의 (Termux): 판정이 우세일 때 Termux가 저절로 적었어요.',stop:fmt(x.s),tp:fmt(x.t)},flags:[],status:x.status,memo:'',filled:x.filled===true?true:x.filled===false?false:undefined,fillBy:F(x.fillBy)?x.fillBy:undefined,fillT:F(x.fillT)?x.fillT:undefined,autoKey:Sx(x.autoKey,80)};
+if(x.status==='closed'){if(!F(x.exit)||!F(x.R)){bad++;continue}tr.exit=x.exit;tr.how=x.how==='target'?'target':'stop';tr.exitT=F(x.exitT)?x.exitT:x.ts;tr.R=x.R;tr.pR=F(x.pR)?x.pR:x.R;tr.pnl=F(x.pnl)?x.pnl:0;tr.fb=[tr.how==='target'?`목표가에 먼저 닿았어요 (${sg(tr.R)}R, 비용 뺌).`:`손절가에 먼저 닿았어요 (${sg(tr.R)}R, 비용 뺌).`]}else if(x.status==='cancel'){tr.how='nofill';tr.exitT=F(x.exitT)?x.exitT:x.ts}
+const i=J.list.findIndex(y=>y.id===tr.id||(tr.autoKey&&y.autoKey===tr.autoKey));if(i<0){J.list.push(tr);add++}else{const cur=J.list[i];const rank=z=>z.status==='open'?0:1;if(rank(tr)>rank(cur)||(rank(tr)===rank(cur)&&(tr.u||0)>(cur.u||0))){J.list[i]={...tr,id:cur.id};upd++}}}
+store.set('journal',J.list);renderJ();return`Termux 자동 모의를 합쳤어요: 새로 ${add}개, 결과 바뀐 것 ${upd}개${bad?`, 형식이 맞지 않아 뺀 것 ${bad}개`:''}.`}
+
 // ---- long learning (walk-forward) ----
 const TFN={'1m':'1분','5m':'5분','15m':'15분','1h':'1시간','4h':'4시간','1d':'1일'};
 const LR={map:{},run:false,stop:false,clr:0};
@@ -1545,6 +1553,7 @@ setInterval(()=>favTick(),20000);favMark();favRender();setTimeout(()=>favTick(tr
 for(const id of['srBox','liqBox']){const b=$(id);if(b)b.addEventListener('toggle',()=>{try{drawChart()}catch(e){}})}
 {const ap=$('autoPaper');if(ap){ap.checked=store.get('autoPaper',true)!==false;ap.addEventListener('change',()=>{store.set('autoPaper',ap.checked);if(ap.checked)autoPaper()})}}
 document.addEventListener('visibilitychange',()=>{try{liqWs()}catch(e){}});
+{const pk=$('paperPick'),pf=$('paperFile');if(pk&&pf){pk.addEventListener('click',()=>pf.click());pf.addEventListener('change',()=>{const f=pf.files&&pf.files[0];if(!f)return;if(f.size>5e6){$('paperNote').textContent='파일이 너무 커요.';return}const r=new FileReader();r.onload=()=>{$('paperNote').textContent=paperImport(String(r.result));pf.value=''};r.readAsText(f)})}}
 }
 
 </script>

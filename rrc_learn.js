@@ -541,16 +541,29 @@ await push('손익비 계산기 학습 끝',r.status===0?(np?`통과한 조건 $
 let items=readItems(inF);if(rlOn&&stale(items)){await relearn(why0(items));items=readItems(inF)}
 if(!items.length){console.log(`\n학습 결과 파일이 없어요: ${path.resolve(inF)}\n먼저 node rrc_learn.js 로 학습하세요.`);process.exitCode=1;return}
 const W=items.filter(it=>(!only||only.includes(it.sym))&&['L','S'].some(d=>it.sides[d].ok&&holdPass(it.sides[d].hold)));
-if(!W.length){console.log(`\n${only?only.join(', ')+'에는 ':'학습 결과에 '}최근 기간 시험을 통과한 시간 단위가 없어서 지금은 볼 게 없어요.`);if(!rlOn||a.test)return;console.log(`꺼지지 않고 기다려요. ${rlDays}일마다 저절로 다시 학습하고, 통과한 조건이 생기면 그때부터 지켜봐요. 끝내려면 Ctrl+C.`)}
+if(!W.length){console.log(`\n${only?only.join(', ')+'에는 ':'학습 결과에 '}최근 기간 시험을 통과한 시간 단위가 없어서 지금은 볼 게 없어요.`);if((!rlOn&&!(!a['no-paper']&&items.some(it=>WS.includes(it.sym))))||a.test)return;console.log(`꺼지지 않고 기다려요. ${rlDays}일마다 저절로 다시 학습하고, 통과한 조건이 생기면 그때부터 지켜봐요. 끝내려면 Ctrl+C.`)}
+const PAPER=!a['no-paper'],PF=String(a['paper-file']||'rrc_paper.json');const Wp=PAPER?items.filter(it=>WS.includes(it.sym)&&!W.includes(it)&&TF_MS[it.tf]&&!['1m','5m'].includes(it.tf)):[],ALL=W.concat(Wp);
+if(PAPER)console.log(`\n자동 모의 기록: 판정이 롱·숏 우세가 되면 ${path.resolve(PF)} 파일에 적고, 손절·목표 결과도 채워요 (돈·주문 없음). 계산기 일지의 "Termux 자동 모의 불러오기"로 합쳐 보세요. 끄려면 --no-paper.`);
+const paperLoad=()=>{try{const v=JSON.parse(fs.readFileSync(PF,'utf8'));return Array.isArray(v)?v:[]}catch(e){return[]}};const paperSave=L=>{try{fs.writeFileSync(PF+'.tmp',JSON.stringify(L));fs.renameSync(PF+'.tmp',PF)}catch(e){console.log('  자동 모의 파일을 못 썼어요: '+(e&&e.message))}};
+const paperClose=(tr,px,how,tm)=>{const d=tr.dir==='L'?1:-1,rk=Math.abs(tr.e-tr.s);tr.exit=px;tr.how=how;tr.exitT=tm;tr.status='closed';tr.pR=d*(px-tr.e)/rk;tr.pnl=tr.qty*d*(px-tr.e)-tr.fee*tr.qty*(tr.e+px);tr.R=tr.qty*rk?tr.pnl/(tr.qty*rk):0;tr.u=Date.now();tr.fb=[how==='target'?`목표가에 먼저 닿았어요 (${tr.R>=0?'+':''}${tr.R.toFixed(2)}R, 비용 뺌).`:`손절가에 먼저 닿았어요 (${tr.R.toFixed(2)}R, 비용 뺌).`]};
+function paperStep(it,r){const L=paperLoad();let ch=false;const TF=TF_MS[it.tf],k=r.k,now=Date.now();
+for(const tr of L){if(tr.status!=='open'||tr.sym!==it.sym||tr.tf!==it.tf)continue;const Lg=tr.dir==='L';let from=tr.fillT||tr.ts;
+if(tr.filled===false){let fc=null;for(const c of k){if(c.t+TF<=tr.ts||c.t>tr.fillBy)continue;if(c.t+TF>now)break;if(c.l<=tr.e&&tr.e<=c.h){fc=c;break}}if(fc){tr.filled=true;tr.fillT=Math.max(fc.t,tr.ts);tr.u=now;from=fc.t;ch=true}else{if(now>tr.fillBy){tr.status='cancel';tr.how='nofill';tr.exitT=tr.fillBy;tr.u=now;ch=true}continue}}
+for(const c of k){if(c.t<=from)continue;if(c.t+TF>now)break;const tm=c.t+TF;if(Lg?c.l<=tr.s:c.h>=tr.s){paperClose(tr,tr.s,'stop',tm);ch=true;break}if(Lg?c.h>=tr.t:c.l<=tr.t){paperClose(tr,tr.t,'target',tm);ch=true;break}}
+if(tr.status==='closed')console.log(`  자동 모의 끝: ${tr.sym.replace(/USDT$/,'')} ${tfLabel[tr.tf]}봉 ${SN[tr.dir]} ${tr.how==='target'?'익절':'손절'} ${tr.R>=0?'+':''}${tr.R.toFixed(2)}R`)}
+if(r.v.kind==='win'){const d=r.v.side,b=r.P[d]&&r.P[d].best,key=`${it.sym}|${it.tf}|${d}|${r.k[r.i].t}`;if(b&&!L.some(x=>x.autoKey===key||(x.status==='open'&&x.sym===it.sym&&x.tf===it.tf))){const op=orderPlan(r.k,r.A,r.i,b,d,it.tf,{cap:+a.cap||0,riskp:+(a.risk||1),fee,lev:1});
+if(op&&!op.skip&&isFinite(op.s)&&isFinite(op.t)){const e=op.lp??op.e,rk=Math.abs(e-op.s);if(rk>0){const U=it.sym.replace(/USDT$/,'');L.push({auto:true,paper:true,src:'termux',star:false,id:'a'+now.toString(36)+crypto.randomBytes(3).toString('hex'),ts:now,u:now,sym:it.sym,mkt:'coin',tf:it.tf,unit:U,dir:d,lev:1,e,s:op.s,t:op.t,qty:op.qty||1,cap:+a.cap||0,risk:+(a.risk||1),fee,rr:Math.abs(op.t-e)/rk,minrr:2,liq:null,maxLev:null,margin:0,verdict:{t:r.v.title,side:d,kind:r.v.kind},rule:null,reg:null,conds:[],exp:b.te&&b.te.n?{wr:b.te.wr,ev:b.te.ev,n:b.te.n,src:b.learned?'길게 학습':'확인 구간'}:null,why:{entry:`자동 모의 (Termux): 판정이 "${r.v.title}"일 때 저절로 적었어요. 지정가 ${e}에 닿으면 체결로 봐요.`,stop:String(op.s),tp:String(op.t)},flags:[],status:'open',memo:'',filled:false,fillBy:Math.max(op.until||0,now+15*60000),autoKey:key});ch=true;console.log(`  자동 모의 적음: ${U} ${tfLabel[it.tf]}봉 ${SN[d]} 지정가 ${e}`)}}}}
+if(ch)paperSave(L)}
+const paperStats=()=>{const C=paperLoad().filter(x=>x.status==='closed'&&isFinite(x.R));if(!C.length)return'';const w=C.filter(x=>x.R>0).length,avg=C.reduce((s,x)=>s+x.R,0)/C.length;return`자동 모의: 끝난 ${C.length}번 · 승률 ${Math.round(w/C.length*100)}% · 평균 ${avg>=0?'+':''}${avg.toFixed(2)}R`};
 if(items.some(it=>!sameLogic(it.logic)))console.log('\n주의: 학습 결과 중 지금 계산법과 다른 버전이 있어요. 학습을 다시 돌리는 걸 권해요.');
-const list=W.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`);console.log(`\n지켜볼 것 ${W.length}개: ${list.join(', ')}\n각 캔들이 끝날 때마다 확인해요. 이 창을 닫거나 컴퓨터가 잠들면 알림이 멈춰요. 끝내려면 Ctrl+C.`);
+const list=W.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`);if(Wp.length)console.log(`\n자동 모의만 볼 것 ${Wp.length}개: ${Wp.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`).join(', ')}`);console.log(`\n알림 보낼 것 ${W.length}개: ${list.join(', ')||'없음'}\n각 캔들이 끝날 때마다 확인해요. 이 창을 닫거나 컴퓨터가 잠들면 알림이 멈춰요. 끝내려면 Ctrl+C.`);
 const st=new Map(),due=new Map();
 const FUC={};const fundNow=async sym=>{const c=FUC[sym];if(c&&Date.now()-c.at<30*60000)return c.v;let v=null;try{v=await fetchFunding(fetchFn,sym,Date.now()-120*864e5,a.host?[String(a.host)]:FHOSTS)}catch(e){}FUC[sym]={at:Date.now(),v};return v};
 const FNG_C={};const fngNow=async()=>{if(FNG_C.at&&Date.now()-FNG_C.at<60*60000)return FNG_C.v;const v=await fetchFng(fetchFn,a['fng-url']?String(a['fng-url']):FNG_URL);FNG_C.at=Date.now();FNG_C.v=v;return v};
 const BTC_C={};const btcNow=async()=>{if(BTC_C.at&&Date.now()-BTC_C.at<30*60000)return BTC_C.v;let v=null;try{v=await fetchLongWith(fetchFn,'BTCUSDT','1d',1,null,null,hosts)}catch(e){}BTC_C.at=Date.now();BTC_C.v=v;return v};
 async function check(it){const tf=it.tf,TF=TF_MS[tf];const k=await fetchLongWith(fetchFn,it.sym,tf,3,null,null,hosts);{const f=await fundNow(it.sym);if(f)k.fund=f}if(!/^BTC/.test(it.sym)&&it.sym!=='PAXGUSDT'){const b=await btcNow();if(b)k.btc=b}if(it.sym!=='PAXGUSDT'){const g=await fngNow();if(g)k.fng=g}let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(fetchFn,it.sym,ht,1,null,null,hosts)}}catch(e){}}
 if(k.length<320)return null;const n=k.length-1,i=k[n].t+TF>Date.now()?n-1:n;const A=analyze(k,htf,tf);const rg=A.reg[i]||undefined;const P={};
-for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const ls=it.sides[d];if(ls&&ls.ok){const lp=learnedPick(ls,A,i);const hf=!!(lp.holdBad||lp.holdThin);if(lp.state==='good')p=lp;else if(p.state==='good')p={...p,state:'thin',miss:true,holdFail:hf};else p={...p,holdFail:hf}}P[d]=p}
+for(const d of['L','S']){let p=pickSide(search(k,A,fee,d,{regime:rg}),A,i);const ls=it.sides&&it.sides[d];if(ls&&ls.ok){const lp=learnedPick(ls,A,i);const hf=!!(lp.holdBad||lp.holdThin);if(lp.state==='good')p=lp;else if(p.state==='good')p={...p,state:'thin',miss:true,holdFail:hf};else p={...p,holdFail:hf}}P[d]=p}
 const v=verdict(P.L,P.S);return{v,P,k,A,i,n}}
 function msg(it,r){const d=r.v.side,b=r.P[d].best,L=d==='L',e=r.k[r.n].c,atr0=r.A.atr[r.i];const lines=[];
 if(b&&atr0){lines.push(b.rr>0&&!isFx(b.rr)?`손익비 1:${b.rr}`:rrTxt(b.rr,b.sk,d),`과거 승률 ${Math.round(b.te.wr*100)}% (확인 ${b.te.n}번) · 기대값 ${b.te.ev>=0?'+':''}${b.te.ev.toFixed(2)}R`)}
@@ -559,13 +572,13 @@ lines.push(r.v.text);if(['15m','5m','1m'].includes(it.tf))lines.push(`${tfLabel[
 let hb=null,cnt=0,fails=0;
 await push('손익비 계산기 감시 시작',W.length?`지켜볼 것: ${list.join(', ')}\n롱·숏 우세가 뜨면 바로 알려 드려요.`:`지금은 통과한 조건이 없어서 기다려요. ${rlDays}일마다 저절로 다시 학습해요.`,2,['eyes']);let rlAt=Date.now();
 for(;;){const now=Date.now();
-for(const it of W){const key=it.sym+'|'+it.tf,TF=TF_MS[it.tf],slot=Math.floor((now-15000)/TF);if(due.get(key)===slot)continue;
-try{const r=await check(it);due.set(key,slot);fails=0;if(!r)continue;const side=r.v.kind==='win'?r.v.side:null,prev=st.get(key);st.set(key,side);
+for(const it of ALL){const key=it.sym+'|'+it.tf,TF=TF_MS[it.tf],slot=Math.floor((now-15000)/TF);if(due.get(key)===slot)continue;const watchOn=W.includes(it);
+try{const r=await check(it);due.set(key,slot);fails=0;if(!r)continue;if(PAPER)try{paperStep(it,r)}catch(e){console.log('  자동 모의 오류: '+(e&&e.message))}if(!watchOn){console.log(`  ${hm()} ${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}봉: ${r.v.title} (자동 모의만)`);continue}const side=r.v.kind==='win'?r.v.side:null,prev=st.get(key);st.set(key,side);
 const name=`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}봉`;console.log(`  ${hm()} ${name}: ${r.v.title}`);
 if(side&&prev!==side){cnt++;process.stdout.write('\x07');const title=`${name} ${SN[side]} 우세`;const body=msg(it,r);console.log('  >>> '+title+'\n      '+body.split('\n').join('\n      '));await push(title,body,5,[side==='L'?'chart_with_upwards_trend':'chart_with_downwards_trend'])}}
 catch(e){fails++;console.log(`  ${hm()} ${it.sym} ${it.tf} 시세를 못 받았어요 (${e&&e.message||e}). 1분 뒤 다시 해요.`)}
 await wait(400)}
-const dt=new Date();const day=dt.toDateString();if(dt.getHours()>=9&&hb!==day){if(hb!==null)await push('손익비 계산기 감시 중',`어제부터 신호 ${cnt}번. 계속 지켜보고 있어요.`,1,['eyes']);hb=day;cnt=0}
+const dt=new Date();const day=dt.toDateString();if(dt.getHours()>=9&&hb!==day){if(hb!==null)await push('손익비 계산기 감시 중',`어제부터 신호 ${cnt}번. 계속 지켜보고 있어요.${PAPER&&paperStats()?'\n'+paperStats():''}`,1,['eyes']);hb=day;cnt=0}
 if(a.once)return;if(rlOn&&Date.now()-rlAt>6*3600e3){rlAt=Date.now();{const its=readItems(inF);if(stale(its)){if(await relearn(why0(its)))relaunch()}}}if(autoUpd&&Date.now()-updAt>2*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}
 
 main().catch(e=>{console.log('\n멈췄어요: '+(e&&e.message||e)+(e&&e.bad?'':'\n인터넷 연결이나 바이낸스 접속을 확인해 주세요.'));process.exitCode=1});

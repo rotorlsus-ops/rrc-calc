@@ -150,7 +150,7 @@ details.more.big>summary{font-size:16px}
 
 .pricebar .pcol{flex:0 1 auto;min-width:0}.cdall{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.cdall .cdc{background:#ffd21f;color:#111;border-radius:10px;padding:4px 8px;font-size:14px;line-height:1.2;display:inline-flex;gap:5px;align-items:baseline}.cdall .cdc b{font-weight:700;color:#111}.cdall .cdc .num{font-weight:800;color:#111;font-variant-numeric:tabular-nums}.cdall .cdc.on{outline:3px solid #ff9500;font-size:16px}
 body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{display:none}.simpl{display:inline-flex;gap:8px;align-items:center;margin:6px 0 2px;font-size:16px;font-weight:700;color:inherit}.simpl input{width:22px;min-height:22px}
-.shrow{border-top:1px solid var(--hair);padding:8px 0}.shrow p{margin:2px 0}.shl{font-size:15px;color:var(--ink)}.shl.ok{color:var(--up);font-weight:700}.shl.no{color:var(--mut)}
+.shrow{border-top:1px solid var(--hair);padding:8px 0}.shrow p{margin:2px 0}.shl{font-size:15px;color:var(--ink)}.shl.shok{color:var(--up);font-weight:700}.shl.shno{color:var(--ink);opacity:.8}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1186,7 +1186,7 @@ for(const tf of['1m','5m','15m','1h','4h','1d']){const it=LR.map[lKey(S.sym,tf)]
 if(!it){head.append(' · 아직 학습 안 했어요');box.append(row);continue}any++;
 for(const d of['L','S']){const s=it.sides&&it.sides[d],h=s&&s.ok?s.hold:null;const p=el('p','shl');if(!s||!s.ok){p.textContent=`${SN[d]}: 여러 기간에서 계속 플러스인 조건이 없었어요 → ★ 안 떠요`;row.append(p);continue}
 if(!h||!h.n){p.textContent=`${SN[d]}: ${h?`${ymd(h.from)}~${ymd(h.to)} `:''}조건이 한 번도 안 맞았어요 → ★ 안 떠요`;row.append(p);continue}
-const why=shWhy(h),ok=!why;if(ok)can++;p.textContent=`${SN[d]}: ${ymd(h.from)}~${ymd(h.to)} 동안 조건이 맞은 횟수 ${h.n}번 · 승률 ${pct(h.wr)} · 비용 뺀 평균 ${sg(h.ev)}R${h.p!=null?` · 우연일 확률 ${Math.round(h.p*100)}%`:''} → ${ok?'★ 뜰 수 있어요 (그때 큰 추세·거래량·손익비까지 맞으면)':'★ 안 떠요: '+why}`;p.classList.add(ok?'ok':'no');row.append(p)}box.append(row)}
+const why=shWhy(h),ok=!why;if(ok)can++;p.textContent=`${SN[d]}: ${ymd(h.from)}~${ymd(h.to)} 동안 조건이 맞은 횟수 ${h.n}번 · 승률 ${pct(h.wr)} · 비용 뺀 평균 ${sg(h.ev)}R${h.p!=null?` · 우연일 확률 ${Math.round(h.p*100)}%`:''} → ${ok?'★ 뜰 수 있어요 (그때 큰 추세·거래량·손익비까지 맞으면)':'★ 안 떠요: '+why}`;p.classList.add(ok?'shok':'shno');row.append(p)}box.append(row)}
 const tail=el('p','note',any?(can?`★이 뜰 수 있는 건 ${can}곳이에요. 그 시간봉을 보고 있을 때만 ★이 떠요.`:`지금 ${u}는 어느 시간봉에서도 ★이 안 떠요. 과거에 학습한 조건이 학습에 안 쓴 최근 기간에서 기준을 못 넘었기 때문이에요. 기준을 낮추면 ★은 자주 뜨지만 믿을 수 없어요. 30일마다 저절로 다시 학습하니 그때 바뀔 수 있어요.`):'아직 학습 결과가 없어요. 이 화면을 켜 두면 저절로 학습해요.');box.append(tail);
 if(sm)sm.textContent=`${u} 과거 ★ 기록 보기 (${any?(can?`★ 가능 ${can}곳`:'지금은 ★ 안 뜸'):'학습 전'})`}
 

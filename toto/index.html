@@ -218,7 +218,7 @@ body.simple #sync{display:none}
 <p class="note" id="pmsg"></p>
 <div class="btns"><button type="button" class="pri" id="pok" disabled>선택한 경기 추가</button><button type="button" id="pcancel">닫기</button></div>
 </div>
-<p class="note" style="margin-top:10px">처음 들어 있는 경기와 수치는 화면 예시이며 실제 일정·기록이 아닙니다.</p>
+<p class="note" id="samplenote" style="margin-top:10px">처음 들어 있는 경기와 수치는 화면 예시이며 실제 일정·기록이 아닙니다. 경기를 불러오면 예시 경기는 저절로 지워집니다. 시간은 모두 한국 시간입니다.</p>
 </div></header>
 
 <section class="band deep" id="an" data-tab="an"><div class="wrap">
@@ -415,7 +415,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-19";
+const APPV="2026-12-20-20";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -432,6 +432,8 @@ const UN={soccer:'홈팀은 홈경기, 원정팀은 원정경기 기록을 넣�
 const F=['hn','an2','lg','time','date','sport','oh','od','oa','ph','pd','pa','hgf','hga','agf','aga','lh','la','gp','hform','aform','hinj','ainj','hcond','acond','hw','hd','hl','wm','hsc','asc'];
 const TXTMAX={hn:30,an2:30,lg:20,hform:10,aform:10,time:5,date:10,src:10,fid:60};
 const ds=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const KSTF=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const kstDT=d=>{const p=Object.fromEntries(KSTF.formatToParts(d).map(x=>[x.type,x.value]));return {date:`${p.year}-${p.month}-${p.day}`,time:`${p.hour}:${p.minute}`}};
 const today=new Date();today.setHours(12,0,0,0);
 const dayAt=i=>{const d=new Date(today);d.setDate(d.getDate()+i);return d};
 const DAYS=[0,1,2,3,4,5,6].map(i=>ds(dayAt(i)));
@@ -927,7 +929,7 @@ const feedItems=d=>{let a;try{a=JSON.parse(d.items||'[]')}catch(e){return []}if(
     const num=v=>{v=+v;return v>=1.01&&v<=500?Math.round(v*100)/100:null};const oh=num(x.oh),oa=num(x.oa),od=SP[x.sport].draw?num(x.od):'';if(!oh||!oa||od===null)return null;
     const hn=String(x.hn||'').slice(0,30).trim(),an2=String(x.an2||'').slice(0,30).trim();if(!hn||!an2)return null;
     const pin=SP[x.sport].draw?[num(x.ph),num(x.pd),num(x.pa)]:[num(x.ph),'',num(x.pa)];
-    return {pin:pin[0]&&pin[2]&&pin[1]!==null?pin:null,st:x.sport==='soccer'?feedSt(x.st):null,fid:String(x.id||'').slice(0,60),sport:x.sport,lg:String(x.lg||'').slice(0,20),date:ds(dt),time:`${p2(dt.getHours())}:${p2(dt.getMinutes())}`,hn,an2,oh,od,oa}}).filter(Boolean)};
+    return {pin:pin[0]&&pin[2]&&pin[1]!==null?pin:null,st:x.sport==='soccer'?feedSt(x.st):null,fid:String(x.id||'').slice(0,60),sport:x.sport,lg:String(x.lg||'').slice(0,20),date:kstDT(dt).date,time:kstDT(dt).time,hn,an2,oh,od,oa}}).filter(Boolean)};
 function applyResults(L){if(!Array.isArray(L)||!L.length)return 0;const M={};L.slice(0,3000).forEach(r=>{if(r&&typeof r.id==='string'){const h=parseInt(r.hsc),a=parseInt(r.asc);if(h>=0&&h<=30&&a>=0&&a<=30)M[r.id]=[h,a]}});
   let c=0;for(const m of S.matches){const r=m.fid&&M[m.fid];if(!r||done(m))continue;
     if(!m.pred){const R=calc(m),r4=a=>a.map(x=>Math.round(x*1e4)/1e4);m.pred={fin:r4(R.fin),mkt:r4(R.mkt),mod:r4(R.mod),o:R.o.slice()}}
@@ -962,7 +964,7 @@ const loadFeed=async apply=>{const b=$('feedbtn');
     all();save();feedNote();$('feedinfo').textContent+=` · 방금 ${add}경기 추가, ${upd}경기 배당 갱신${rec?`, ${rec}경기 팀 기록 채움`:''}${nres?`, 결과 ${nres}경기 자동 입력`:''}`;
   }catch(e){feedMsg('경기를 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.')}
   finally{if(apply){b.disabled=false;b.textContent='경기 불러오기'}}};
-$('feedbtn').addEventListener('click',async()=>{await loadFeed(true);loadDomestic(true)});
+$('feedbtn').addEventListener('click',async()=>{await loadFeed(true);await loadDomestic(true);dropSamples();syncSampleNote()});
 
 
 /* ---- 국내 경기 (새 앱이 휴대폰에서 직접 받아 옴: 네이버 스포츠 일정·결과) ---- */
@@ -1003,8 +1005,12 @@ async function loadDomestic(apply){
           const hs=parseInt(g.homeTeamScore),as=parseInt(g.awayTeamScore),fin=/RESULT|END/i.test(g.statusCode||'')||/종료/.test(g.statusInfo||'');
           G.push({id:'nv-'+String(g.gameId||(cat+d.getTime()+hn)).slice(0,50),d,h:hn,a:an,hs,as,fin:fin&&hs>=0&&as>=0})}}
       const seen=new Set();const GG=G.filter(g=>!seen.has(g.id)&&seen.add(g.id)).sort((a,b)=>a.d-b.d);sum.push(`${lg} ${GG.length}`);
-      for(const g of GG){const date=ds(g.d),time=`${String(g.d.getHours()).padStart(2,'0')}:${String(g.d.getMinutes()).padStart(2,'0')}`;
+      for(const g of GG){const {date,time}=kstDT(g.d);
         const ex=S.matches.find(m=>m.fid===g.id)||S.matches.find(m=>m.sport===sport&&m.date===date&&sameTeam(m.hn,g.h)&&sameTeam(m.an2,g.a));
+        if(ex&&ex.src==='naver'&&!done(ex)){ex.date=date;ex.time=time}
+        if(g.fin&&!ex&&apply&&date>=DAYS[0]&&DAYS.includes(date)){const sp=SP[sport],st0=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,sp.draw);
+          const m=mk(sport,0,[time,lg,g.h,g.a,'',null,'',sp.lh,sp.la,sp.la,sp.lh,'','',0,0,0,0,0,0,0,0,0]);m.date=date;m.gp=10;m.src='naver';m.fid=g.id;m.wm=20;
+          if(st0){Object.assign(m,st0);m.auto=true}else{m.raw=true;m.wm=0}m.hsc=String(g.hs);m.asc=String(g.as);m.late=true;S.matches.push(m);add++;continue}
         if(g.fin){if(ex&&!done(ex)){if(!ex.fid)ex.fid=g.id;if(!ex.pred){const R=calc(ex),r4=a=>a.map(x=>Math.round(x*1e4)/1e4);ex.pred={fin:r4(R.fin),mkt:r4(R.mkt),mod:r4(R.mod),o:R.o.slice()}}ex.hsc=String(g.hs);ex.asc=String(g.as);ex.autoRes=true;res++}continue}
         if(g.d.getTime()<now-3*36e5||g.d.getTime()>now+7.5*day)continue;
         const st=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,SP[sport].draw);
@@ -1021,7 +1027,13 @@ async function loadDomestic(apply){
   domBusy=false}
 // 앱을 켜면(그리고 30분 넘게 지나 다시 열면) 해외·국내 경기를 저절로 불러옴
 let autoAt=0;
-const autoLoad=async()=>{if(Date.now()-autoAt<30*60e3)return;autoAt=Date.now();if(!DBREF)await loadFeed(true);await loadDomestic(true)};
+const SAMPLEPAIRS=[['바르셀로나 FC','레알 마드리드'],['맨체스터 시티','리버풀'],['인터 밀란','AC 밀란'],['서울 SK','창원 LG'],['부산 KCC','수원 KT'],['대한항공','현대캐피탈'],['흥국생명','현대건설']];
+const isSample=m=>!m.src&&!m.fid&&!done(m)&&SAMPLEPAIRS.some(([h,a])=>m.hn===h&&m.an2===a);
+function dropSamples(){if(!S.matches.some(m=>m.src==='feed'||m.src==='naver'))return;const n=S.matches.length;S.matches=S.matches.filter(m=>!isSample(m));S.combo=S.combo.filter(c=>!SAMPLEPAIRS.some(([h,a])=>c.n===`${h} vs ${a}`));
+  if(S.matches.length!==n){if(!cur())pickFirst();else fill(cur());all();save()}}
+const syncSampleNote=()=>{$('samplenote').hidden=!S.matches.some(isSample)};
+const autoLoad=async()=>{if(Date.now()-autoAt<30*60e3)return;autoAt=Date.now();if(!DBREF)await loadFeed(true);await loadDomestic(true);dropSamples();syncSampleNote()};
+syncSampleNote();
 setTimeout(autoLoad,1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoLoad()});
 

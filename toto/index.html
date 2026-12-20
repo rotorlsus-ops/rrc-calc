@@ -156,6 +156,10 @@ button:disabled{opacity:.5;cursor:default}
 .fm code{font-weight:600}
 .warn{background:var(--card)}
 .gapw{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,107,87,.16);border:1px solid var(--bad);font-size:15px}
+.rl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:8px}
+.rl label{opacity:1}.rl input{border-color:var(--line);background:var(--bg)}
+.rp td input{min-height:36px;max-width:120px;padding:4px 8px;border-color:var(--line);background:var(--bg)}
+.rp td button{min-height:36px;padding:4px 10px;border-color:var(--line)}
 .bk{margin-top:20px;padding:16px;border-radius:12px;background:var(--card)}
 .bk textarea{font:13px/1.4 ui-monospace,monospace;width:100%;min-height:120px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:inherit;resize:vertical;margin-top:8px}
 .warn ul{margin:0;padding-left:20px;max-width:75ch}.warn li{margin-bottom:6px}
@@ -218,7 +222,7 @@ button:disabled{opacity:.5;cursor:default}
 <label>패<input id="hl" type="number" min="0" max="50" step="1" inputmode="numeric"></label></div></fieldset>
 <fieldset><legend>최종 확률의 모델 비중</legend>
 <label><span>모델 <output id="wmv"></output> · 시장 배당 <output id="wmv2"></output></span><input id="wm" type="range" min="0" max="100" step="5"></label>
-<p class="note">실제 1,199경기 검증에서 20% 안팎이 가장 잘 맞았습니다.</p></fieldset>
+<p class="note">실제 1,199경기 검증에서 20% 안팎이 가장 잘 맞았습니다.</p><p class="note" id="wmwarn" hidden style="color:var(--bad);opacity:1;font-weight:600"></p></fieldset>
 <fieldset><legend>경기 결과 (끝난 뒤 입력)</legend><div class="g">
 <label>홈 점수<input id="hsc" type="number" min="0" max="300" step="1" inputmode="numeric"></label>
 <label>원정 점수<input id="asc" type="number" min="0" max="300" step="1" inputmode="numeric"></label></div>
@@ -259,8 +263,18 @@ button:disabled{opacity:.5;cursor:default}
 <h2>지난 기록과 적중률</h2>
 <p>결과를 입력한 경기만 모입니다. 내 예측(최종)이 시장 배당보다 잘 맞는지, 기댓값이 플러스인 쪽만 골랐다면 손익이 어땠는지 봅니다.</p>
 <div class="big" id="rsum"></div>
+<div class="verdict" id="rverd" style="margin-bottom:16px"></div>
 <div id="rcal"></div>
 <div style="overflow-x:auto;margin-top:12px"><table class="rt"><thead><tr><th>날짜</th><th>경기</th><th>예측</th><th>결과</th><th>적중</th></tr></thead><tbody id="rtb"></tbody></table></div>
+<div class="bk" id="real"><h3>실제 구매 손익</h3>
+<p class="note" style="opacity:.9">위 표는 "기댓값 +만 샀다면" 가정입니다. 여기에는 실제로 산 금액과 받은 금액을 적어 진짜 손익을 봅니다. 결과가 안 나왔으면 받은 금액을 비워 두고 나중에 채우세요.</p>
+<div class="rl"><label>날짜<input id="rd" type="date"></label><label>메모<input id="rmemo" maxlength="40" placeholder="예: 축구 2폴더"></label><label>산 금액(원)<input id="rcost" type="number" min="0" max="10000000" step="100" inputmode="numeric"></label><label>받은 금액(원)<input id="rwin" type="number" min="0" max="100000000" step="10" inputmode="numeric" placeholder="결과 전이면 비움"></label></div>
+<div class="btns" style="margin-top:8px"><button type="button" class="pri" id="radd">기록 추가</button><button type="button" id="rundo" hidden>삭제 되돌리기</button></div>
+<p class="note" id="rmsg" aria-live="polite" style="margin-top:6px"></p>
+<div class="big" id="rpl" style="margin-top:12px"></div>
+<div style="overflow-x:auto"><table class="rt" id="rmon"></table></div>
+<div style="overflow-x:auto;margin-top:12px"><table class="rt rp"><thead><tr><th>날짜</th><th>메모</th><th>산 금액</th><th>받은 금액</th><th></th></tr></thead><tbody id="rlist"></tbody></table></div>
+</div>
 <div class="bk" id="bk"><h3>기록 백업</h3>
 <p class="note" style="opacity:.9">경기·기록·조합은 이 휴대폰에만 저장됩니다. 앱을 지우거나 새로 깔면 사라지니 가끔 백업해 두세요. "백업 복사"를 누른 뒤 카카오톡 나와의 채팅이나 메모장에 붙여넣어 보관하면 됩니다.</p>
 <div class="btns"><button type="button" class="pri" id="bkcopy">백업 복사</button><button type="button" id="bkopen" aria-expanded="false">백업 붙여넣기</button><button type="button" id="bkundo" hidden>불러오기 전으로 되돌리기</button></div>
@@ -322,7 +336,8 @@ button:disabled{opacity:.5;cursor:default}
 <section><h3><span>5</span>조합 · 기록</h3><ul>
 <li>"조합에 담기"로 담고, 결과 버튼을 여러 개 누르면 복수선택입니다.</li>
 <li>경우의 수 = 선택 수의 곱, 적중 확률 = 선택 확률 합의 곱, 필요 금액 = 경우의 수 × 1구매당 금액.</li>
-<li>경기가 끝나면 분석 화면 "경기 결과"에 점수를 넣으세요. 그 순간의 예측이 고정되어 "지난 기록과 적중률"에 쌓입니다.</li></ul></section>
+<li>경기가 끝나면 분석 화면 "경기 결과"에 점수를 넣으세요. 그 순간의 예측이 고정되어 "지난 기록과 적중률"에 쌓이고, 50경기부터 "판정" 줄이 내 예측이 시장보다 나은지 알려 줍니다.</li>
+<li>"실제 구매 손익"에는 실제로 산 금액과 받은 금액을 적습니다. 이번 달·전체 손익과 회수율이 나옵니다.</li></ul></section>
 <section><h3><span>6</span>앱 · 저장</h3><ul>
 <li>이 앱에서는 입력한 경기와 기록이 이 휴대폰에만 저장됩니다. 앱을 지우면 기록도 같이 지워지니 "지난 기록" 아래 "기록 백업"으로 가끔 복사해 두세요.</li>
 <li>"경기 불러오기"(자동 수집 배당)는 Claude에서 열 때만 됩니다. 앱에서는 베트맨 목록 붙여넣기나 "이 날짜에 경기 추가"로 넣으세요.</li></ul></section>
@@ -345,7 +360,7 @@ button:disabled{opacity:.5;cursor:default}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-2";
+const APPV="2026-12-20-3";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -386,6 +401,7 @@ const clean=st=>{
   o.combo=Array.isArray(o.combo)?o.combo.filter(c=>c&&Array.isArray(c.p)&&c.p.length===3&&Array.isArray(c.o)&&c.o.length===3&&Array.isArray(c.s)).map(c=>({...c,n:String(c.n||'').slice(0,70),t:String(c.t||'').slice(0,60),s:c.s.filter(i=>i===0||i===1||i===2)})).slice(0,30):[];
   if(!SP[o.sport])o.sport='soccer';
   o.unit=Math.min(100000,Math.max(100,parseInt(o.unit)||1000));
+  o.real=Array.isArray(o.real)?o.real.filter(r=>r&&typeof r==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.d||''))).map(r=>({id:String(r.id||'r'+Math.random()).slice(0,40),d:String(r.d),memo:String(r.memo||'').slice(0,40),cost:Math.min(1e7,Math.max(0,Math.round(+r.cost||0))),win:r.win===''||r.win==null||!isFinite(+r.win)?'':Math.min(1e8,Math.max(0,Math.round(+r.win)))})).slice(-2000):[];
   o.t=+o.t||0;
   return o};
 try{const s=JSON.parse(localStorage.getItem('toto-calc3')||'null');if(s)S=clean(s)}catch(e){}
@@ -523,6 +539,8 @@ function drawRes(){
   $('kv').innerHTML=kv.map(r=>`<div>${r[0]} <b>${esc(r[1])}</b></div>`).join('');
   $('hcv').textContent=sg(R.n('hcond')/100);$('acv').textContent=sg(R.n('acond')/100);
   $('wmv').textContent=R.n('wm')+'%';$('wmv2').textContent=(100-R.n('wm'))+'%';
+  {const wv=R.n('wm'),hi=!m.raw&&wv>40,t=`모델 비중 ${wv}%: 실제 검증에서 모델 50%만 돼도 적중률 51.6%로 시장(53.7%)보다 나빴습니다. 20% 안팎을 권합니다.`;
+   $('wmwarn').hidden=!hi;$('wmwarn').textContent=hi?t:'';if(hi)$('vd').innerHTML+=`<div class="gapw"><b>주의</b> ${esc(t)}</div>`}
   $('rnote').textContent=done(m)&&m.pred?`예측이 고정되었습니다(${RN[argmax(m.pred.fin)]} ${pc(Math.max(...m.pred.fin))}). 점수를 지우면 고정이 풀립니다.`:'결과를 넣는 순간의 예측이 고정되어 기록과 적중률에 들어갑니다.';
   const mb=x=>{const d=x-1,w=Math.min(Math.abs(d)/0.3*50,50);return `<div class="mb"><i style="${d<0?'right:50%':'left:50%'};width:${w}%;background:${d<0?'var(--bad)':'var(--pitch)'}"></i><span>${sg(d)}</span></div>`};
   $('fx').innerHTML=`<div class="fr hd"><span>요인</span><span>${esc(hn)} 예상 득점</span><span>${esc(an)} 예상 득점</span></div>`+
@@ -550,9 +568,11 @@ function drawCombo(){
 const resIdx=m=>{const h=+m.hsc,a=+m.asc;return h>a?0:h===a?1:2};
 function drawRec(){
   const D=S.matches.filter(m=>done(m)&&m.pred).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
-  if(!D.length){$('rsum').innerHTML='';$('rcal').innerHTML='';$('rtb').innerHTML='<tr><td colspan="5"><div class="empty">아직 결과를 넣은 경기가 없습니다. 경기가 끝나면 분석 화면 아래 "경기 결과"에 점수를 넣으세요.</div></td></tr>';return}
-  let hf=0,hm=0,hk=0,br=0,st=0,ret=0;
+  drawReal();
+  if(!D.length){$('rsum').innerHTML='';$('rcal').innerHTML='';$('rverd').innerHTML='<b>판정</b> 결과를 넣은 경기가 50경기 쌓이면 내 예측이 시장보다 나은지 여기에 한 줄로 나옵니다.';$('rtb').innerHTML='<tr><td colspan="5"><div class="empty">아직 결과를 넣은 경기가 없습니다. 경기가 끝나면 분석 화면 아래 "경기 결과"에 점수를 넣으세요.</div></td></tr>';return}
+  let hf=0,hm=0,hk=0,br=0,st=0,ret=0,brm=0,wa=0,wb=0,dis=0;
   D.forEach(m=>{const P=m.pred,r=resIdx(m);hf+=argmax(P.fin)===r;hm+=argmax(P.mkt)===r;hk+=argmax(P.mod)===r;
+    brm+=[0,1,2].reduce((a,i)=>a+(P.mkt[i]-(i===r?1:0))**2,0);if(argmax(P.fin)!==argmax(P.mkt)){dis++;if(argmax(P.fin)===r)wa++;else if(argmax(P.mkt)===r)wb++}
     br+=[0,1,2].reduce((a,i)=>a+(P.fin[i]-(i===r?1:0))**2,0);
     const ev=P.fin.map((p,i)=>P.o[i]?p*P.o[i]-1:-1),i=argmax(ev);if(ev[i]>0){st+=S.unit;if(i===r)ret+=S.unit*P.o[i]}});
   const n=D.length,pl=ret-st;
@@ -564,6 +584,13 @@ function drawRec(){
     ['기댓값+만 샀다면',(pl>=0?'+':'')+Math.round(pl).toLocaleString('ko-KR')+'원',st?`${(st/S.unit)}건 × ${S.unit.toLocaleString('ko-KR')}원, 수익률 ${sg(pl/st)}`:'해당 경기 없음',pl<0?'hot':'good'],
     ['브라이어 점수',(br/n).toFixed(3),'낮을수록 정확 (무작정 1/3은 0.667)']
   ].map(b=>`<div class="${b[3]||''}"><span>${b[0]}</span><b>${b[1]}</b><span>${b[2]}</span></div>`).join('');
+  {const k=wa+wb,lim=2*Math.sqrt(k),cmp=`내 예측 ${pc(hf/n)} · 시장 ${pc(hm/n)}`,dif=`시장과 다르게 고른 ${dis}경기에서 내가 맞힌 것 ${wa}번, 시장이 맞힌 것 ${wb}번`;let v;
+   if(n<50)v=`아직 ${n}경기입니다. 50경기 쌓이면 판정합니다. 지금까지 ${cmp}.`;
+   else if(!dis)v=`${n}경기 동안 내 예측과 시장이 늘 같은 결과를 골랐습니다. 모델이 판단을 바꾼 적이 없으니 모델 비중은 20% 이하로 두면 됩니다.`;
+   else if(wa-wb>=lim&&br<=brm)v=`내 예측이 시장보다 나았습니다(${cmp}, ${dif}). 지금 모델 비중을 유지해도 됩니다. 아래 실제 손익도 플러스인지 같이 보세요.`;
+   else if(wb-wa>=lim||br>brm+0.005)v=`내 예측이 시장보다 못했습니다(${cmp}, ${dif}). 모델 비중을 0~20%로 낮추세요.`;
+   else v=`시장과의 차이가 우연 범위 안입니다(${cmp}, ${dif}). 모델이 시장을 이긴다는 증거가 없으니 모델 비중은 20% 이하로 두세요.`;
+   $('rverd').innerHTML=`<b>판정</b> ${esc(v)}`}
   const B=[[0,.2],[.2,.4],[.4,.6],[.6,.8],[.8,1.01]].map(([a,b])=>{let c=0,h=0,s=0;D.forEach(m=>{const r=resIdx(m);m.pred.fin.forEach((p,i)=>{if(p>=a&&p<b&&(m.pred.o[i]||i!==1)){c++;s+=p;h+=i===r}})});return {a,b,c,h,s}}).filter(x=>x.c);
   $('rcal').innerHTML=n>=10?`<h3>확률은 믿을 만했나 (예측 확률 대비 실제 적중)</h3><div class="bt">${B.map(x=>`<div class="btr"><span>${Math.round(x.a*100)}~${Math.min(100,Math.round(x.b*100))}% 예측 · ${x.c}건</span><span class="tr"><i style="width:${(x.h/x.c*100).toFixed(1)}%;background:var(--mark)"></i></span><b>${pc(x.h/x.c,0)}</b></div>`).join('')}</div><p class="note">실제 적중 막대가 예측 구간과 비슷하면 확률을 믿어도 됩니다.</p>`:'<p class="note">10경기 이상 쌓이면 예측 확률 대비 실제 적중 그래프가 나옵니다.</p>';
   $('rtb').innerHTML=D.slice(0,200).map(m=>{const P=m.pred,t=argmax(P.fin),r=resIdx(m);return `<tr><td>${esc(dayLabel(m.date))}</td><td>${esc(m.hn)} vs ${esc(m.an2)}<br><span class="note">${esc(SP[m.sport].n)} ${esc(m.lg)}</span></td><td>${RN[t]} ${pc(P.fin[t],0)}</td><td>${esc(+m.hsc)}:${esc(+m.asc)}</td><td class="${t===r?'ok':'no'}">${t===r?'적중':'빗나감'}</td></tr>`}).join('');
@@ -681,6 +708,40 @@ $('pok').addEventListener('click',()=>{let add=0,upd=0,first=null;
   all();save();
   $('pmsg').textContent=`${add}경기 추가, ${upd}경기 배당 갱신.`+(PR.some(x=>x.on&&!DAYS.includes(x.date))?' 7일 밖 날짜의 경기는 저장만 되고 목록에는 그 날짜가 되면 나옵니다.':'');
   $('ptx').value='';PR=[];$('pv').innerHTML='';pokLabel()});
+
+/* ---- 실제 구매 손익 ---- */
+function won(x){return (x<0?'−':'')+Math.abs(Math.round(x)).toLocaleString('ko-KR')+'원'}
+function won2(x){return (x>0?'+':'')+won(x)}
+let realSnap=null;
+function drawReal(){
+  const L=S.real||[],fin=L.filter(r=>r.win!==''),cost=fin.reduce((a,r)=>a+r.cost,0),win=fin.reduce((a,r)=>a+r.win,0),pend=L.filter(r=>r.win==='');
+  const ym=ds(today).slice(0,7),mf=fin.filter(r=>r.d.slice(0,7)===ym),mpl=mf.reduce((a,r)=>a+r.win-r.cost,0);
+  $('rpl').innerHTML=L.length?[
+    ['이번 달 손익',won2(mpl),`${mf.length}건 (결과 나온 것만)`,mpl<0?'hot':mpl>0?'good':''],
+    ['전체 손익',won2(win-cost),`산 ${won(cost)} · 받은 ${won(win)}`,win-cost<0?'hot':win-cost>0?'good':''],
+    ['회수율',cost?pc(win/cost):'–','100%보다 낮으면 손해'],
+    ['결과 대기',pend.length+'건',won(pend.reduce((a,r)=>a+r.cost,0))+' 걸려 있음']
+  ].map(b=>`<div class="${b[3]||''}"><span>${b[0]}</span><b>${b[1]}</b><span>${b[2]}</span></div>`).join(''):'<div class="empty" style="border-top:1px dashed var(--line)">아직 적은 구매가 없습니다.</div>';
+  const M={};fin.forEach(r=>{const k=r.d.slice(0,7);(M[k]=M[k]||[0,0,0])[0]+=r.cost;M[k][1]+=r.win;M[k][2]++});
+  const mk2=Object.keys(M).sort().reverse();
+  $('rmon').innerHTML=mk2.length?`<thead><tr><th>월</th><th>건수</th><th>산 금액</th><th>받은 금액</th><th>손익</th></tr></thead><tbody>${mk2.map(k=>{const [c,w,n]=M[k];return `<tr><td>${esc(k.replace('-','년 '))}월</td><td>${n}</td><td>${won(c)}</td><td>${won(w)}</td><td class="${w-c<0?'no':'ok'}">${won2(w-c)}</td></tr>`}).join('')}</tbody>`:'';
+  const S2=L.slice().sort((a,b)=>b.d.localeCompare(a.d)).slice(0,100);
+  $('rlist').innerHTML=S2.length?S2.map(r=>`<tr><td>${esc(dayLabel(r.d))}</td><td>${esc(r.memo)}</td><td>${won(r.cost)}</td><td>${r.win===''?`<input type="number" min="0" step="10" inputmode="numeric" data-rw="${esc(r.id)}" aria-label="받은 금액" placeholder="결과 대기"> <button type="button" data-rs="${esc(r.id)}">저장</button>`:`${won(r.win)} <span class="${r.win-r.cost<0?'no':'ok'}">(${won2(r.win-r.cost)})</span>`}</td><td><button type="button" class="x" data-rx="${esc(r.id)}" aria-label="이 기록 삭제">×</button></td></tr>`).join(''):'';
+}
+$('rd').value=ds(today);
+$('radd').addEventListener('click',()=>{const d=$('rd').value,c=parseFloat($('rcost').value),wv=$('rwin').value.trim(),w=wv===''?'':parseFloat(wv);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){$('rmsg').textContent='날짜를 넣어 주세요.';return}
+  if(!(c>0&&c<=1e7)){$('rmsg').textContent='산 금액을 넣어 주세요.';return}
+  if(w!==''&&!(w>=0&&w<=1e8)){$('rmsg').textContent='받은 금액이 이상합니다.';return}
+  if(!S.real)S.real=[];if(S.real.length>=2000){$('rmsg').textContent='기록이 너무 많습니다(2000건). 오래된 것을 지워 주세요.';return}
+  S.real.push({id:'r'+(uid++),d,memo:$('rmemo').value.slice(0,40),cost:Math.round(c),win:w===''?'':Math.round(w)});
+  $('rmemo').value='';$('rcost').value='';$('rwin').value='';$('rmsg').textContent=w===''?'결과 대기로 적었습니다. 결과가 나오면 아래 목록에서 받은 금액을 채우세요.':'적었습니다.';drawReal();save()});
+$('rlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S.real)return;
+  if(b.dataset.rx){realSnap=JSON.stringify(S.real);S.real=S.real.filter(r=>r.id!==b.dataset.rx);$('rundo').hidden=false;$('rmsg').textContent='지웠습니다.'}
+  else if(b.dataset.rs){const r=S.real.find(x=>x.id===b.dataset.rs),inp=[...$('rlist').querySelectorAll('input[data-rw]')].find(x=>x.dataset.rw===b.dataset.rs);const v=parseFloat(inp&&inp.value);
+    if(!r||!(v>=0&&v<=1e8)){$('rmsg').textContent='받은 금액을 넣어 주세요. 낙첨이면 0을 넣으세요.';return}r.win=Math.round(v);$('rmsg').textContent='저장했습니다.'}
+  drawReal();save()});
+$('rundo').addEventListener('click',()=>{if(!realSnap)return;S.real=JSON.parse(realSnap);realSnap=null;$('rundo').hidden=true;$('rmsg').textContent='되돌렸습니다.';drawReal();save()});
 
 /* ---- 기록 백업 (복사·붙여넣기) ---- */
 let bkSnap=null;

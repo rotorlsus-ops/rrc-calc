@@ -1531,6 +1531,12 @@ h+=`<div class="msub">모양별 과거 성적표 <small>${ymd2(r.from)} ~ ${ymd2
 h+=`<p class="note" style="margin:6px 0 0">"맞은 확률"은 모양이 나온 다음 봉 시가에서 평균 흔들림(ATR)만큼 그 방향으로 먼저 간 비율이에요. "평균"은 손절 1 ATR·목표 2 ATR·${CA_H}봉 안 거래를 비용 빼고 계산한 값이에요. "추세 같을 때"는 오를 모양이면 200봉 이동평균 위, 내릴 모양이면 아래일 때만 센 거예요. <span class="mg">↑</span>는 추세를 같이 보면 확률이 3%p 넘게 올랐다는 뜻이에요. 모양 정의는 교과서대로 고정했고 데이터에 맞춰 고치지 않았어요. 판정과는 따로예요.</p><div class="msigfoot"><span class="note" style="margin:0">${new Date(R0.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} 기준 · 지금 ${fmt(px)}</span><button class="btn ghost" id="caRe">새로 받기</button></div>`;
 box.innerHTML=h}
 
+// background refresh for the 매매법 and 분석 tabs: shortly after the app opens and every 15 minutes while it stays open, so records keep growing without opening the tabs. Display only.
+const BGP={on:false,at:0};
+async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.body.classList.contains('simple')||document.hidden)return;if(SRC.busy)return;BGP.on=true;SRC.busy=true;
+try{for(const st of['dt','vb','sw','lt','sc']){try{await srCompute(st,true)}catch(e){}await sleep(300)}}finally{SRC.busy=false}
+try{msigRender();styleShow()}catch(e){}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}BGP.at=Date.now();BGP.on=false}
+
 // ---- 매매법 (trading styles) : fixed, published rules, run as-is on past candles. Separate from the indicator learning and the verdict. ----
 // Nothing here is tuned to the data: the numbers are the textbook ones, so the whole history is an out-of-sample test.
 const SR={
@@ -1932,6 +1938,7 @@ document.addEventListener('visibilitychange',()=>{try{if(!document.hidden&&S.liv
 {const b=$('jbk');if(b)b.addEventListener('click',jBackup);const pk=$('jrsPick'),f=$('jrsFile');if(pk&&f){pk.addEventListener('click',()=>f.click());f.addEventListener('change',()=>{const x=f.files&&f.files[0];if(!x)return;if(x.size>40e6){$('jbkNote').textContent='파일이 너무 커요.';return}const r=new FileReader();r.onload=()=>{$('jbkNote').textContent=jRestore(String(r.result));f.value=''};r.readAsText(x)})}}
 if($('caTf')&&$('caBox')){$('caTf').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;store.set('caTf',b.dataset.tf);caLoad(false)});$('caBox').addEventListener('click',ev=>{if(ev.target.closest('#caRe'))caLoad(true)});}if($('mSig')&&$('mPick')){$('mSig').addEventListener('click',ev=>{if(ev.target.closest('#mSigRe')){msigLoad(true);return}const v=ev.target.closest('#mDtV button');if(v){store.set('mDtV',v.dataset.v);styleShow();msigLoad(false)}});$('mPick').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||!SR[b.dataset.st])return;store.set('mSt',b.dataset.st);styleShow();msigLoad(false)});}
 try{styleShow()}catch(e){}
+setTimeout(()=>{bgPrefetch()},8000);setInterval(()=>{if(Date.now()-BGP.at>15*60000)bgPrefetch()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-BGP.at>15*60000)setTimeout(bgPrefetch,5000)});
 }
 </script>
 </body>

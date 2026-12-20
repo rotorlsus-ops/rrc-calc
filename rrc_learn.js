@@ -479,7 +479,7 @@ const HELP=`손익비 계산기 길게 학습 (페이지와 같은 계산법)
             상승장·하락장·횡보장 각각에서도 플러스여야만 통과로 쳐요. 큰 시간 단위 추세 필터 전후 비교도 보여 줘요.
             node rrc_learn.js --deep   (--tf 로 시간 단위 고르기, 기본 15m,1h,4h,1d, 결과는 rrc_learn_all.json에 합쳐 저장)
   --phone   --deep 과 같이 쓰면 15분봉은 최근 2년만 받아요 (휴대폰 메모리용)
-            --watch 는 보고 있는 코인 학습 결과가 30일 넘거나 새 전략이 나오면 저절로 --deep --phone 으로 다시 학습해요
+            --watch 는 보고 있는 코인 학습 결과가 7일 넘거나 새 전략이 나오면 저절로 --deep --phone 으로 다시 학습해요
             (--relearn-days 날수로 바꾸기, --no-relearn 이면 안 함). 통과한 조건이 없어도 꺼지지 않고 기다려요.
   --update  새 버전이 있으면 받아서 바꿔요 (--watch 는 켤 때와 2시간마다 저절로 확인하고, 새 전략이 들어 있으면 바로 다시 학습해요, 끄려면 --no-update)
   --compare 큰 시간 단위 추세 필터를 넣기 전과 후의 최근 기간 성과를 같이 보여 줘요
@@ -514,7 +514,7 @@ if(a.watch){await watchMain(a,fetchFn,hosts,wait);return}
 const fhosts=a.host?[String(a.host)]:FHOSTS;
 async function funding(sym){const f=path.join(cache,`${sym}_funding.json`);if(a.offline){return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):null}let v=null;try{v=await fetchFunding(fetchFn,sym,FUND_FROM,fhosts)}catch(e){}if(v){fs.writeFileSync(f,JSON.stringify(v));console.log(`  펀딩비 기록 ${v.length}개 받음`)}else console.log('  펀딩비 기록을 못 받아서 펀딩비 조건은 빼고 해요.');return v}
 async function candles(sym,tf,pages){const f=path.join(cache,`${sym}_${tf}_${pages}.json`);if(a.offline){if(!fs.existsSync(f))throw new Error(`저장된 캔들이 없어요: ${f}`);return JSON.parse(fs.readFileSync(f,'utf8'))}
-const k=await fetchLongWith(fetchFn,sym,tf,pages,(p,P)=>process.stdout.write(`\r  ${tf} 캔들 받는 중 ${p}/${P}   `),null,hosts);process.stdout.write('\n');fs.writeFileSync(f,JSON.stringify(k));return k}
+const k=await fetchLongWith(fetchFn,sym,tf,pages,(p,P)=>process.stdout.write(`\r  ${tf} 캔들 받는 중 ${p}/${P}   `),null,hosts);process.stdout.write('\n');fs.writeFileSync(f,JSON.stringify(k));try{const pre=`${sym}_${tf}_`,me=path.basename(f);for(const g of fs.readdirSync(cache))if(g!==me&&g.startsWith(pre)&&/^\d+\.json$/.test(g.slice(pre.length)))fs.unlinkSync(path.join(cache,g))}catch(e){}return k}
 const cmpsAll=new Map();const items=new Map(readItems(out).map(x=>[x.sym+'|'+x.tf,x]));const done=[];console.log(`계산법 ${LOGIC_ID} · ${syms.join(',')} · ${tfs.join(',')} · 수수료 ${((fee-slip/2)*100).toFixed(3)}% + 슬리피지 ${(slip*100).toFixed(2)}%`);
 let fngD;const fngAll=async()=>{if(fngD!==undefined)return fngD;const f=path.join(cache,'fng.json');if(a.offline){fngD=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):null;return fngD}fngD=await fetchFng(fetchFn,a['fng-url']?String(a['fng-url']):FNG_URL);if(fngD)fs.writeFileSync(f,JSON.stringify(fngD));else console.log('  공포·탐욕 지수를 못 받아서 그 조건은 빼고 해요.');return fngD};
 let btcD;const btcDaily=async()=>{if(btcD!==undefined)return btcD;try{btcD=await candles('BTCUSDT','1d',4)}catch(e){console.log(`  비트코인 일봉을 못 받아서 비트코인 조건은 빼고 해요: ${e.message}`);btcD=null}return btcD};
@@ -537,7 +537,7 @@ console.log(`\n저장했어요: ${path.resolve(out)}\n페이지의 "학습 결�
 function collectMake(syms,opt){const once=!!opt.once,log=opt.log||console.log,H1=36e5,FA='https://fapi.binance.com',BY='https://api.bybit.com';
 const gj=async u=>{try{const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(!r||!r.ok)return null;return await r.json()}catch(e){return null}};
 const num=v=>{const x=+v;return v!=null&&v!==''&&isFinite(x)?+x.toPrecision(8):null};const hr=t=>Math.floor(+t/H1)*H1;
-const S={};for(const sym of syms){const f=`rrc_data_${sym}.jsonl`;const have=new Set();let last=0;try{for(const ln of fs.readFileSync(f,'utf8').split('\n')){if(!ln.trim())continue;try{const o=JSON.parse(ln);if(isFinite(o.t)){have.add(o.t);if(o.t>last)last=o.t}}catch(e){}}}catch(e){}S[sym]={f,have,last,tryAt:0,liq:{},cov:{},ws:{}}}
+const S={};for(const sym of syms){const f=`rrc_data_${sym}.jsonl`;const have=new Set();let last=0;try{const keep=[],cut=Date.now()-730*864e5;let old=0;for(const ln of fs.readFileSync(f,'utf8').split('\n')){if(!ln.trim())continue;try{const o=JSON.parse(ln);if(isFinite(o.t)){if(o.t<cut){old++;continue}keep.push(ln);have.add(o.t);if(o.t>last)last=o.t}}catch(e){}}if(old){fs.writeFileSync(f+'.tmp',keep.join('\n')+(keep.length?'\n':''));fs.renameSync(f+'.tmp',f);log(`  ${f}: 2년 넘은 ${old}줄을 지웠어요 (저장 공간 아끼기).`)}}catch(e){}S[sym]={f,have,last,tryAt:0,liq:{},cov:{},ws:{}}}
 const series=async(sym,lim)=>{const M=new Map(),g=t=>{const k=hr(t);if(!M.has(k))M.set(k,{t:k});return M.get(k)};const q=`symbol=${sym}&period=1h&limit=${lim}`;
 const [kl,oi,ta,tp,gl,tk,fu,bo]=await Promise.all([gj(`${FA}/fapi/v1/klines?symbol=${sym}&interval=1h&limit=${lim}`),gj(`${FA}/futures/data/openInterestHist?${q}`),gj(`${FA}/futures/data/topLongShortAccountRatio?${q}`),gj(`${FA}/futures/data/topLongShortPositionRatio?${q}`),gj(`${FA}/futures/data/globalLongShortAccountRatio?${q}`),gj(`${FA}/futures/data/takerlongshortRatio?${q}`),gj(`${FA}/fapi/v1/fundingRate?symbol=${sym}&limit=${Math.min(1000,Math.ceil(lim/8)+2)}`),gj(`${BY}/v5/market/open-interest?category=linear&symbol=${sym}&intervalTime=1h&limit=${Math.min(200,lim)}`)]);
 if(Array.isArray(kl))for(const x of kl){if(!Array.isArray(x))continue;const o=g(x[0]);o.o=num(x[1]);o.h=num(x[2]);o.l=num(x[3]);o.px=num(x[4]);o.vol=num(x[7])}
@@ -574,7 +574,7 @@ const push=async(title,message,priority=4,tags=[])=>{for(let t=0;t<3;t++){try{co
 const tz=a.tz?String(a.tz):(Intl.DateTimeFormat().resolvedOptions().timeZone==='UTC'&&!process.env.TZ?'Asia/Taipei':undefined);const hm=()=>new Date().toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit',timeZone:tz});const tfm=t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:tz});
 console.log(`\n휴대폰 알림 이름: ${topic}\n휴대폰 ntfy 앱에서 + 를 누르고 이 이름을 그대로 넣어 구독하세요. (이 이름을 아는 사람은 알림을 볼 수 있으니 남에게 알려 주지 마세요.)`);
 if(a.test){const ok=await push('손익비 계산기 알림 시험','이 알림이 보이면 연결된 거예요.',3,['white_check_mark']);console.log(ok?'시험 알림을 보냈어요. 휴대폰에 왔는지 보세요.':'');return}
-const rlDays=a['no-relearn']?0:(a['relearn-days']!=null&&isFinite(+a['relearn-days'])?+a['relearn-days']:30);const rlOn=rlDays>0&&!a.once&&!a.offline&&!a.in;
+const rlDays=a['no-relearn']?0:(a['relearn-days']!=null&&isFinite(+a['relearn-days'])?+a['relearn-days']:7);const rlOn=rlDays>0&&!a.once&&!a.offline&&!a.in;
 const only=a.sym===true||String(a.sym||'').toLowerCase()==='all'?null:String(a.sym||'BTC').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean).map(x=>/USDT$/.test(x)?x:x+'USDT');
 const WS=only||['BTCUSDT'],wsN=WS.map(x=>x.replace(/USDT$/,'')).join('·');
 const newer=its=>its.filter(x=>WS.includes(x.sym)).some(x=>(x.sv||1)<STRAT_V);const stale=its=>{const b=its.filter(x=>WS.includes(x.sym));return WS.some(w=>!b.some(x=>x.sym===w))||newer(its)||Date.now()-Math.max(...b.map(x=>x.at||0))>rlDays*864e5};const why0=its=>!its.length?'학습 결과가 없어서':newer(its)?'새 전략(펀딩비·시간대·변동성·절반 익절)이 추가돼서':`학습한 지 ${rlDays}일이 지나서`;

@@ -415,7 +415,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-24";
+const APPV="2026-12-20-25";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -462,6 +462,8 @@ const clean=st=>{
   o.unit=Math.min(100000,Math.max(100,parseInt(o.unit)||1000));
   o.djr=Array.isArray(o.djr)?o.djr.filter(e=>e&&typeof e==='object'&&typeof e.i==='string'&&Array.isArray(e.p)&&e.p.length===3).map(e=>({i:e.i.slice(0,50),l:String(e.l||'').slice(0,20),sp:SP[e.sp]?e.sp:'soccer',t:String(e.t||'').slice(0,25),h:String(e.h||'').slice(0,30),a:String(e.a||'').slice(0,30),p:e.p.map(x=>+x||0),r:Array.isArray(e.r)&&e.r.length===2?[+e.r[0],+e.r[1]]:null})).slice(-3000):[];
   o.real=Array.isArray(o.real)?o.real.filter(r=>r&&typeof r==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.d||''))).map(r=>({id:String(r.id||'r'+Math.random()).slice(0,40),d:String(r.d),memo:String(r.memo||'').slice(0,40),cost:Math.min(1e7,Math.max(0,Math.round(+r.cost||0))),win:r.win===''||r.win==null||!isFinite(+r.win)?'':Math.min(1e8,Math.max(0,Math.round(+r.win)))})).slice(-2000):[];
+  {const T={};if(o.dtune&&typeof o.dtune==='object')for(const [k,v] of Object.entries(o.dtune).slice(0,12)){if(!v||typeof v!=='object')continue;const f=x=>isFinite(+x)?+x:0;
+    T[String(k).slice(0,20)]={day:String(v.day||'').slice(0,10),ok:v.ok===true,sd:f(v.sd),K:f(v.K),k:f(v.k),rec:[0,6,10].includes(+v.rec)?+v.rec:0,n:f(v.n),nt:f(v.nt),h0:f(v.h0),h1:f(v.h1),d0:{sd:f(v.d0&&v.d0.sd),K:f(v.d0&&v.d0.K),k:f(v.d0&&v.d0.k)},few:v.few===true}}o.dtune=T}
   o.t=+o.t||0;
   return o};
 try{const s=JSON.parse(localStorage.getItem('toto-calc3')||'null');if(s)S=clean(s)}catch(e){}
@@ -507,8 +509,10 @@ function dist(sp,sport,lH,lA){
   }
   const t=pH+pD+pA;return {p:[pH/t,pD/t,pA/t],mat,ov,line,bt,top};
 }
+var SPX=null;
+function spOf(m){const b=SP[m.sport]||SP.soccer,t=S.dtune&&m&&isDom(m)&&S.dtune[m.lg];return t&&t.ok?{...b,sd:b.sd?t.sd:b.sd,K:t.K,k:t.k}:b}
 function calc(m){
-  const sp=SP[m.sport]||SP.soccer,n=k=>{const x=parseFloat(m[k]);return isFinite(x)?x:0};
+  const sp=SPX||spOf(m),n=k=>{const x=parseFloat(m[k]);return isFinite(x)?x:0};
   const lh=Math.max(n('lh'),0.1),la=Math.max(n('la'),0.1),gp=Math.max(n('gp'),1);
   const shr=(x,avg)=>(x*gp+sp.K*avg)/(gp+sp.K);
   const bH=(shr(n('hgf'),lh)/lh)*(shr(n('aga'),lh)/lh)*lh,bA=(shr(n('agf'),la)/la)*(shr(n('hga'),la)/la)*la;
@@ -804,14 +808,14 @@ function jRows(){if(!JR)return [];const L=(JR[JK]||[]).filter(e=>e&&Array.isArra
   return L.filter(e=>!lg||e.l===lg).map(e=>{const R=calc(jMatch(e)),p=argmax(R.fin),mp=argmax(R.mkt),evs=R.ev,vi=argmax(evs),r=Array.isArray(e.r)?e.r:null,res=r?(r[0]>r[1]?0:r[0]===r[1]?1:2):null;
     return {e,R,p,mp,vi:evs[vi]>0?vi:-1,res}})}
 var DPAST=null;
-function djPred(sport,st){const sp=SP[sport];const m={id:'d',sport,oh:'',od:'',oa:'',ph:'',pd:'',pa:'',hgf:sp.lh,hga:sp.la,agf:sp.la,aga:sp.lh,lh:sp.lh,la:sp.la,gp:10,hform:'',aform:'',hinj:0,ainj:0,hcond:0,acond:0,hw:0,hd:0,hl:0,wm:20,hsc:'',asc:''};
+function djPred(sport,st,lg){const sp=SP[sport];const m={id:'d',sport,lg:lg||'',src:'naver',oh:'',od:'',oa:'',ph:'',pd:'',pa:'',hgf:sp.lh,hga:sp.la,agf:sp.la,aga:sp.lh,lh:sp.lh,la:sp.la,gp:10,hform:'',aform:'',hinj:0,ainj:0,hcond:0,acond:0,hw:0,hd:0,hl:0,wm:20,hsc:'',asc:''};
   Object.assign(m,st);return calc(m).fin.map(x=>Math.round(x*1000)/1000)}
 function drawDomJournal(){const L=(JK==='dlive'?(S.djr||[]):(DPAST||[]));const lg=$('jlg').value;
   const lgs=[...new Set(L.map(e=>e.l).filter(Boolean))].sort();$('jlg').innerHTML='<option value="">전체 리그</option>'+lgs.map(l=>`<option ${l===lg?'selected':''}>${esc(l)}</option>`).join('');
   document.querySelectorAll('#jr [data-j]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.j===JK)));
   const rows=L.filter(e=>!lg||e.l===lg).map(e=>{const pk=argmax(e.p),r=e.r,res=r?(r[0]>r[1]?0:r[0]===r[1]?1:2):null;return {e,pk,res}});
   const D=rows.filter(x=>x.res!=null),n=D.length,hit=D.filter(x=>x.pk===x.res).length,home=D.filter(x=>x.res===0).length,wait=rows.length-n;
-  $('jnote').textContent=!window.TotoNative?'국내 일지는 새 앱(v2)에서 앱을 켤 때 쌓입니다.':JK==='dlive'?`앱을 켤 때마다 국내 경기의 경기 전 예측(기록만, 배당 없음)을 저장하고 끝나면 결과를 붙입니다. 앱을 하루 한 번은 켜야 빠짐없이 쌓입니다.${wait?` 결과 기다리는 경기 ${wait}개.`:''}`:`이번 시즌 국내 경기를 그 경기 전 기록만으로 다시 예측한 결과입니다(앱을 켤 때 네이버에서 받은 최근 120일). 배당 기록이 없어 손익은 없고 적중률만 봅니다.${DPAST?'':' 앱을 켜고 국내 경기를 받으면 나옵니다.'}`;
+  $('jnote').textContent=!window.TotoNative?'국내 일지는 새 앱(v2)에서 앱을 켤 때 쌓입니다.':JK==='dlive'?`앱을 켤 때마다 국내 경기의 경기 전 예측(기록만, 배당 없음)을 저장하고 끝나면 결과를 붙입니다. 앱을 하루 한 번은 켜야 빠짐없이 쌓입니다.${wait?` 결과 기다리는 경기 ${wait}개.`:''}`:`이번 시즌 국내 경기를 그 경기 전 기록만으로 다시 예측한 결과입니다(앱을 켤 때 네이버에서 받은 최근 120일). 배당 기록이 없어 손익은 없고 적중률만 봅니다.${DPAST?'':' 앱을 켜고 국내 경기를 받으면 나옵니다.'}${tuneText()}`;
   $('jsum').innerHTML=n?[['경기 수',n+'경기',n<50?'50경기부터 의미 있음':'비교 가능한 표본'],['예측 적중률',pc(hit/n),'기록으로 본 높은 확률 쪽',hit/n>=home/n?'good':''],['비교: 늘 홈 승',pc(home/n),'아무 생각 없이 홈만 골랐을 때'],['모의 손익','–','배당 기록이 없어 계산 안 함']]
     .map(b=>`<div class="${b[3]||''}"><span>${b[0]}</span><b>${b[1]}</b><span>${b[2]}</span></div>`).join(''):'<div class="empty" style="border-top:1px dashed var(--line)">아직 결과가 나온 경기가 없습니다.</div>';
   const lab=['승','무','패'],show=rows.slice().reverse().slice(0,JN);
@@ -997,19 +1001,41 @@ const DOM=[[[['basketball','kbl'],['kbasketball','kbl'],['basketball','KBL']],'b
   [[['kbaseball','kbo']],'baseball','KBO'],[[['kfootball','kleague']],'soccer','K리그1'],[[['kfootball','kleague2']],'soccer','K리그2']];
 const nList=j=>{const L=(j&&j.result&&(j.result.games||j.result.gameList))||(j&&j.games)||[];return Array.isArray(L)?L:[]};
 const kst=s=>{const t=new Date(String(s).replace(' ','T')+(/[+Z]/.test(String(s).slice(10))?'':'+09:00'));return isNaN(t.getTime())?null:t};
-function domStats(G,hn,an,draw){const D=G.filter(g=>g.fin);if(D.length<10)return null;
+function domStats(G,hn,an,draw,rec){const D=G.filter(g=>g.fin);if(D.length<10)return null;
   const lh=D.reduce((a,g)=>a+g.hs,0)/D.length,la=D.reduce((a,g)=>a+g.as,0)/D.length;
-  const H=D.filter(g=>g.h===hn),A=D.filter(g=>g.a===an);if(H.length<2||A.length<2||!(lh>0&&la>0))return null;
+  let H=D.filter(g=>g.h===hn),A=D.filter(g=>g.a===an);if(rec){H=H.slice(-rec);A=A.slice(-rec)}if(H.length<2||A.length<2||!(lh>0&&la>0))return null;
   const av=(L,f)=>Math.round(L.reduce((a,g)=>a+f(g),0)/L.length*100)/100;
   const form=t=>D.filter(g=>g.h===t||g.a===t).slice(-5).map(g=>{const f=g.h===t?g.hs:g.as,a=g.h===t?g.as:g.hs;return f>a?'W':f===a?'D':'L'}).join('');
   let hw=0,hd=0,hl=0;D.filter(g=>(g.h===hn&&g.a===an)||(g.h===an&&g.a===hn)).forEach(g=>{const f=g.h===hn?g.hs:g.as,a=g.h===hn?g.as:g.hs;if(f>a)hw++;else if(f===a)hd++;else hl++});
   return {hgf:av(H,g=>g.hs),hga:av(H,g=>g.as),agf:av(A,g=>g.as),aga:av(A,g=>g.hs),lh:Math.round(lh*100)/100,la:Math.round(la*100)/100,gp:Math.min(60,Math.min(H.length,A.length)),hform:form(hn),aform:form(an),hw,hd,hl}}
+/* 리그별 계산 숫자 자동 맞추기: 앞 70% 경기로 고르고 뒤 30% 경기에서 기본값보다 나을 때만 씀 */
+function tuneLeague(GG,sport,lg){const b=SP[sport],day=kstDT(new Date()).date;
+  const recs=[0,10,6],ST={};recs.forEach(r=>{ST[r]=[]});
+  GG.forEach((g,i)=>{if(!g.fin)return;const prev=GG.filter(x=>x.d<g.d);const s0=domStats(prev,g.h,g.a,b.draw,0);if(!s0)return;
+    const res=g.hs>g.as?0:g.hs===g.as?1:2;recs.forEach(r=>ST[r].push({st:r?domStats(prev,g.h,g.a,b.draw,r):s0,res}))});
+  const N=ST[0].length,cut=Math.floor(N*0.7),d0={sd:b.sd||0,K:b.K,k:b.k};
+  const out={day,ok:false,sd:d0.sd,K:d0.K,k:d0.k,rec:0,n:N,nt:N-cut,h0:0,h1:0,d0,few:N<60};
+  if(N<60)return out;
+  const ev=(c,lo,hi)=>{SPX={...b,sd:b.sd?c.sd:b.sd,K:c.K,k:c.k};let ll=0,h=0;try{for(let i=lo;i<hi;i++){const x=ST[c.rec][i];if(!x.st){ll+=1.2;continue}
+      const p=djPred(sport,x.st,lg),q=Math.max(1e-4,p[x.res]||0);ll-=Math.log(q);if(argmax(p)===x.res)h++}}finally{SPX=null}return {ll:ll/(hi-lo),h:h/(hi-lo)}};
+  const sds=sport==='basketball'?[8,10,12,14,16,18]:sport==='volleyball'?[0.8,1,1.2,1.5,1.8,2.2]:[0],Ks=[1,3,6,10],ks=[0,b.k,b.k*2];
+  let best=null;for(const sd of sds)for(const K of Ks)for(const k of ks)for(const rec of recs){const c={sd:sd||d0.sd,K,k,rec},r=ev(c,0,cut);if(!best||r.ll<best.r.ll)best={c,r}}
+  const def={...d0,rec:0},t0=ev(def,cut,N),t1=ev(best.c,cut,N);out.h0=t0.h;out.h1=t1.h;
+  if(t1.ll<t0.ll-0.002&&t1.h>=t0.h){Object.assign(out,best.c);out.ok=true}
+  return out}
+function tuneText(){const T=S.dtune||{},L=Object.entries(T);if(!L.length)return '';
+  const kn=(k,b)=>k===0?'안 씀':k>b?'2배':'보통';
+  return ' 리그별 자동 맞추기(뒤 30% 경기로 확인): '+L.map(([lg,t])=>{const sp=SP[(DOM.find(d=>d[2]===lg)||[])[1]]||SP.soccer;
+    if(t.few)return `${lg} 경기 부족(${t.n}경기)`;
+    if(!t.ok)return `${lg} 기본값 유지(뒤 ${t.nt}경기 적중 ${pc(t.h0,0)}, 바꿔도 나아지지 않음)`;
+    const ch=[];if(t.sd&&t.sd!==t.d0.sd)ch.push(`점수차 폭 ${t.d0.sd}→${t.sd}`);if(t.K!==t.d0.K)ch.push(`평균 쪽 당김 ${t.d0.K}→${t.K}`);if(t.k!==t.d0.k)ch.push(`최근 폼 반영 ${kn(t.k,t.d0.k)}`);if(t.rec)ch.push(`팀 기록은 최근 ${t.rec}경기만`);
+    return `${lg} 바꿈(${ch.join(', ')||'같음'}) · 뒤 ${t.nt}경기 적중 ${pc(t.h0,0)}→${pc(t.h1,0)}`}).join(' / ')+'.'}
 let domBusy=false;
 async function loadDomestic(apply){
   if(!window.TotoNative||domBusy)return;domBusy=true;const info=$('dominfo');info.hidden=false;info.textContent='국내 경기 불러오는 중…';
   try{const now=Date.now(),day=864e5,chunks=[];for(let k=-120;k<8;k+=30)chunks.push([ds(new Date(now+k*day)),ds(new Date(now+Math.min(k+29,7)*day))]);
     let add=0,res=0,rec=0,newc=0,ok=0,first=null,ng=0,g1=null;const dbg=[];
-    const sum=[],dpast=[];let djc=0;
+    const sum=[],dpast=[];let djc=0,tuned=0;
     for(const [cands,sport,lg] of DOM){const G=[];let up=null,cat=null;
       for(const [u0,c0] of cands){const r=await nGet(`https://api-gw.sports.naver.com/schedule/games?fields=basic&upperCategoryId=${u0}&categoryId=${c0}&fromDate=${ds(new Date(now-60*day))}&toDate=${ds(new Date(now+7*day))}&size=500`);
         let j=null;try{j=JSON.parse(r.body)}catch(e){}if(r.code===200&&j)ok++;if(nList(j).length){up=u0;cat=c0;break}
@@ -1023,21 +1049,23 @@ async function loadDomestic(apply){
           const hs=parseInt(g.homeTeamScore),as=parseInt(g.awayTeamScore),fin=/RESULT|END/i.test(g.statusCode||'')||/종료/.test(g.statusInfo||'');
           G.push({id:'nv-'+String(g.gameId||(cat+d.getTime()+hn)).slice(0,50),d,h:hn,a:an,hs,as,fin:fin&&hs>=0&&as>=0})}}
       const seen=new Set();const GG=G.filter(g=>!seen.has(g.id)&&seen.add(g.id)).sort((a,b)=>a.d-b.d);sum.push(`${lg} ${GG.length}`);
+      if(!S.dtune)S.dtune={};if(!S.dtune[lg]||S.dtune[lg].day!==kstDT(new Date()).date){try{S.dtune[lg]=tuneLeague(GG,sport,lg);tuned++}catch(e){}}
+      const RC=S.dtune[lg]&&S.dtune[lg].ok?S.dtune[lg].rec:0;
       // 국내 모의 일지: 재현(이번 받은 기간) + 실시간(경기 전 예측 저장, 끝나면 결과)
       if(!S.djr)S.djr=[];const DJ=new Map(S.djr.map(e=>[e.i,e]));
-      for(const g of GG){const st=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,SP[sport].draw);
-        if(g.fin){if(st)dpast.push({i:g.id,l:lg,sp:sport,t:g.d.toISOString(),h:g.h,a:g.a,p:djPred(sport,st),r:[g.hs,g.as]});const e=DJ.get(g.id);if(e&&!e.r){e.r=[g.hs,g.as];djc++}continue}
+      for(const g of GG){const st=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,SP[sport].draw,RC);
+        if(g.fin){if(st)dpast.push({i:g.id,l:lg,sp:sport,t:g.d.toISOString(),h:g.h,a:g.a,p:djPred(sport,st,lg),r:[g.hs,g.as]});const e=DJ.get(g.id);if(e&&!e.r){e.r=[g.hs,g.as];djc++}continue}
         if(g.d.getTime()<=now||g.d.getTime()>now+7.5*day||!st)continue;
-        const e=DJ.get(g.id),p=djPred(sport,st);if(e){if(!e.r){e.p=p;e.t=g.d.toISOString()}}else{const ne={i:g.id,l:lg,sp:sport,t:g.d.toISOString(),h:g.h,a:g.a,p,r:null};S.djr.push(ne);DJ.set(g.id,ne)}djc++}
+        const e=DJ.get(g.id),p=djPred(sport,st,lg);if(e){if(!e.r){e.p=p;e.t=g.d.toISOString()}}else{const ne={i:g.id,l:lg,sp:sport,t:g.d.toISOString(),h:g.h,a:g.a,p,r:null};S.djr.push(ne);DJ.set(g.id,ne)}djc++}
       for(const g of GG){const {date,time}=kstDT(g.d);
         const ex=S.matches.find(m=>m.fid===g.id)||S.matches.find(m=>m.sport===sport&&m.date===date&&sameTeam(m.hn,g.h)&&sameTeam(m.an2,g.a));
         if(ex&&ex.src==='naver'&&!done(ex)){ex.date=date;ex.time=time}
-        if(g.fin&&!ex&&apply&&date>=DAYS[0]&&DAYS.includes(date)){const sp=SP[sport],st0=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,sp.draw);
+        if(g.fin&&!ex&&apply&&date>=DAYS[0]&&DAYS.includes(date)){const sp=SP[sport],st0=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,sp.draw,RC);
           const m=mk(sport,0,[time,lg,g.h,g.a,'',null,'',sp.lh,sp.la,sp.la,sp.lh,'','',0,0,0,0,0,0,0,0,0]);m.date=date;m.gp=10;m.src='naver';m.fid=g.id;m.wm=20;
           if(st0){Object.assign(m,st0);m.auto=true}else{m.raw=true;m.wm=0}m.hsc=String(g.hs);m.asc=String(g.as);m.late=true;S.matches.push(m);add++;continue}
         if(g.fin){if(ex&&!done(ex)){if(!ex.fid)ex.fid=g.id;if(!ex.pred){const R=calc(ex),r4=a=>a.map(x=>Math.round(x*1e4)/1e4);ex.pred={fin:r4(R.fin),mkt:r4(R.mkt),mod:r4(R.mod),o:R.o.slice()}}ex.hsc=String(g.hs);ex.asc=String(g.as);ex.autoRes=true;res++}continue}
         if(g.d.getTime()<now-3*36e5||g.d.getTime()>now+7.5*day)continue;
-        const st=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,SP[sport].draw);
+        const st=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,SP[sport].draw,RC);
         if(ex){if(!ex.fid)ex.fid=g.id;if(st&&!done(ex)&&(ex.raw||ex.auto||ex.src==='naver')){Object.assign(ex,st);if(ex.raw){ex.raw=false;ex.wm=20}ex.auto=true;rec++}continue}
         if(!apply){newc++;continue}
         if(S.matches.length>=3000)break;const sp=SP[sport];
@@ -1046,7 +1074,7 @@ async function loadDomestic(apply){
         S.matches.push(m);add++;first=first||m}}
     if(apply&&first&&!S.matches.some(m=>m.sport===S.sport&&m.date===S.date)){S.sport=first.sport;if(DAYS.includes(first.date))S.date=first.date}
     if(dpast.length){DPAST=dpast.sort((a,b)=>a.t.localeCompare(b.t))}if(S.djr.length>3000)S.djr=S.djr.slice(-3000);
-    if(add||res||rec){if(!cur())pickFirst();else fill(cur());all();save()}else if(djc)save();
+    if(add||res||rec||tuned){if(!cur())pickFirst();else fill(cur());all();save()}else if(djc)save();
     if(JK==='dlive'||JK==='dpast')drawJournal();
     info.textContent=`(받은 경기: ${sum.join(' · ')}) `+(dbg.length&&/KBL 0/.test(sum[0]||'')?'확인용 '+dbg.join(' | ')+' — ':'')+(!ok?'국내 경기를 받지 못했습니다(네이버 스포츠 연결 안 됨). 베트맨 붙여넣기로 넣어 주세요.':`국내 경기(네이버 스포츠): ${apply?`${add}경기 추가`:`새 경기 ${newc}개`}${res?`, 결과 ${res}경기 자동 입력`:''}${rec?`, ${rec}경기 팀 기록 채움`:''}. 배당은 베트맨 목록을 붙여넣으면 같은 경기에 들어갑니다. 국내 경기는 위 "국내" 칸에서 봅니다.`);
   }catch(e){info.textContent='국내 경기를 불러오지 못했습니다.'}

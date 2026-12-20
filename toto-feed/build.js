@@ -34,6 +34,8 @@ const parseDate = (ds, ts) => {
 const seasonStart = d => (d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1);
 const code = y => String(y % 100).padStart(2, '0') + String((y + 1) % 100).padStart(2, '0');
 const r2 = x => Math.round(x * 100) / 100;
+// 한 시즌에 같은 홈·원정 경기는 한 번뿐이라 이것으로 경기를 구별
+const fid = (dv, y, h, a) => `fd-${dv}-${code(y)}-${h}-${a}`.replace(/\s+/g, '_').slice(0, 60);
 
 function stats(games, prev, hn, an) {
   const done = games.filter(g => g.FTHG !== '' && g.FTAG !== '' && num(g.FTHG) != null && num(g.FTAG) != null)
@@ -57,22 +59,28 @@ const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != n
   .map(g => ({d: parseDate(g.Date, g.Time), h: g.HomeTeam, a: g.AwayTeam, hg: +g.FTHG, ag: +g.FTAG})).filter(g => g.d);
 
 (async () => {
-  const now = new Date(), out = {updated: now.toISOString(), source: 'football-data.co.uk', items: [], note: ''};
+  const now = new Date(), out = {updated: now.toISOString(), source: 'football-data.co.uk', items: [], results: [], note: ''};
   try {
     const fx = csv(await get(BASE + 'fixtures.csv'));
     out.header = Object.keys(fx[0] || {}).join(',');
     const lim = now.getTime() + 7.5 * 864e5, start = seasonStart(now);
     const want = fx.filter(r => LG[r.Div]).map(r => ({r, d: parseDate(r.Date, r.Time)}))
       .filter(x => x.d && x.d.getTime() > now.getTime() - 3 * 36e5 && x.d.getTime() < lim);
-    const divs = [...new Set(want.map(x => x.r.Div))], cur = {}, prev = {};
-    for (const dv of divs) {
-      try { cur[dv] = csv(await get(`${BASE}mmz4281/${code(start)}/${dv}.csv`)); } catch (e) { cur[dv] = []; out.note += dv + ' 시즌 파일 없음. '; }
-      try { prev[dv] = toGames(csv(await get(`${BASE}mmz4281/${code(start - 1)}/${dv}.csv`))); } catch (e) { prev[dv] = []; }
+    const divs = new Set(want.map(x => x.r.Div)), cur = {}, prev = {};
+    for (const dv of Object.keys(LG)) {
+      try { cur[dv] = csv(await get(`${BASE}mmz4281/${code(start)}/${dv}.csv`)); } catch (e) { cur[dv] = []; if (divs.has(dv)) out.note += dv + ' 시즌 파일 없음. '; }
+      if (divs.has(dv)) { try { prev[dv] = toGames(csv(await get(`${BASE}mmz4281/${code(start - 1)}/${dv}.csv`))); } catch (e) { prev[dv] = []; } }
+      // 지난 10일 끝난 경기 점수 (앱이 불러온 경기 결과를 자동으로 채움)
+      for (const g of cur[dv]) {
+        const d = parseDate(g.Date, g.Time), hg = num(g.FTHG), ag = num(g.FTAG);
+        if (!d || hg == null || ag == null || d.getTime() < now.getTime() - 10 * 864e5) continue;
+        out.results.push({id: fid(dv, start, g.HomeTeam, g.AwayTeam), hsc: hg, asc: ag});
+      }
     }
     for (const {r, d} of want) {
       const oh = odd(r.AvgH) || odd(r.B365H), od = odd(r.AvgD) || odd(r.B365D), oa = odd(r.AvgA) || odd(r.B365A);
       if (!oh || !od || !oa) continue;
-      const it = {id: `fd-${r.Div}-${r.Date}-${r.HomeTeam}-${r.AwayTeam}`.replace(/\s+/g, '_').slice(0, 60), sport: 'soccer', lg: LG[r.Div], t: d.toISOString(),
+      const it = {id: fid(r.Div, start, r.HomeTeam, r.AwayTeam), sport: 'soccer', lg: LG[r.Div], t: d.toISOString(),
         hn: r.HomeTeam.slice(0, 30), an2: r.AwayTeam.slice(0, 30), oh, od, oa};
       // 가장 정확한 배당: 피나클(PS) → 베트페어 거래소(BFE) 순서
       for (const [k, name] of [['PS', '피나클'], ['BFE', '베트페어 거래소']]) {
@@ -86,6 +94,6 @@ const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != n
     out.items.sort((a, b) => a.t.localeCompare(b.t));
   } catch (e) { out.error = String(e && e.message || e).slice(0, 200); }
   fs.writeFileSync(OUT, JSON.stringify(out));
-  console.log('items', out.items.length, 'withSharp', out.items.filter(x => x.ph).length, 'withStats', out.items.filter(x => x.st).length, out.error || '', out.note);
+  console.log('results', out.results.length, 'items', out.items.length, 'withSharp', out.items.filter(x => x.ph).length, 'withStats', out.items.filter(x => x.st).length, out.error || '', out.note);
   if (out.error && !out.items.length) process.exitCode = 1;
 })();

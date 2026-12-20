@@ -15,12 +15,12 @@ jobs:
         with:
           node-version: "20"
       - name: Build feed
-        run: node toto-feed/build.js toto/feed.json
+        run: node toto-feed/build.js toto/feed.json toto/journal.json
       - name: Commit feed
         run: |
           git config user.name "toto-feed bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add toto/feed.json
+          git add toto/feed.json toto/journal.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "토토 계산기: 경기·배당 자동 수집"
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0; sleep 5; done

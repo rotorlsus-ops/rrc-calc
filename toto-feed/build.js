@@ -3,6 +3,7 @@
 'use strict';
 const fs = require('fs');
 const OUT = process.argv[2] || 'toto/feed.json';
+const JOUT = process.argv[3] || 'toto/journal.json';
 const BASE = 'https://www.football-data.co.uk/';
 const LG = {E0:'EPL',E1:'챔피언십',E2:'잉글랜드 리그1',E3:'잉글랜드 리그2',SC0:'스코틀랜드',SC1:'스코틀랜드 2부',
   D1:'분데스리가',D2:'분데스리가2',I1:'세리에A',I2:'세리에B',SP1:'라리가',SP2:'라리가2',F1:'리그1',F2:'리그2',
@@ -37,10 +38,10 @@ const r2 = x => Math.round(x * 100) / 100;
 // 한 시즌에 같은 홈·원정 경기는 한 번뿐이라 이것으로 경기를 구별
 const fid = (dv, y, h, a) => `fd-${dv}-${code(y)}-${h}-${a}`.replace(/\s+/g, '_').slice(0, 60);
 
-function stats(games, prev, hn, an) {
+function stats(games, prev, hn, an, before) {
   const done = games.filter(g => g.FTHG !== '' && g.FTAG !== '' && num(g.FTHG) != null && num(g.FTAG) != null)
     .map(g => ({d: parseDate(g.Date, g.Time), h: g.HomeTeam, a: g.AwayTeam, hg: +g.FTHG, ag: +g.FTAG}))
-    .filter(g => g.d).sort((a, b) => a.d - b.d);
+    .filter(g => g.d && (!before || g.d.getTime() < before.getTime() - 36e5)).sort((a, b) => a.d - b.d);
   if (done.length < 20) return null;
   const lh = done.reduce((s, g) => s + g.hg, 0) / done.length, la = done.reduce((s, g) => s + g.ag, 0) / done.length;
   const H = done.filter(g => g.h === hn), A = done.filter(g => g.a === an);
@@ -48,7 +49,7 @@ function stats(games, prev, hn, an) {
   const avg = (L, f) => L.reduce((s, g) => s + f(g), 0) / L.length;
   const form = t => done.filter(g => g.h === t || g.a === t).slice(-5).map(g => {
     const gf = g.h === t ? g.hg : g.ag, ga = g.h === t ? g.ag : g.hg; return gf > ga ? 'W' : gf === ga ? 'D' : 'L'; }).join('');
-  const all = prev.concat(done);
+  const all = prev.filter(g => !before || g.d < before).concat(done);
   let hw = 0, hd = 0, hl = 0;
   all.filter(g => (g.h === hn && g.a === an) || (g.h === an && g.a === hn)).forEach(g => {
     const gf = g.h === hn ? g.hg : g.ag, ga = g.h === hn ? g.ag : g.hg; if (gf > ga) hw++; else if (gf === ga) hd++; else hl++; });
@@ -69,7 +70,7 @@ const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != n
     const divs = new Set(want.map(x => x.r.Div)), cur = {}, prev = {};
     for (const dv of Object.keys(LG)) {
       try { cur[dv] = csv(await get(`${BASE}mmz4281/${code(start)}/${dv}.csv`)); } catch (e) { cur[dv] = []; if (divs.has(dv)) out.note += dv + ' 시즌 파일 없음. '; }
-      if (divs.has(dv)) { try { prev[dv] = toGames(csv(await get(`${BASE}mmz4281/${code(start - 1)}/${dv}.csv`))); } catch (e) { prev[dv] = []; } }
+      try { prev[dv] = toGames(csv(await get(`${BASE}mmz4281/${code(start - 1)}/${dv}.csv`))); } catch (e) { prev[dv] = []; }
       // 지난 10일 끝난 경기 점수 (앱이 불러온 경기 결과를 자동으로 채움)
       for (const g of cur[dv]) {
         const d = parseDate(g.Date, g.Time), hg = num(g.FTHG), ag = num(g.FTAG);
@@ -92,6 +93,36 @@ const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != n
       out.items.push(it);
     }
     out.items.sort((a, b) => a.t.localeCompare(b.t));
+    // ---- 자동 모의 일지 ----
+    const J = {updated: now.toISOString(), past: [], live: []};
+    const trip = (r, ks) => { for (const k of ks) { const a = odd(r[k + 'H']), b = odd(r[k + 'D']), c = odd(r[k + 'A']); if (a && b && c) return [a, b, c]; } return null; };
+    // 1) 이번 시즌 지난 경기 재현: 그 경기 전 기록 + 마감 배당
+    for (const dv of Object.keys(LG)) for (const g of cur[dv] || []) {
+      const d = parseDate(g.Date, g.Time), hg = num(g.FTHG), ag = num(g.FTAG);
+      if (!d || hg == null || ag == null) continue;
+      const st = stats(cur[dv], prev[dv] || [], g.HomeTeam, g.AwayTeam, d); if (!st) continue;
+      const o = trip(g, ['AvgC', 'B365C', 'Avg', 'B365']); if (!o) continue;
+      const e = {l: LG[dv], t: d.toISOString().slice(0, 16), h: g.HomeTeam, a: g.AwayTeam, o, st, r: [hg, ag]};
+      const sh = trip(g, ['BFEC', 'PSC', 'BFE', 'PS']); if (sh) e.s = sh;
+      J.past.push(e);
+    }
+    J.past.sort((a, b) => a.t.localeCompare(b.t)); J.past = J.past.slice(-3000);
+    // 2) 실시간 기록: 경기 전에 저장한 값을 그대로 두고, 끝나면 점수만 붙임
+    let old = [];
+    try { old = JSON.parse(fs.readFileSync(JOUT, 'utf8')).live || []; } catch (e) {}
+    const L = new Map(old.filter(e => e && e.i).map(e => [e.i, e]));
+    for (const it of out.items) {
+      if (new Date(it.t).getTime() <= now.getTime()) continue;
+      const ex = L.get(it.i || it.id); if (ex && ex.r) continue;
+      const e = {i: it.id, l: it.lg, t: it.t, h: it.hn, a: it.an2, o: [it.oh, it.od, it.oa], saved: now.toISOString()};
+      if (it.ph) e.s = [it.ph, it.pd, it.pa]; if (it.st) e.st = it.st;
+      L.set(it.id, e);
+    }
+    const R = new Map(out.results.map(x => [x.id, x]));
+    for (const e of L.values()) if (!e.r && R.has(e.i)) e.r = [R.get(e.i).hsc, R.get(e.i).asc];
+    J.live = [...L.values()].sort((a, b) => a.t.localeCompare(b.t)).slice(-5000);
+    fs.writeFileSync(JOUT, JSON.stringify(J));
+    console.log('journal past', J.past.length, 'live', J.live.length, 'live done', J.live.filter(e => e.r).length);
   } catch (e) { out.error = String(e && e.message || e).slice(0, 200); }
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log('results', out.results.length, 'items', out.items.length, 'withSharp', out.items.filter(x => x.ph).length, 'withStats', out.items.filter(x => x.st).length, out.error || '', out.note);

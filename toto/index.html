@@ -55,7 +55,8 @@ a{color:inherit}
 .mrow.f0{border-left:7px solid var(--h)}.mrow.f1{border-left:7px solid var(--d)}.mrow.f2{border-left:7px solid var(--a)}
 .mrow .od span{font-weight:600}
 .mrow .mt .ph.fav{background:var(--h)}.mrow .mt .pa.fav{background:var(--a)}.mrow .mt .pd.fav{background:var(--d)}
-.stb{font-size:12px;padding:1px 6px;border-radius:5px;border:1px solid #2ecc71;color:#2ecc71;white-space:nowrap}
+.stb{display:inline-block;font-size:15px;font-weight:800;padding:3px 10px;border-radius:7px;background:#2ecc71;color:#06231a;white-space:nowrap;vertical-align:middle;margin-inline-start:4px}
+.stb.cond{background:var(--acc)}
 .mrow .od .fin{background:none;border:1px solid rgba(255,255,255,.4)}
 .tg-w{color:var(--acc)}
 @media(max-width:640px){.mrow{grid-template-columns:minmax(0,1fr)}.mrow .od{justify-content:flex-end}}
@@ -358,7 +359,7 @@ body.simple #sync{display:none}
 <section><h3><span>1</span>경기 고르기</h3><ol>
 <li>맨 위 종목 탭(축구·농구·배구·야구)을 누릅니다. 탭 옆 숫자는 고른 날짜의 경기 수입니다.</li>
 <li>날짜 줄에서 오늘부터 7일 중 하루를 고릅니다.</li>
-<li>목록에서 경기를 누르면 아래 분석 화면에 불러옵니다. 승은 노란색, 패는 파란색이고 더 높은 쪽은 색칠한 칸으로 표시됩니다. 기댓값이 플러스인 배당은 초록 칸에 "가치"가 붙습니다. 시장이 60% 넘게 보는 경기에는 "안정" 표시가 붙습니다(검증에서 71%가 맞은 구간).</li>
+<li>목록에서 경기를 누르면 아래 분석 화면에 불러옵니다. 승은 노란색, 패는 파란색이고 더 높은 쪽은 색칠한 칸으로 표시됩니다. 기댓값이 플러스인 배당은 초록 칸에 "가치"가 붙습니다. 시장이 60% 넘게 보는 경기에는 초록 "✔ 안정" 칸이 붙습니다(검증에서 71%가 맞은 구간).</li>
 <li>목록에 없는 경기는 "이 날짜에 경기 추가"로 만든 뒤 팀명·리그·시간을 고칩니다.</li>
 <li>"경기 불러오기"를 누르면 매일 오전에 자동으로 모아 둔 경기(시즌 중인 유럽 축구·UCL·UEL·J리그, NBA·유로리그 등)가 해외 배당과 함께 들어옵니다. 다시 누르면 배당이 새 값으로 바뀝니다. KBL·V리그는 수집되지 않아 붙여넣기로 넣습니다.</li>
 <li>유럽 5대 리그 축구는 팀 기록(이번 시즌 홈·원정 평균 득실, 최근 5경기, 최근 2시즌 상대전적)도 같이 채워집니다. 같은 팀 이름으로 붙여넣은 베트맨 경기에도 채워지고, 기록을 직접 고치면 그 값이 유지됩니다.</li></ol></section>
@@ -409,7 +410,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-11";
+const APPV="2026-12-20-12";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -550,7 +551,7 @@ function drawNav(){
   const L=S.matches.filter(m=>m.sport===S.sport&&m.date===S.date).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   $('list').innerHTML=L.length?L.map(m=>{const R=calc(m),dr=R.sp.draw,fin=done(m)&&m.pred?m.pred.fin:R.fin;const ft=argmax(fin);
     const od=done(m)?`<span class="fin">종료 ${esc(+m.hsc)}:${esc(+m.asc)}</span>`:[0,1,2].filter(i=>dr||i!==1).map(i=>`<span class="${R.ev[i]>0?'v':'c'+i}">${['승','무','패'][i]} ${R.o[i].toFixed(2)}${R.ev[i]>0?' 가치':''}</span>`).join('');
-    return `<button type="button" class="mrow f${ft}" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}${Math.max(...R.mkt)>=0.6&&!R.badOdds?' <small class="stb">안정</small>':''}${condHit(m,R)?' <small class="stb" style="border-color:var(--acc);color:var(--acc)">★조건</small>':''}</span><span class="mt"><span><b class="ph ${ft===0?'fav':''}">[승] ${pc(fin[0],0)}</b> ${esc(m.hn)}</span><span class="vsx">${dr?`<b class="pd ${ft===1?'fav':''}">무 ${pc(fin[1],0)}</b>`:'vs'}</span><span>${esc(m.an2)} <b class="pa ${ft===2?'fav':''}">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
+    return `<button type="button" class="mrow f${ft}" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}${Math.max(...R.mkt)>=0.6&&!R.badOdds?' <small class="stb">✔ 안정</small>':''}${condHit(m,R)?' <small class="stb cond">★ 조건</small>':''}</span><span class="mt"><span><b class="ph ${ft===0?'fav':''}">[승] ${pc(fin[0],0)}</b> ${esc(m.hn)}</span><span class="vsx">${dr?`<b class="pd ${ft===1?'fav':''}">무 ${pc(fin[1],0)}</b>`:'vs'}</span><span>${esc(m.an2)} <b class="pa ${ft===2?'fav':''}">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
     :`<div class="empty">${esc(dayLabel(S.date))} ${SP[S.sport].n} 경기가 없습니다. "경기 불러오기"를 누르거나, 베트맨에서 확인한 경기를 붙여넣거나 "이 날짜에 경기 추가"로 넣으세요.</div>`;
 }
 function fill(m){F.forEach(k=>{$(k).value=m[k]??''})}

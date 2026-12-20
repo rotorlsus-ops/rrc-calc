@@ -394,7 +394,7 @@ body.simple #sync{display:none}
 <section><h3><span>6</span>앱 · 저장</h3><ul>
 <li>화면 아래 탭(경기·분석·조합·기록·더보기)으로 한 화면씩 봅니다. 분석의 "자세히 보기"를 누르면 표·스코어 확률·요인 그래프가, "기록·뉴스 입력 열기"를 누르면 과거 데이터·컨디션 칸이 나옵니다. 위쪽 "전체 보기"를 누르면 예전처럼 한 페이지로 봅니다.</li>
 <li>이 앱에서는 입력한 경기와 기록이 이 휴대폰에만 저장됩니다. 앱을 지우면 기록도 같이 지워지니 "지난 기록" 아래 "기록 백업"으로 가끔 복사해 두세요.</li>
-<li>"경기 불러오기"는 3시간마다 자동으로 모은 유럽 축구(EPL·라리가·세리에A·분데스리가·리그1 등 2부 포함) 경기와 평균 배당·해외 기준 배당(피나클 또는 베트페어 거래소)·팀 기록을 가져옵니다(자료: football-data.co.uk). 새 앱(v2)에서는 국내 KBL·WKBL·V-리그·KBO·K리그 일정·결과·팀 기록도 네이버 스포츠에서 휴대폰이 직접 받아 옵니다(배당은 베트맨 목록 붙여넣기). 앱을 열면 새 경기 수가 위에 표시되고, 불러온 경기가 끝나면 점수가 저절로 들어가 "지난 기록"에 쌓입니다.</li></ul></section>
+<li>"경기 불러오기"는 3시간마다 자동으로 모은 유럽 축구(EPL·라리가·세리에A·분데스리가·리그1 등 2부 포함) 경기와 평균 배당·해외 기준 배당(피나클 또는 베트페어 거래소)·팀 기록을 가져옵니다(자료: football-data.co.uk). 새 앱(v2)에서는 국내 KBL·WKBL·V-리그·KBO·K리그 일정·결과·팀 기록도 네이버 스포츠에서 휴대폰이 직접 받아 옵니다(배당은 베트맨 목록 붙여넣기). 앱을 열면 경기가 저절로 들어오고(30분마다 다시), 불러온 경기가 끝나면 점수가 저절로 들어가 "지난 기록"에 쌓입니다.</li></ul></section>
 </div>
 <h3 style="margin-top:28px">계산 방식</h3>
 <div class="fm"><p><code>보정 득점 = (팀 평균 × 표본 경기 수 + 리그 평균 × 6) ÷ (표본 경기 수 + 6)</code>, <code>기본 예상(홈) = (홈 득점 ÷ 리그 홈 평균) × (원정 실점 ÷ 리그 홈 평균) × 리그 홈 평균</code>, 원정도 같은 방식. 여기에 폼(±10%), 결장(1명당 공격 −7%, 상대 +3%), 뉴스, 상대전적(최대 ±5%)을 곱합니다. 농구·배구는 보정을 작게 적용합니다.</p>
@@ -415,7 +415,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-18";
+const APPV="2026-12-20-19";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -963,7 +963,7 @@ const loadFeed=async apply=>{const b=$('feedbtn');
   }catch(e){feedMsg('경기를 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.')}
   finally{if(apply){b.disabled=false;b.textContent='경기 불러오기'}}};
 $('feedbtn').addEventListener('click',async()=>{await loadFeed(true);loadDomestic(true)});
-setTimeout(()=>{if(!DBREF)loadFeed(false)},1500);
+
 
 /* ---- 국내 경기 (새 앱이 휴대폰에서 직접 받아 옴: 네이버 스포츠 일정·결과) ---- */
 const normT=t=>String(t||'').replace(/[\s.·\-]/g,'').toUpperCase();
@@ -1019,7 +1019,11 @@ async function loadDomestic(apply){
     info.textContent=`(받은 경기: ${sum.join(' · ')}) `+(dbg.length&&/KBL 0/.test(sum[0]||'')?'확인용 '+dbg.join(' | ')+' — ':'')+(!ok?'국내 경기를 받지 못했습니다(네이버 스포츠 연결 안 됨). 베트맨 붙여넣기로 넣어 주세요.':`국내 경기(네이버 스포츠): ${apply?`${add}경기 추가`:`새 경기 ${newc}개`}${res?`, 결과 ${res}경기 자동 입력`:''}${rec?`, ${rec}경기 팀 기록 채움`:''}. 배당은 베트맨 목록을 붙여넣으면 같은 경기에 들어갑니다. 국내 경기는 위 "국내" 칸에서 봅니다.`);
   }catch(e){info.textContent='국내 경기를 불러오지 못했습니다.'}
   domBusy=false}
-setTimeout(()=>loadDomestic(false),3000);
+// 앱을 켜면(그리고 30분 넘게 지나 다시 열면) 해외·국내 경기를 저절로 불러옴
+let autoAt=0;
+const autoLoad=async()=>{if(Date.now()-autoAt<30*60e3)return;autoAt=Date.now();if(!DBREF)await loadFeed(true);await loadDomestic(true)};
+setTimeout(autoLoad,1500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoLoad()});
 
 /* ---- 앱 설치 · 계정 저장 (있을 때만) ---- */
 (async()=>{try{const d=await window.claude?.use?.('desktop');const st=await d?.install?.state?.();const b=$('inst');

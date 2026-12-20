@@ -1,17 +1,17 @@
 #!/bin/bash
-# 국내 경기 자료를 어디서 받을 수 있는지 시험 (결과는 probe-out/ 에 저장)
 mkdir -p probe-out
 UA="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"
-D1=$(date -u +%Y-%m-%d); D2=$(date -u -d '+7 day' +%Y-%m-%d); D0=$(date -u -d '-10 day' +%Y-%m-%d)
-for c in "basketball kbl" "basketball wkbl" "volleyball kovo" "baseball kbo" "kfootball kleague"; do
-  set -- $c
-  curl -s -m 20 -A "$UA" -H "Referer: https://m.sports.naver.com/" -o "probe-out/naver-$2.json" -w "naver $2 %{http_code} %{size_download}\n" \
-    "https://api-gw.sports.naver.com/schedule/games?fields=basic%2CsuperCategoryId%2CcategoryName%2Cstadium&upperCategoryId=$1&categoryId=$2&fromDate=$D0&toDate=$D2&size=500" >> probe-out/status.txt
+curl -s -m 30 -A "$UA" -L -c /tmp/cj -o /tmp/bm.html "https://www.betman.co.kr/"
+grep -oE '[A-Za-z0-9_/.-]+\.do' /tmp/bm.html | sort -u > probe-out/betman-do.txt
+grep -oE 'src="[^"]+\.js[^"]*"' /tmp/bm.html | sort -u > probe-out/betman-js.txt
+for js in $(grep -oE 'src="[^"]+\.js' /tmp/bm.html | sed 's/src="//' | grep -v http | head -40); do
+  curl -s -m 20 -A "$UA" "https://www.betman.co.kr$js" | grep -oE '"/[A-Za-z0-9_/.-]+\.do"|'"'"'/[A-Za-z0-9_/.-]+\.do'"'" >> probe-out/betman-js-do.txt
 done
-for u in "https://www.betman.co.kr/main/mainPage/gamebuy/buyableGameList.do" "https://www.betman.co.kr/" "https://www.kbl.or.kr/" "https://www.kovo.co.kr/"; do
-  n=$(echo "$u" | sed 's#https://##; s#[/.]#_#g')
-  curl -s -m 20 -A "$UA" -L -o "probe-out/$n.html" -w "$u %{http_code} %{size_download}\n" "$u" >> probe-out/status.txt
-done
-for f in probe-out/*.json; do head -c 1500 "$f" > "$f.head"; rm "$f"; done
-for f in probe-out/*.html; do head -c 3000 "$f" > "$f.head"; rm "$f"; done
-cat probe-out/status.txt
+sort -u -o probe-out/betman-js-do.txt probe-out/betman-js-do.txt
+# 네이버 다시 (자세한 오류)
+curl -s -m 20 -A "$UA" -o /dev/null -w "naver %{http_code} %{errormsg}\n" "https://api-gw.sports.naver.com/schedule/games?fields=basic&upperCategoryId=basketball&categoryId=kbl&fromDate=2026-12-15&toDate=2026-12-27" >> probe-out/status.txt 2>&1
+curl -s -m 20 -A "$UA" -o probe-out/kbl.html -w "kbl sched %{http_code} %{size_download}\n" "https://www.kbl.or.kr/match/schedule" >> probe-out/status.txt
+curl -s -m 20 -A "$UA" -o probe-out/kovo.html -w "kovo sched %{http_code} %{size_download}\n" "https://www.kovo.co.kr/game/v-league/11110_schedule_list.asp" >> probe-out/status.txt
+curl -s -m 20 -A "$UA" -o probe-out/kbl-home.html -w "kbl home %{http_code} %{size_download}\n" "https://www.kbl.or.kr/" >> probe-out/status.txt
+for f in probe-out/*.html; do head -c 6000 "$f" > "$f.head"; rm "$f"; done
+cat probe-out/*

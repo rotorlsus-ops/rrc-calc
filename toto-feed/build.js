@@ -60,7 +60,7 @@ const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != n
   const now = new Date(), out = {updated: now.toISOString(), source: 'football-data.co.uk', items: [], note: ''};
   try {
     const fx = csv(await get(BASE + 'fixtures.csv'));
-    out.header = Object.keys(fx[0] || {}).slice(0, 12).join(',');
+    out.header = Object.keys(fx[0] || {}).join(',');
     const lim = now.getTime() + 7.5 * 864e5, start = seasonStart(now);
     const want = fx.filter(r => LG[r.Div]).map(r => ({r, d: parseDate(r.Date, r.Time)}))
       .filter(x => x.d && x.d.getTime() > now.getTime() - 3 * 36e5 && x.d.getTime() < lim);
@@ -74,8 +74,11 @@ const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != n
       if (!oh || !od || !oa) continue;
       const it = {id: `fd-${r.Div}-${r.Date}-${r.HomeTeam}-${r.AwayTeam}`.replace(/\s+/g, '_').slice(0, 60), sport: 'soccer', lg: LG[r.Div], t: d.toISOString(),
         hn: r.HomeTeam.slice(0, 30), an2: r.AwayTeam.slice(0, 30), oh, od, oa};
-      const ph = odd(r.PSH), pd = odd(r.PSD), pa = odd(r.PSA);
-      if (ph && pd && pa) Object.assign(it, {ph, pd, pa});
+      // 가장 정확한 배당: 피나클(PS) → 베트페어 거래소(BFE) 순서
+      for (const [k, name] of [['PS', '피나클'], ['BFE', '베트페어 거래소']]) {
+        const ph = odd(r[k + 'H']), pd = odd(r[k + 'D']), pa = odd(r[k + 'A']);
+        if (ph && pd && pa) { Object.assign(it, {ph, pd, pa, psrc: name}); break; }
+      }
       const st = stats(cur[r.Div] || [], prev[r.Div] || [], r.HomeTeam, r.AwayTeam);
       if (st) it.st = st;
       out.items.push(it);
@@ -83,6 +86,6 @@ const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != n
     out.items.sort((a, b) => a.t.localeCompare(b.t));
   } catch (e) { out.error = String(e && e.message || e).slice(0, 200); }
   fs.writeFileSync(OUT, JSON.stringify(out));
-  console.log('items', out.items.length, 'withPin', out.items.filter(x => x.ph).length, 'withStats', out.items.filter(x => x.st).length, out.error || '', out.note);
+  console.log('items', out.items.length, 'withSharp', out.items.filter(x => x.ph).length, 'withStats', out.items.filter(x => x.st).length, out.error || '', out.note);
   if (out.error && !out.items.length) process.exitCode = 1;
 })();

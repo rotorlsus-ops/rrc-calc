@@ -199,7 +199,7 @@ button:disabled{opacity:.5;cursor:default}
 <label>홈 승<input id="oh" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label id="odl">무<input id="od" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label>원정 승<input id="oa" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label></div></fieldset>
-<fieldset><legend>해외 기준 배당 (피나클, 확률 계산용)</legend><div class="g">
+<fieldset><legend>해외 기준 배당 (확률 계산용)</legend><div class="g">
 <label>홈 승<input id="ph" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label id="pdl">무<input id="pd" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label>원정 승<input id="pa" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label></div>
@@ -345,7 +345,7 @@ button:disabled{opacity:.5;cursor:default}
 <li>"실제 구매 손익"에는 실제로 산 금액과 받은 금액을 적습니다. 이번 달·전체 손익과 회수율이 나옵니다.</li></ul></section>
 <section><h3><span>6</span>앱 · 저장</h3><ul>
 <li>이 앱에서는 입력한 경기와 기록이 이 휴대폰에만 저장됩니다. 앱을 지우면 기록도 같이 지워지니 "지난 기록" 아래 "기록 백업"으로 가끔 복사해 두세요.</li>
-<li>"경기 불러오기"는 하루 세 번 자동으로 모은 유럽 축구(EPL·라리가·세리에A·분데스리가·리그1 등 2부 포함) 경기와 평균 배당·피나클 배당·팀 기록을 가져옵니다(자료: football-data.co.uk). 농구·배구·야구·K리그는 없어서 붙여넣기로 넣으세요. 앱을 열면 새 경기 수가 위에 표시됩니다.</li></ul></section>
+<li>"경기 불러오기"는 하루 세 번 자동으로 모은 유럽 축구(EPL·라리가·세리에A·분데스리가·리그1 등 2부 포함) 경기와 평균 배당·해외 기준 배당(피나클 또는 베트페어 거래소)·팀 기록을 가져옵니다(자료: football-data.co.uk). 농구·배구·야구·K리그는 없어서 붙여넣기로 넣으세요. 앱을 열면 새 경기 수가 위에 표시됩니다.</li></ul></section>
 </div>
 <h3 style="margin-top:28px">계산 방식</h3>
 <div class="fm"><p><code>보정 득점 = (팀 평균 × 표본 경기 수 + 리그 평균 × 6) ÷ (표본 경기 수 + 6)</code>, <code>기본 예상(홈) = (홈 득점 ÷ 리그 홈 평균) × (원정 실점 ÷ 리그 홈 평균) × 리그 홈 평균</code>, 원정도 같은 방식. 여기에 폼(±10%), 결장(1명당 공격 −7%, 상대 +3%), 뉴스, 상대전적(최대 ±5%)을 곱합니다. 농구·배구는 보정을 작게 적용합니다.</p>
@@ -365,7 +365,7 @@ button:disabled{opacity:.5;cursor:default}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-4";
+const APPV="2026-12-20-5";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -483,7 +483,7 @@ function calc(m){
 function reasons(m,R){
   const hn=m.hn||'홈',an=m.an2||'원정',n=R.n,u=R.sp.u,o=[],rel=x=>(x>=0?'+':'')+Math.round(x*100)+'%';
   const lh=Math.max(n('lh'),.1),la=Math.max(n('la'),.1),dp=m.sport==='basketball'?1:2;
-  if(m.raw){o.push(['과거 득실',`아직 기록을 넣지 않아 ${R.pin?'해외 기준(피나클)':'입력한'} 배당(마진 제거)만으로 계산했습니다.`+' 과거 데이터를 넣으면 모델이 함께 반영됩니다.']);o.push(['배당',`환급률 ${pc(R.ret)}, 마진을 뺀 확률은 ${hn} 승 ${pc(R.mkt[0])}${R.sp.draw?' · 무 '+pc(R.mkt[1]):''} · ${an} 승 ${pc(R.mkt[2])}.`]);return o}
+  if(m.raw){o.push(['과거 득실',`아직 기록을 넣지 않아 ${R.pin?'해외 기준':'입력한'} 배당(마진 제거)만으로 계산했습니다.`+' 과거 데이터를 넣으면 모델이 함께 반영됩니다.']);o.push(['배당',`환급률 ${pc(R.ret)}, 마진을 뺀 확률은 ${hn} 승 ${pc(R.mkt[0])}${R.sp.draw?' · 무 '+pc(R.mkt[1]):''} · ${an} 승 ${pc(R.mkt[2])}.`]);return o}
   o.push(['과거 득실',`${hn} 홈 득점 ${n('hgf')}${u}(리그 평균 대비 ${rel(n('hgf')/lh-1)}), 실점 ${n('hga')}${u} · ${an} 원정 득점 ${n('agf')}${u}(${rel(n('agf')/la-1)}), 실점 ${n('aga')}${u}. 표본 ${n('gp')}경기를 리그 평균 쪽으로 보정하면 예상은 ${R.bH.toFixed(dp)} : ${R.bA.toFixed(dp)}.`]);
   const fs=t=>{t=(t||'').toUpperCase();const w=(t.match(/[W승]/g)||[]).length,d=(t.match(/[D무]/g)||[]).length,l=(t.match(/[L패]/g)||[]).length;return [w,d,l,w*3+d]};
   const a=fs(m.hform),b=fs(m.aform),rec=x=>R.sp.draw?`${x[0]}승 ${x[1]}무 ${x[2]}패`:`${x[0]}승 ${x[2]}패`;
@@ -534,7 +534,7 @@ function drawRes(){
   $('why').innerHTML=reasons(m,R).map(x=>`<li><b>${x[0]}</b><span>${esc(x[1])}</span></li>`).join('');
   const L=['홈 승 · '+hn,'무승부','원정 승 · '+an],idx=[0,1,2].filter(i=>dr||i!==1);
   $('tb').innerHTML=idx.map(i=>`<tr><td>${esc(L[i])}</td><td>${m.raw?'–':pc(R.mod[i])}</td><td>${pc(R.mkt[i])}</td><td><b>${pc(Fn[i])}</b></td><td>${R.o[i].toFixed(2)}</td><td class="${R.ev[i]>0?'pos':'neg'}">${isFinite(R.ev[i])?sg(R.ev[i]):'–'}</td></tr>`).join('');
-  $('mk').textContent=R.badOdds?'배당이 비었거나 잘못되었습니다(1.01~500). 배당을 고치기 전까지는 모델 확률만 보여 주고 기댓값은 계산하지 않습니다.':`환급률 ${pc(R.ret)} (배당에 포함된 마진 ${pc(1-R.ret)}). 기댓값 = 최종 확률 × 배당 − 1.`+(R.pin?' 시장 확률은 해외 기준(피나클) 배당에서 마진을 뺀 값입니다.':'');
+  $('mk').textContent=R.badOdds?'배당이 비었거나 잘못되었습니다(1.01~500). 배당을 고치기 전까지는 모델 확률만 보여 주고 기댓값은 계산하지 않습니다.':`환급률 ${pc(R.ret)} (배당에 포함된 마진 ${pc(1-R.ret)}). 기댓값 = 최종 확률 × 배당 − 1.`+(R.pin?' 시장 확률은 해외 기준 배당(피나클·베트페어 거래소처럼 가장 정확한 배당)에서 마진을 뺀 값입니다.':'');
   if(R.mat){const mx=R.top[0][2];let h='<div class="ax"></div>'+[0,1,2,3,4,5].map(j=>`<div class="ax">${j}</div>`).join('');
     for(let i=0;i<6;i++){h+=`<div class="ax">${i}</div>`;for(let j=0;j<6;j++){const p=R.mat[i][j],a=Math.round(p/mx*85);h+=`<div style="background:color-mix(in srgb,var(--acc) ${a}%,rgba(255,255,255,.06));color:${a>45?'#10231b':'inherit'}">${(p*100).toFixed(p<0.01?1:0)}</div>`}}
     $('hm').innerHTML=h}

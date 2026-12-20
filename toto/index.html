@@ -415,7 +415,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-21";
+const APPV="2026-12-20-22";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -434,7 +434,8 @@ const TXTMAX={hn:30,an2:30,lg:20,hform:10,aform:10,time:5,date:10,src:10,fid:60}
 const ds=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const KSTF=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const kstDT=d=>{const p=Object.fromEntries(KSTF.formatToParts(d).map(x=>[x.type,x.value]));return {date:`${p.year}-${p.month}-${p.day}`,time:`${p.hour}:${p.minute}`}};
-const today=new Date();today.setHours(12,0,0,0);
+// 오늘·내일 날짜도 한국 시간 기준
+const today=(()=>{const k=kstDT(new Date()).date.split('-').map(Number);return new Date(k[0],k[1]-1,k[2],12,0,0,0)})();
 const dayAt=i=>{const d=new Date(today);d.setDate(d.getDate()+i);return d};
 const DAYS=[0,1,2,3,4,5,6].map(i=>ds(dayAt(i)));
 let uid=Date.now();
@@ -815,7 +816,7 @@ function drawDomJournal(){const L=(JK==='dlive'?(S.djr||[]):(DPAST||[]));const l
     .map(b=>`<div class="${b[3]||''}"><span>${b[0]}</span><b>${b[1]}</b><span>${b[2]}</span></div>`).join(''):'<div class="empty" style="border-top:1px dashed var(--line)">아직 결과가 나온 경기가 없습니다.</div>';
   const lab=['승','무','패'],show=rows.slice().reverse().slice(0,JN);
   $('jtb').innerHTML=show.map(x=>{const t=new Date(x.e.t),r=x.e.r,ok=x.res==null?'':x.pk===x.res?'<span class="ok">적중</span>':'<span class="no">빗나감</span>';
-    return `<tr><td>${isNaN(t)?'':`${t.getMonth()+1}/${t.getDate()}`}</td><td>${esc(x.e.h)} vs ${esc(x.e.a)}<br><span class="note">${esc(x.e.l)}</span></td><td class="jp${x.pk}">${lab[x.pk]} ${pc(x.e.p[x.pk],0)}</td><td>${r?`${esc(r[0])}:${esc(r[1])} ${ok}`:'<span class="note">대기</span>'}</td><td><span class="note">–</span></td></tr>`}).join('')||'<tr><td colspan="5"><div class="empty">기록이 없습니다.</div></td></tr>';
+    return `<tr><td>${isNaN(t)?'':kstDT(t).date.slice(5).replace('-','/')}</td><td>${esc(x.e.h)} vs ${esc(x.e.a)}<br><span class="note">${esc(x.e.l)}</span></td><td class="jp${x.pk}">${lab[x.pk]} ${pc(x.e.p[x.pk],0)}</td><td>${r?`${esc(r[0])}:${esc(r[1])} ${ok}`:'<span class="note">대기</span>'}</td><td><span class="note">–</span></td></tr>`}).join('')||'<tr><td colspan="5"><div class="empty">기록이 없습니다.</div></td></tr>';
   $('jmore').hidden=rows.length<=JN}
 function drawJournal(){
   if(JK==='dlive'||JK==='dpast'){drawDomJournal();return}
@@ -837,7 +838,7 @@ function drawJournal(){
   $('jtb').innerHTML=show.map(x=>{const t=new Date(x.e.t+(String(x.e.t).length===16?':00Z':'')),r=x.e.r,lab=['승','무','패'];
     const ok=x.res==null?'':x.p===x.res?'<span class="ok">적중</span>':'<span class="no">빗나감</span>';
     const val=x.vi<0?'<span class="note">없음</span>':x.res==null?`${lab[x.vi]} ${x.e.o[x.vi].toFixed(2)}`:x.vi===x.res?`<span class="ok">${won2(u*x.e.o[x.vi]-u)}</span>`:`<span class="no">${won2(-u)}</span>`;
-    return `<tr><td>${isNaN(t)?'':`${t.getMonth()+1}/${t.getDate()}`}</td><td>${esc(x.e.h)} vs ${esc(x.e.a)}<br><span class="note">${esc(x.e.l||'')}</span></td><td class="jp${x.p}">${lab[x.p]} ${pc(x.R.fin[x.p],0)}</td><td>${r?`${esc(r[0])}:${esc(r[1])} ${ok}`:'<span class="note">대기</span>'}</td><td>${val}</td></tr>`}).join('')||'<tr><td colspan="5"><div class="empty">기록이 없습니다.</div></td></tr>';
+    return `<tr><td>${isNaN(t)?'':kstDT(t).date.slice(5).replace('-','/')}</td><td>${esc(x.e.h)} vs ${esc(x.e.a)}<br><span class="note">${esc(x.e.l||'')}</span></td><td class="jp${x.p}">${lab[x.p]} ${pc(x.R.fin[x.p],0)}</td><td>${r?`${esc(r[0])}:${esc(r[1])} ${ok}`:'<span class="note">대기</span>'}</td><td>${val}</td></tr>`}).join('')||'<tr><td colspan="5"><div class="empty">기록이 없습니다.</div></td></tr>';
   $('jmore').hidden=rows.length<=JN;
 }
 async function loadJournal(force){if(jBusy||(JR&&!force))return;if(location.protocol!=='https:'){$('jnote').textContent='인터넷이 연결돼야 일지를 볼 수 있습니다.';return}

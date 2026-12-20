@@ -155,6 +155,19 @@ button:disabled{opacity:.5;cursor:default}
 .fm{background:var(--card);border-radius:10px;padding:14px 16px;font-size:15px}
 .fm code{font-weight:600}
 .warn{background:var(--card)}
+.bnav{display:none}
+body.simple{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+body.simple [data-tab]:not(.on){display:none!important}
+body.simple .bnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--deep);border-top:1px solid rgba(255,255,255,.2);padding-bottom:env(safe-area-inset-bottom,0px)}
+.bnav button{border:0;border-radius:0;min-height:60px;color:var(--chalk);opacity:.7;font-size:15px;padding:4px 2px;display:grid;place-items:center;gap:0;line-height:1.2}
+.bnav button b{font-size:20px;font-weight:400}
+.bnav button[aria-pressed=true]{opacity:1;color:var(--acc);font-weight:600}
+body.simple .nav a{display:none}
+body.simple:not(.detail) .adv{display:none!important}
+body.simple .an{display:flex;flex-direction:column}
+body.simple .an .res{order:1}body.simple .an form{order:2}
+.dbtn{display:none}body.simple .dbtn{display:inline-flex;align-items:center}
+body.simple #sync{display:none}
 .gapw{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,107,87,.16);border:1px solid var(--bad);font-size:15px}
 .rl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:8px}
 .rl label{opacity:1}.rl input{border-color:var(--line);background:var(--bg)}
@@ -165,9 +178,9 @@ button:disabled{opacity:.5;cursor:default}
 .warn ul{margin:0;padding-left:20px;max-width:75ch}.warn li{margin-bottom:6px}
 </style></head><body>
 
-<header class="band green" style="padding-bottom:28px"><div class="wrap">
+<header class="band green" data-tab="list" style="padding-bottom:28px"><div class="wrap">
 <div class="top"><h1>스포츠토토 확률 계산기</h1>
-<nav class="nav"><a href="#an">분석</a><a href="#combo">조합</a><a href="#rec">기록</a><a href="#check">검증</a><a href="#manual">설명서</a><button type="button" id="inst" hidden>앱으로 설치</button></nav></div>
+<nav class="nav"><a href="#an">분석</a><a href="#combo">조합</a><a href="#rec">기록</a><a href="#check">검증</a><a href="#manual">설명서</a><button type="button" id="inst" hidden>앱으로 설치</button><button type="button" id="simbtn">전체 보기</button></nav></div>
 <p class="sync" id="sync">저장: 이 휴대폰</p>
 <div class="tabs" id="tabs" role="group" aria-label="종목"></div>
 <div class="days" id="days" role="group" aria-label="날짜"></div>
@@ -187,7 +200,7 @@ button:disabled{opacity:.5;cursor:default}
 <p class="note" style="margin-top:10px">처음 들어 있는 경기와 수치는 화면 예시이며 실제 일정·기록이 아닙니다.</p>
 </div></header>
 
-<section class="band deep" id="an"><div class="wrap">
+<section class="band deep" id="an" data-tab="an"><div class="wrap">
 <div class="an">
 <form id="f" autocomplete="off">
 <fieldset><legend>경기 정보</legend><div class="g">
@@ -199,12 +212,12 @@ button:disabled{opacity:.5;cursor:default}
 <label>홈 승<input id="oh" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label id="odl">무<input id="od" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label>원정 승<input id="oa" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label></div></fieldset>
-<fieldset><legend>해외 기준 배당 (확률 계산용)</legend><div class="g">
+<fieldset class="adv"><legend>해외 기준 배당 (확률 계산용)</legend><div class="g">
 <label>홈 승<input id="ph" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label id="pdl">무<input id="pd" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label>원정 승<input id="pa" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label></div>
 <p class="note">채우면 "시장" 확률을 이 배당으로 냅니다(가장 정확한 배당). 기댓값은 위 프로토 배당으로 계산합니다. 비우면 프로토 배당으로 냅니다. 경기 불러오기로 들어온 유럽 축구는 자동으로 채워집니다.</p></fieldset>
-<fieldset><legend>과거 데이터 (경기당 평균 <span class="u"></span>)</legend><div class="g">
+<fieldset class="adv"><legend>과거 데이터 (경기당 평균 <span class="u"></span>)</legend><div class="g">
 <label>홈팀 득점<input id="hgf" type="number" step="0.01" min="0" inputmode="decimal"></label>
 <label>홈팀 실점<input id="hga" type="number" step="0.01" min="0" inputmode="decimal"></label>
 <label>원정팀 득점<input id="agf" type="number" step="0.01" min="0" inputmode="decimal"></label>
@@ -213,7 +226,7 @@ button:disabled{opacity:.5;cursor:default}
 <label>리그 원정 평균<input id="la" type="number" step="0.01" min="0.1" inputmode="decimal"></label>
 <label>표본 경기 수<input id="gp" type="number" step="1" min="1" max="60" inputmode="numeric"></label></div>
 <p class="note" id="unote"></p></fieldset>
-<fieldset><legend>컨디션 · 뉴스</legend><div class="g">
+<fieldset class="adv"><legend>컨디션 · 뉴스</legend><div class="g">
 <label>홈 최근 5경기<input id="hform" placeholder="WWDLW" maxlength="10"></label>
 <label>원정 최근 5경기<input id="aform" placeholder="LDWLW" maxlength="10"></label>
 <label>홈 핵심 결장<input id="hinj" type="number" min="0" max="6" step="1" inputmode="numeric"></label>
@@ -221,18 +234,18 @@ button:disabled{opacity:.5;cursor:default}
 <div class="g" style="margin-top:10px">
 <label>홈 뉴스 반영 <output id="hcv"></output><input id="hcond" type="range" min="-20" max="20" step="1"></label>
 <label>원정 뉴스 반영 <output id="acv"></output><input id="acond" type="range" min="-20" max="20" step="1"></label></div></fieldset>
-<fieldset><legend>상대전적 (홈팀 기준, 최근)</legend><div class="g">
+<fieldset class="adv"><legend>상대전적 (홈팀 기준, 최근)</legend><div class="g">
 <label>승<input id="hw" type="number" min="0" max="50" step="1" inputmode="numeric"></label>
 <label id="hdl">무<input id="hd" type="number" min="0" max="50" step="1" inputmode="numeric"></label>
 <label>패<input id="hl" type="number" min="0" max="50" step="1" inputmode="numeric"></label></div></fieldset>
-<fieldset><legend>최종 확률의 모델 비중</legend>
+<fieldset class="adv"><legend>최종 확률의 모델 비중</legend>
 <label><span>모델 <output id="wmv"></output> · 시장 배당 <output id="wmv2"></output></span><input id="wm" type="range" min="0" max="100" step="5"></label>
 <p class="note">실제 1,199경기 검증에서 20% 안팎이 가장 잘 맞았습니다.</p><p class="note" id="wmwarn" hidden style="color:var(--bad);opacity:1;font-weight:600"></p></fieldset>
 <fieldset><legend>경기 결과 (끝난 뒤 입력)</legend><div class="g">
 <label>홈 점수<input id="hsc" type="number" min="0" max="300" step="1" inputmode="numeric"></label>
 <label>원정 점수<input id="asc" type="number" min="0" max="300" step="1" inputmode="numeric"></label></div>
 <p class="note" id="rnote">결과를 넣는 순간의 예측이 고정되어 기록과 적중률에 들어갑니다.</p></fieldset>
-<div class="btns"><button type="button" id="del">이 경기 삭제</button><button type="button" id="undo1" hidden>삭제 되돌리기</button></div>
+<div class="btns"><button type="button" class="dbtn" id="detbtn2" aria-pressed="false">기록·뉴스 입력 열기</button><button type="button" id="del">이 경기 삭제</button><button type="button" id="undo1" hidden>삭제 되돌리기</button></div>
 </form>
 
 <div class="res" aria-live="polite">
@@ -240,22 +253,22 @@ button:disabled{opacity:.5;cursor:default}
 <div class="verdict" id="vd"></div>
 <div><h3>관점별 판단</h3><div class="views" id="views"></div><p class="note" id="vnote" style="margin-top:8px"></p></div>
 <div><h3>근거와 이유</h3><ul class="why" id="why"></ul></div>
-<div style="overflow-x:auto"><table class="tb"><thead><tr><th></th><th>모델</th><th>시장</th><th>최종</th><th>배당</th><th>기댓값</th></tr></thead><tbody id="tb"></tbody></table></div>
-<p class="note" id="mk"></p>
-<div class="two"><div id="hmw"><h3>스코어 확률 (%)</h3><div class="hm" id="hm"></div><p class="note" style="margin-top:6px">세로 홈 득점 · 가로 원정 득점</p></div>
+<div class="adv" style="overflow-x:auto"><table class="tb"><thead><tr><th></th><th>모델</th><th>시장</th><th>최종</th><th>배당</th><th>기댓값</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p class="note adv" id="mk"></p>
+<div class="two adv"><div id="hmw"><h3>스코어 확률 (%)</h3><div class="hm" id="hm"></div><p class="note" style="margin-top:6px">세로 홈 득점 · 가로 원정 득점</p></div>
 <div class="kv" id="kv"></div></div>
-<div class="btns"><button type="button" class="pri" id="add">조합에 담기</button></div>
+<div class="btns"><button type="button" class="pri" id="add">조합에 담기</button><button type="button" class="dbtn" id="detbtn" aria-pressed="false">자세히 보기</button></div>
 </div></div>
 <p class="note" id="empty2" hidden>위 목록에서 경기를 고르거나 "이 날짜에 경기 추가"를 누르세요.</p>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band adv" data-tab="an"><div class="wrap">
 <h2>무엇이 확률을 움직였나</h2>
 <p>과거 득실로 만든 기본 예상 득점에 각 요인이 곱해집니다. 막대는 요인별 변화율입니다.</p>
 <div class="fx" id="fx"></div>
 </div></section>
 
-<section class="band" id="combo" style="border-top:1px solid var(--line)"><div class="wrap">
+<section class="band" id="combo" data-tab="combo" style="border-top:1px solid var(--line)"><div class="wrap">
 <h2>조합과 경우의 수</h2>
 <p>한 경기에 결과를 하나만 고르면 프로토 승부식 조합, 여러 개를 고르면 복수선택으로 계산합니다. 각 경기는 서로 독립이라고 가정합니다.</p>
 <div class="big" id="sum"></div>
@@ -264,7 +277,7 @@ button:disabled{opacity:.5;cursor:default}
 <div class="btns"><button type="button" id="undo" hidden>되돌리기</button><button type="button" id="clr">조합 비우기</button></div>
 </div></section>
 
-<section class="band" id="rec" style="border-top:1px solid var(--line)"><div class="wrap">
+<section class="band" id="rec" data-tab="rec" style="border-top:1px solid var(--line)"><div class="wrap">
 <h2>지난 기록과 적중률</h2>
 <p>결과를 입력한 경기만 모입니다. 내 예측(최종)이 시장 배당보다 잘 맞는지, 기댓값이 플러스인 쪽만 골랐다면 손익이 어땠는지 봅니다.</p>
 <div class="big" id="rsum"></div>
@@ -289,7 +302,7 @@ button:disabled{opacity:.5;cursor:default}
 <p class="note" id="bkmsg" aria-live="polite" style="margin-top:8px"></p></div>
 </div></section>
 
-<section class="band" id="check" style="border-top:1px solid var(--line)"><div class="wrap">
+<section class="band" id="check" data-tab="more" style="border-top:1px solid var(--line)"><div class="wrap">
 <h2>실제 지난 시즌으로 검증한 결과</h2>
 <p>이 계산기와 같은 모델을 2023-24 시즌으로 맞추고, 2024-25 시즌 EPL·라리가·세리에A·분데스리가 1,199경기에 처음 적용해 가장 높은 확률로 고른 결과의 적중률을 쟀습니다.</p>
 <div class="cols">
@@ -310,7 +323,7 @@ button:disabled{opacity:.5;cursor:default}
 <p class="note" style="margin-top:14px">자료: football-data.co.uk 공개 경기 결과·평균 배당(2023-24, 2024-25). 각 팀 홈·원정 3경기 이전 경기는 기록이 부족해 제외. 결장·뉴스 정보는 없이 측정했습니다.</p>
 </div></section>
 
-<section class="band" id="manual" style="border-top:1px solid var(--line)"><div class="wrap">
+<section class="band" id="manual" data-tab="more" style="border-top:1px solid var(--line)"><div class="wrap">
 <h2>사용 설명서</h2>
 <p>경기를 고르고, 배당과 기록을 넣고, 관점과 근거를 읽고, 조합으로 묶고, 끝난 뒤 결과를 적는 순서입니다. 숫자를 바꾸면 모든 결과가 바로 다시 계산됩니다.</p>
 <div class="man">
@@ -344,6 +357,7 @@ button:disabled{opacity:.5;cursor:default}
 <li>경기가 끝나면 분석 화면 "경기 결과"에 점수를 넣으세요. 그 순간의 예측이 고정되어 "지난 기록과 적중률"에 쌓이고, 50경기부터 "판정" 줄이 내 예측이 시장보다 나은지 알려 줍니다.</li>
 <li>"실제 구매 손익"에는 실제로 산 금액과 받은 금액을 적습니다. 이번 달·전체 손익과 회수율이 나옵니다.</li></ul></section>
 <section><h3><span>6</span>앱 · 저장</h3><ul>
+<li>화면 아래 탭(경기·분석·조합·기록·더보기)으로 한 화면씩 봅니다. 분석의 "자세히 보기"를 누르면 표·스코어 확률·요인 그래프가, "기록·뉴스 입력 열기"를 누르면 과거 데이터·컨디션 칸이 나옵니다. 위쪽 "전체 보기"를 누르면 예전처럼 한 페이지로 봅니다.</li>
 <li>이 앱에서는 입력한 경기와 기록이 이 휴대폰에만 저장됩니다. 앱을 지우면 기록도 같이 지워지니 "지난 기록" 아래 "기록 백업"으로 가끔 복사해 두세요.</li>
 <li>"경기 불러오기"는 3시간마다 자동으로 모은 유럽 축구(EPL·라리가·세리에A·분데스리가·리그1 등 2부 포함) 경기와 평균 배당·해외 기준 배당(피나클 또는 베트페어 거래소)·팀 기록을 가져옵니다(자료: football-data.co.uk). 농구·배구·야구·K리그는 없어서 붙여넣기로 넣으세요. 앱을 열면 새 경기 수가 위에 표시되고, 불러온 경기가 끝나면 점수가 저절로 들어가 "지난 기록"에 쌓입니다.</li></ul></section>
 </div>
@@ -353,7 +367,7 @@ button:disabled{opacity:.5;cursor:default}
 <p style="margin:0"><code>기댓값 = 최종 확률 × 배당 − 1</code>. +5%면 같은 조건으로 오래 반복했을 때 1만 원당 평균 500원 이익이라는 뜻입니다.</p></div>
 </div></section>
 
-<section class="band warn"><div class="wrap">
+<section class="band warn" data-tab="more"><div class="wrap">
 <h2>알고 쓰기</h2>
 <ul>
 <li>환급률이 100%보다 낮으면, 확률을 정확히 맞혀도 평균적으로는 그만큼 손해입니다.</li>
@@ -363,9 +377,10 @@ button:disabled{opacity:.5;cursor:default}
 </ul>
 </div></section>
 
+<nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-6";
+const APPV="2026-12-20-7";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -717,6 +732,23 @@ $('pok').addEventListener('click',()=>{let add=0,upd=0,first=null;
   all();save();
   $('pmsg').textContent=`${add}경기 추가, ${upd}경기 배당 갱신.`+(PR.some(x=>x.on&&!DAYS.includes(x.date))?' 7일 밖 날짜의 경기는 저장만 되고 목록에는 그 날짜가 되면 나옵니다.':'');
   $('ptx').value='';PR=[];$('pv').innerHTML='';pokLabel()});
+
+/* ---- 간단히 보기 (아래 탭) ---- */
+let TAB='list';
+const setTab=t=>{TAB=t;document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('on',e.dataset.tab===t));
+  document.querySelectorAll('#bnav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));
+  if(document.body.classList.contains('simple'))window.scrollTo(0,0)};
+const setSimple=on=>{document.body.classList.toggle('simple',on);$('simbtn').textContent=on?'전체 보기':'간단히 보기';try{localStorage.setItem('toto-simple',on?'1':'0')}catch(e){}if(on)setTab(TAB)};
+const setDetail=on=>{document.body.classList.toggle('detail',on);['detbtn','detbtn2'].forEach(id=>{$(id).setAttribute('aria-pressed',String(on))});$('detbtn').textContent=on?'간단히 보기':'자세히 보기';$('detbtn2').textContent=on?'입력 접기':'기록·뉴스 입력 열기'};
+$('bnav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)});
+$('simbtn').addEventListener('click',()=>setSimple(!document.body.classList.contains('simple')));
+$('detbtn').addEventListener('click',()=>setDetail(!document.body.classList.contains('detail')));
+$('detbtn2').addEventListener('click',()=>setDetail(!document.body.classList.contains('detail')));
+$('list').addEventListener('click',e=>{if(e.target.closest('.mrow')&&document.body.classList.contains('simple'))setTab('an')});
+$('new').addEventListener('click',()=>{if(document.body.classList.contains('simple'))setTab('an')});
+$('add').addEventListener('click',()=>{if(document.body.classList.contains('simple'))setTab('combo')});
+document.querySelector('.nav').addEventListener('click',e=>{const a=e.target.closest('a');if(!a||!document.body.classList.contains('simple'))return;const t={'#an':'an','#combo':'combo','#rec':'rec','#check':'more','#manual':'more'}[a.getAttribute('href')];if(t){e.preventDefault();setTab(t)}});
+{let sv='1';try{sv=localStorage.getItem('toto-simple')??'1'}catch(e){}setTab('list');setSimple(sv!=='0')}
 
 /* ---- 실제 구매 손익 ---- */
 function won(x){return (x<0?'−':'')+Math.abs(Math.round(x)).toLocaleString('ko-KR')+'원'}

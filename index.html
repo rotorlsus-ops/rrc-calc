@@ -252,7 +252,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 .mpc .st2{font-size:12px;font-weight:700;margin-top:6px}.mpc .st2 em{font-style:normal;color:var(--mut)}
 .mpc .ck{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:11px;font-weight:700}
 .mpc .vb2{border-radius:10px;padding:8px 6px;text-align:center;margin:0 0 8px}.mpc .vb2 b{display:block;font-size:16px;font-weight:900}.mpc .vb2 small{display:block;font-size:11px;font-weight:700;opacity:.85;margin-top:2px}
-.mpc .vb2.g{background:rgba(18,184,134,.16);color:var(--up)}.mpc .vb2.r{background:rgba(240,62,62,.16);color:var(--dn)}.mpc .vb2.n{background:var(--bg);color:var(--mut)}
+.mpc .vb2.vg{background:rgba(18,184,134,.16);color:var(--up)}.mpc .vb2.vr{background:rgba(240,62,62,.16);color:var(--dn)}.mpc .vb2.vn{background:var(--bg);color:var(--mut)}
 .mbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .mplanbtn{min-height:40px;padding:0 4px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font:800 14px "Noto Sans KR";white-space:nowrap;cursor:pointer}
 .mplanbtn[data-act="j"]{background:var(--ink);color:var(--bg)}
@@ -1518,7 +1518,7 @@ else{const nw=R0.r.now||{},px=R0.price,box3=(a,b,c)=>`<div class="px">${[a,b,c].
  h+=`<div class="srnow ${bd}${star?' star':''}">${stt}</div>${body}`;
  const PL=nw.plan;if(PL&&(PL.L||PL.S)){const side=(d,p)=>{const nm=d===1?'롱일 때':'숏일 때',cl=d===1?'L':'S';if(!p)return`<div class="mpc ${cl} off"><div class="h">${nm}</div><div class="nt">지금은 가격을 못 정해요.</div></div>`;if(p.none)return`<div class="mpc ${cl} off"><div class="h">${nm}</div><div class="nt">${mEsc(p.none)}</div></div>`;
   const TS=TT.filter(x=>x.d===d),s1=srStats(TS,PM),s2=srStats(TS.filter(x=>x.tr),PM),ok1=s1.n>=30&&pos0(s1),ok2=s2.n>=30&&pos0(s2),stp=ok1&&ok2&&!!p.tr,on=nw.sig===d,av=s=>s.n?(PM?pS(s.tot):mSg(s.avg)+'R'):'-';
-  const vk=s1.n<20?'n':pos0(s1)?'g':'r',vt=s1.n<20?'기록이 적어요':pos0(s1)?'과거에 이득':'과거에 손해',rw=(k,v,c,pp)=>`<div class="r"><span>${k}</span><b class="${c||''}">${v}</b><i>${pp||''}</i></div>`;
+  const vk=s1.n<20?'vn':pos0(s1)?'vg':'vr',vt=s1.n<20?'기록이 적어요':pos0(s1)?'과거에 이득':'과거에 손해',rw=(k,v,c,pp)=>`<div class="r"><span>${k}</span><b class="${c||''}">${v}</b><i>${pp||''}</i></div>`;
   return`<div class="mpc ${cl}${stp?' star':''}${on?' on':''}"><div class="h">${stp?'★ ':''}${nm}${on?' <small>지금 신호</small>':''}</div>`+
   `<div class="vb2 ${vk}"><b>${vt} ${av(s1)}</b><small>과거 ${s1.n}번 · 맞을 확률 ${s1.n?Math.round(s1.wr*100)+'%':'-'}</small></div>`+
   (()=>{const g=px&&p.e?(p.e/px-1)*100:0;return !on&&Math.abs(g)>=3?`<div class="far">지금 가격보다 ${Math.abs(g).toFixed(1)}% ${g>0?'위':'아래'}예요.<br>여기까지 ${g>0?'올라와야':'내려와야'} 진입이라 당분간 자리가 아니에요.</div>`:''})()+rw('진입',fmt(p.e),'',px?'지금보다 '+pc(p.e):'')+rw('손절'+(p.ref?'*':''),fmt(p.s),'dn',pc(p.s))+rw('목표'+(p.ref&&p.t!=null?'*':''),p.t!=null?fmt(p.t):mEsc(p.tNote||'없음'),'up',p.t!=null?pc(p.t):'')+

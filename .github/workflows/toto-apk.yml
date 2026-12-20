@@ -1,0 +1,46 @@
+name: toto-apk
+on:
+  push:
+    branches: [main]
+    paths: ["toto/**", "android-toto/**", ".github/workflows/toto-apk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Copy web app into the Android app
+        run: |
+          mkdir -p android-toto/app/src/main/assets
+          cp toto/index.html toto/manifest.webmanifest toto/icon-192.png toto/icon-512.png android-toto/app/src/main/assets/
+      - name: Make a signing key for this build
+        run: |
+          KS_PASS=$(openssl rand -hex 16)
+          echo "::add-mask::$KS_PASS"
+          echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          echo "KS_FILE=$RUNNER_TEMP/ks.jks" >> "$GITHUB_ENV"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ks.jks" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+            -alias totocalc -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Toto Calc"
+      - name: Build APK
+        working-directory: android-toto
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+      - name: Publish release (fixed tag, never marked latest so the pipe app link keeps working)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android-toto/app/build/outputs/apk/release/app-release.apk toto-calc.apk
+          gh release delete toto-app --cleanup-tag --yes || true
+          gh release create toto-app toto-calc.apk \
+            --title "토토 계산기 v1.${{ github.run_number }}" \
+            --notes "스포츠토토 확률 계산기 안드로이드 앱 (toto-calc.apk)" --latest=false

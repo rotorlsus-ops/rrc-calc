@@ -42,5 +42,5 @@ jobs:
           cp android-toto/app/build/outputs/apk/release/app-release.apk toto-calc.apk
           gh release delete toto-app --cleanup-tag --yes || true
           gh release create toto-app toto-calc.apk \
-            --title "토토 계산기 v1.${{ github.run_number }}" \
+            --title "KMS 토토 계산기 v1.${{ github.run_number }}" \
             --notes "스포츠토토 확률 계산기 안드로이드 앱 (toto-calc.apk)" --latest=false

@@ -6,7 +6,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>스포츠토토 확률 계산기</title>
+<title>KMS 토토 계산기</title>
 <meta name="claude:search" content="축구·농구·배구·야구 경기의 승·무·패 확률을 계산하는 스포츠토토·프로토 분석 도구이자 데스크톱 앱. 종목 탭과 날짜별 경기 목록, 베트맨 목록 붙여넣기, 기록·흐름·시장 관점 비교, 근거와 결론을 보여 주고, 경기 결과를 기록해 적중률과 손익을 추적한다. 실제 지난 시즌 유럽 4대 리그 1,199경기로 검증한 결과와 조합 경우의 수 계산, 사용 설명서가 있다. 초록 경기장 색의 배당 사이트 같은 화면.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
@@ -198,7 +198,7 @@ body.simple #sync{display:none}
 </style></head><body>
 
 <header class="band green" data-tab="list" style="padding-bottom:28px"><div class="wrap">
-<div class="top"><h1>스포츠토토 확률 계산기</h1>
+<div class="top"><h1>KMS 토토 계산기</h1>
 <nav class="nav"><a href="#an">분석</a><a href="#combo">조합</a><a href="#rec">기록</a><a href="#check">검증</a><a href="#manual">설명서</a><button type="button" id="inst" hidden>앱으로 설치</button><button type="button" id="simbtn">전체 보기</button></nav></div>
 <p class="sync" id="sync">저장: 이 휴대폰</p>
 <div class="tabs regs" id="regs" role="group" aria-label="해외·국내"></div>
@@ -415,7 +415,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-22";
+const APPV="2026-12-20-23";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();

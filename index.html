@@ -204,6 +204,16 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{d
 .msc .px .v{font-size:15px;font-weight:900}
 .msc .why{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.45}
 .msigfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+
+.msc .odds{display:flex;gap:8px;margin-top:8px}
+.msc .odds span{flex:1;text-align:center;padding:6px 4px;border-radius:10px;font-weight:900;font-size:15px;background:var(--bg)}
+.msc .odds .u{color:var(--up)}.msc .odds .d{color:var(--dn)}
+.msc .pl{margin-top:10px;padding:8px;border-radius:12px;border:1px solid var(--hair)}
+.msc .pl.on.L{border:2px solid var(--up)}.msc .pl.on.S{border:2px solid var(--dn)}
+.msc .plh{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:13px;color:var(--mut);font-weight:700}
+.msc .plh b{font-size:16px;font-weight:900}.msc .plh b.up{color:var(--up)}.msc .plh b.dn{color:var(--dn)}
+.msc .pl .px{margin-top:6px}
+.msigfoot .btn{white-space:nowrap}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1447,14 +1457,21 @@ MSIG.busy=true;MSIG.err='';const sym=S.sym,res={};box.innerHTML='<p class="note"
 const TFS=[['sc','5m'],['dt','15m'],['dt','1h'],['sw','4h'],['lt','1d']];
 try{for(const[st,tf]of TFS){try{const got=await fromBinance(sym,tf),k=got.k,htf=got.htf;
 const it=LR.map[lKey(sym,tf)]||{sym,tf,sides:{}};const r=alEval(it.sides?it:{...it,sides:{}},k,htf);if(!r){res[tf]={st,tf,none:true};continue}
-let op=null;if(r.v.kind==='win'){const d=r.v.side,b=r.P[d]&&r.P[d].best;op=b?pageOrder(r.k,r.A,r.i,b,d,tf,sym):null;res[tf]={st,tf,v:r.v,d,op,b,price:r.k[r.n].c}}else res[tf]={st,tf,v:r.v,price:r.k[r.n].c}}catch(e){fail++;res[tf]={st,tf,fail:true}}await sleep(30)}}finally{MSIG.busy=false}
+let dq=null;try{dq=dirOdds(r.k,r.A,r.i)}catch(e){}const c=r.k[r.n].c,a=r.A.atr[r.i],pl={};
+for(const d of['L','S']){const L=d==='L',b=r.P[d]&&r.P[d].best;let op=null;try{op=b?pageOrder(r.k,r.A,r.i,b,d,tf,sym):null}catch(e){}
+if(op&&isFinite(op.s)&&isFinite(op.t))pl[d]={e:op.lp??op.e,s:op.s,t:op.t,t1:op.t1,until:op.until,skip:op.skip,wr:b.te&&b.te.n?b.te.wr:null,n:b.te?b.te.n:0,ev:b.te&&b.te.n?b.te.ev:null,src:'cond'};
+else if(a>0)pl[d]={e:c,s:L?c-a:c+a,t:L?c+a:c-a,until:r.k[r.n].t+2*TF_MS[tf],wr:dq&&dq.n>=20?(L?dq.pu:dq.pd):null,n:dq?dq.n:0,ev:null,src:'atr'}}
+res[tf]={st,tf,v:r.v,d:r.v.kind==='win'?r.v.side:null,price:c,dq,pl}}catch(e){fail++;res[tf]={st,tf,fail:true}}await sleep(30)}}finally{MSIG.busy=false}
 MSIG.res=res;MSIG.sym=sym;MSIG.at=Date.now();MSIG.err=fail?`${fail}개 시간봉 시세를 못 받았어요.`:'';msigRender()}
 function msigRender(){const box=$('mSig');if(!box)return;const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));const sgn=v=>(v>=0?'+':'')+v.toFixed(2);
 const card=r=>{const E=STY[r.st];let vd='<span class="vd">쉬기</span>',body='';
 if(r.fail)vd='<span class="vd">못 받음</span>';else if(r.none)vd='<span class="vd">기록 부족</span>';
-else if(r.v.kind==='win'&&r.op){const L=r.d==='L',lp=r.op.lp??r.op.e,rr=Math.abs(r.op.t-lp)/Math.abs(lp-r.op.s);vd=`<span class="vd ${r.d}">${L?'롱':'숏'}</span>`;body=`<div class="px"><div><div class="k">진입(지정가)</div><div class="v">${fmt(lp)}</div></div><div><div class="k">손절</div><div class="v" style="color:var(--dn)">${fmt(r.op.s)}</div></div><div><div class="k">목표</div><div class="v" style="color:var(--up)">${fmt(r.op.t)}</div></div></div><div class="why">손익비 1:${isFinite(rr)?rr.toFixed(1):'-'}${r.b&&r.b.te&&r.b.te.n?` · 과거 승률 ${Math.round(r.b.te.wr*100)}% (${r.b.te.n}번) · 기대값 ${sgn(r.b.te.ev)}R`:''}${r.op.t1!=null?` · 절반 익절 ${fmt(r.op.t1)}`:''} · ${tWhen(r.op.until)}까지만 유효${r.op.skip?' · 지금 가격이 진입가에서 멀어서 넘기는 걸 권해요':''}</div>`}
-else if(r.v){body=`<div class="why">${esc(r.v.title||'')}${r.price?` · 지금 ${fmt(r.price)}`:''}</div>`}
-return`<div class="msc" style="--sc:${E.c}"><div class="top"><span class="nm">${esc(E.nm)}<small>${STF[r.tf]}봉</small></span>${vd}</div>${body}</div>`};
+else{if(r.d)vd=`<span class="vd ${r.d}">${r.d==='L'?'롱':'숏'} 우세</span>`;const dq=r.dq;
+body+=dq&&dq.n>=20?`<div class="odds"><span class="u">▲ 오를 확률 ${Math.round(dq.pu*100)}%</span><span class="d">▼ 내릴 확률 ${Math.round(dq.pd*100)}%</span></div><div class="why" style="margin-top:2px">비슷했던 과거 ${dq.n}번 중 평균 흔들림만큼 먼저 간 방향${Math.abs(dq.pu-0.5)<0.06?' · 거의 반반이에요':''}</div>`:'<div class="why">비슷한 과거가 적어서 확률을 못 냈어요.</div>';
+for(const d of['L','S']){const q=r.pl&&r.pl[d];if(!q)continue;const L=d==='L',on=r.d===d,rr=Math.abs(q.t-q.e)/Math.abs(q.e-q.s);
+body+=`<div class="pl ${on?'on '+d:''}"><div class="plh"><b class="${L?'up':'dn'}">${L?'롱':'숏'}이면</b><span>${on?'판정 신호':'참고용'}${q.wr!=null?` · 맞을 확률 ${Math.round(q.wr*100)}%`:''}${q.ev!=null?` · ${sgn(q.ev)}R`:''}</span></div><div class="px"><div><div class="k">진입</div><div class="v">${fmt(q.e)}</div></div><div><div class="k">손절</div><div class="v" style="color:var(--dn)">${fmt(q.s)}</div></div><div><div class="k">목표</div><div class="v" style="color:var(--up)">${fmt(q.t)}</div></div></div><div class="why">손익비 1:${isFinite(rr)?rr.toFixed(1):'-'}${q.t1!=null?` · 절반 익절 ${fmt(q.t1)}`:''} · ${tWhen(q.until)}까지${q.src==='atr'?' · 맞는 학습 조건이 없어서 평균 흔들림 1배로 잡았어요':q.n?` · 과거 ${q.n}번`:''}${q.skip?' · 지금 가격이 진입가에서 멀어요':''}</div></div>`}
+if(!r.d)body+='<div class="why" style="margin-top:6px">판정이 쉬기라서 롱·숏 칸은 참고용이에요. 비용을 빼면 손해일 수 있어요.</div>'}
+return`<div class="msc" style="--sc:${E.c}"><div class="top"><span class="nm">${esc(E.nm)}<small>${STF[r.tf]}봉${r.price?` · 지금 ${fmt(r.price)}`:''}</small></span>${vd}</div>${body}</div>`};
 const rs=['5m','15m','1h','4h','1d'].map(tf=>MSIG.res[tf]).filter(Boolean);if(!rs.length){box.innerHTML='<p class="note">아직 못 받았어요.</p>';return}
 box.innerHTML=`<div class="msig">${rs.map(card).join('')}</div><div class="msigfoot"><span class="note" style="margin:0">${new Date(MSIG.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} 기준${MSIG.err?' · '+esc(MSIG.err):''}. 판정 화면과 같은 계산이에요. 주문은 직접 하세요.</span><button class="btn ghost" id="mSigRe" style="min-height:36px;padding:0 12px">새로 받기</button></div>`}
 

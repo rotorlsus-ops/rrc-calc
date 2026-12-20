@@ -256,6 +256,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 .mbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .mplanbtn{min-height:40px;padding:0 4px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font:800 14px "Noto Sans KR";white-space:nowrap;cursor:pointer}
 .mplanbtn[data-act="j"]{background:var(--ink);color:var(--bg)}
+.mpc .far{background:rgba(240,185,11,.16);color:#f0b90b;border-radius:10px;padding:7px 8px;font-size:13px;font-weight:800;line-height:1.45;margin:0 0 8px;text-align:center}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1520,8 +1521,8 @@ else{const nw=R0.r.now||{},px=R0.price,box3=(a,b,c)=>`<div class="px">${[a,b,c].
   const vk=s1.n<20?'n':pos0(s1)?'g':'r',vt=s1.n<20?'기록이 적어요':pos0(s1)?'과거에 이득':'과거에 손해',rw=(k,v,c,pp)=>`<div class="r"><span>${k}</span><b class="${c||''}">${v}</b><i>${pp||''}</i></div>`;
   return`<div class="mpc ${cl}${stp?' star':''}${on?' on':''}"><div class="h">${stp?'★ ':''}${nm}${on?' <small>지금 신호</small>':''}</div>`+
   `<div class="vb2 ${vk}"><b>${vt} ${av(s1)}</b><small>과거 ${s1.n}번 · 맞을 확률 ${s1.n?Math.round(s1.wr*100)+'%':'-'}</small></div>`+
-  rw('진입',fmt(p.e),'',pc(p.e))+rw('손절'+(p.ref?'*':''),fmt(p.s),'dn',pc(p.s))+rw('목표'+(p.ref&&p.t!=null?'*':''),p.t!=null?fmt(p.t):mEsc(p.tNote||'없음'),'up',p.t!=null?pc(p.t):'')+
-  (p.cond?`<div class="nt">${mEsc(p.cond)}${p.ref?' · *는 참고값':''}</div>`:'')+mBtns({d,e:p.e,s:p.s,t:p.t,tf,src:E.nm+(E.sub?' '+E.sub:''),n:PM?0:s1.n,wr:s1.wr||0,ev:PM?0:(s1.avg||0)})+
+  (()=>{const g=px&&p.e?(p.e/px-1)*100:0;return !on&&Math.abs(g)>=3?`<div class="far">지금 가격보다 ${Math.abs(g).toFixed(1)}% ${g>0?'위':'아래'}예요.<br>여기까지 ${g>0?'올라와야':'내려와야'} 진입이라 당분간 자리가 아니에요.</div>`:''})()+rw('진입',fmt(p.e),'',px?'지금보다 '+pc(p.e):'')+rw('손절'+(p.ref?'*':''),fmt(p.s),'dn',pc(p.s))+rw('목표'+(p.ref&&p.t!=null?'*':''),p.t!=null?fmt(p.t):mEsc(p.tNote||'없음'),'up',p.t!=null?pc(p.t):'')+
+  (p.cond?`<div class="nt">${mEsc(p.cond)}${p.ref?' · *는 참고값':''}${px&&(d===1?p.s>px:p.s<px)?' · 손절은 진입가 기준이라 지금 가격보다 '+(d===1?'위':'아래')+'에 있어요':''}</div>`:'')+mBtns({d,e:p.e,s:p.s,t:p.t,tf,src:E.nm+(E.sub?' '+E.sub:''),n:PM?0:s1.n,wr:s1.wr||0,ev:PM?0:(s1.avg||0)})+
   `<div class="ck"><span class="${ok1?'mg':'mr'}">${ok1?'✓':'✗'} 과거 플러스</span><span class="${p.tr?'mg':'mr'}">${p.tr?'✓':'✗'} 큰 추세 같음</span><span class="${ok2?'mg':'mr'}">${ok2?'✓':'✗'} 추세 같을 때 플러스</span></div></div>`};
   h+=`<div class="msub">롱일 때 · 숏일 때 <small>★ = 아래 ✓ 세 개 다</small></div><div class="mplan">${side(1,PL.L)}${side(-1,PL.S)}</div>${PL.note?`<p class="note" style="margin:6px 0 0">${mEsc(PL.note)}</p>`:''}`}
  if(!EQM&&nw.sig)h+=`<div class="srstar">${star?'★ 과거 근거가 겹친 자리예요':'★ 아님'}<div>${[[okA,`과거 시험 ${sA.n}번 · 비용 빼고 ${sA.n?(PM?pS(sA.tot):mSg(sA.avg)+'R'):'-'}`],[!!nw.tr,'큰 추세(200봉 이동평균)와 같은 방향'],[okT,`추세 같은 거래만 ${sT.n}번 · ${sT.n?(PM?pS(sT.tot):mSg(sT.avg)+'R'):'-'}`]].map(([o,t])=>`<span class="${o?'mg':'mr'}">${o?'✓':'✗'} ${t}</span>`).join('')}</div>${star?'<small>그래도 확실한 자리는 아니에요. 한 번 위험은 1%로.</small>':''}</div>`;

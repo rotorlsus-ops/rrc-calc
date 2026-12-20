@@ -273,9 +273,8 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{d
 </section>
 
 <div class="stopday" id="guard" hidden></div>
-<nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="a" aria-pressed="false">분석</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button></nav>
+<nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button></nav>
 <div class="tabp" data-tab="g" hidden><section><h2>차트</h2><p class="note" id="jChartNote" style="margin:6px 0 0"></p><div id="chartBox" style="margin-top:10px"><svg id="chart" width="100%" height="470" role="img" aria-label="캔들, 이동평균선, 볼린저 밴드, RSI, MACD 차트"></svg></div><details class="more" id="liqBox" hidden><summary id="liqSum">청산 몰림 보기 (추정)</summary><div class="liqreal" id="liqReal"></div><div id="liqLad"></div><p class="note" id="liqLine"></p></details><details class="more" id="srBox" hidden><summary id="srSum">지지·저항 보기</summary><div id="srLad"></div><p class="note" id="srNote"></p></details></section></div>
-<div class="tabp" data-tab="a" hidden><section><h2>차트분석</h2><div class="mtfs" id="caTf"></div><div id="caBox"><p class="note">분석 칸을 열면 과거 캔들을 받아서 계산해요.</p></div></section></div>
 <div class="tabp" data-tab="v">
 
 <section>
@@ -1834,7 +1833,7 @@ $('lrnLoad').addEventListener('click',()=>{const t=$('lrnPaste').value.trim();if
 $('lrnClear').addEventListener('click',()=>{if(Date.now()-LR.clr>4000){LR.clr=Date.now();$('lrnClear').textContent='한 번 더 누르면 지워요';setTimeout(()=>{$('lrnClear').textContent='학습 결과 지우기'},4000);return}LR.map={};lrnPersist();$('lrnClear').textContent='학습 결과 지우기';$('lrnIo').textContent='이 기기의 학습 결과를 지웠어요.';if(S.A)renderVerdict();else renderLearn()});
 $('qGo').addEventListener('click',async()=>{S.quickOn=true;const g=$('qGo');g.textContent='다시 비교하기';g.disabled=true;try{if(S.mkt==='coin'&&S.live)await load(true)}finally{g.disabled=false}renderQuick()});
 // tab buttons: show one part of the page at a time
-const TABS=['v','g','a','c','i','l','j'];
+const TABS=['v','g','c','i','l','j'];
 function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));store.set('tab',t);if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
 function goTo(t,id,blk){showTab(t);const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);const n=$('tabs');if(n.getBoundingClientRect&&n.getBoundingClientRect().top<0&&n.scrollIntoView)n.scrollIntoView({block:'start'})});
@@ -1904,7 +1903,7 @@ document.addEventListener('visibilitychange',()=>{try{liqWs()}catch(e){}});
 {const _ld=load;load=async function(q){const k0=S.k,was=S.live,m0=S.mkt,s0=S.sym,t0=S.tf;const r=await _ld.apply(this,arguments);if(S.live&&S.k!==k0&&S.k&&S.k.length){S.feedOk=Date.now();S.feedFail=0}else if(q&&was&&S.k===k0&&S.k&&S.k.length&&S.mkt===m0&&S.sym===s0&&S.tf===t0){S.live=true;S.feedFail=(S.feedFail||0)+1}try{feedShow()}catch(e){}return r}}
 document.addEventListener('visibilitychange',()=>{try{if(!document.hidden&&S.live&&S.mkt==='coin'&&$('auto').checked&&S.feedOk&&Date.now()-S.feedOk>45e3)load(true)}catch(e){}});
 {const b=$('jbk');if(b)b.addEventListener('click',jBackup);const pk=$('jrsPick'),f=$('jrsFile');if(pk&&f){pk.addEventListener('click',()=>f.click());f.addEventListener('change',()=>{const x=f.files&&f.files[0];if(!x)return;if(x.size>40e6){$('jbkNote').textContent='파일이 너무 커요.';return}const r=new FileReader();r.onload=()=>{$('jbkNote').textContent=jRestore(String(r.result));f.value=''};r.readAsText(x)})}}
-$('caTf').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;store.set('caTf',b.dataset.tf);caLoad(false)});$('caBox').addEventListener('click',ev=>{if(ev.target.closest('#caRe'))caLoad(true)});if($('mSig')&&$('mPick')){$('mSig').addEventListener('click',ev=>{if(ev.target.closest('#mSigRe'))msigLoad(true)});$('mPick').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||!SR[b.dataset.st])return;store.set('mSt',b.dataset.st);styleShow();msigLoad(false)});}
+if($('caTf')&&$('caBox')){$('caTf').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;store.set('caTf',b.dataset.tf);caLoad(false)});$('caBox').addEventListener('click',ev=>{if(ev.target.closest('#caRe'))caLoad(true)});}if($('mSig')&&$('mPick')){$('mSig').addEventListener('click',ev=>{if(ev.target.closest('#mSigRe'))msigLoad(true)});$('mPick').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||!SR[b.dataset.st])return;store.set('mSt',b.dataset.st);styleShow();msigLoad(false)});}
 try{styleShow()}catch(e){}
 }
 </script>

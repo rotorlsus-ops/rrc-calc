@@ -1,6 +1,6 @@
 {
- "name": "배관 계산기",
- "short_name": "배관계산",
+ "name": "KMS 배관 계산기",
+ "short_name": "KMS 배관",
  "lang": "ko",
  "start_url": "./",
  "scope": "./",
@@ -8,7 +8,17 @@
  "background_color": "#0f1a20",
  "theme_color": "#0f1a20",
  "icons": [
-  {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
  ]
 }

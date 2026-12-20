@@ -106,6 +106,10 @@ svg{width:100%;height:auto;margin-top:8px}
   <label>용접 갭 (한 곳당, mm) — 오비탈 맞대기는 보통 0</label>
   <input id="c_gap" type="text" inputmode="decimal" value="0">
   <div class="res" id="c_res"></div>
+  <div id="r_3d" style="display:none"><div class="sub" style="margin-top:12px">완성 모양 (3D) — 손가락으로 끌어서 돌려 보세요</div>
+   <canvas id="r_cv" style="width:100%;height:320px;touch-action:none;display:block;margin-top:6px;background:#0b1419;border-radius:12px"></canvas>
+   <div class="seg" id="r_views" style="margin-top:8px"><button data-v="iso" class="on">3D</button><button data-v="top">위에서</button><button data-v="front">앞에서</button><button data-v="side">옆에서</button></div>
+   <div class="note">노란 네모 = 부품 중심, 초록 숫자 = 그 튜브를 자를 길이, 회색 짧은 선 = 티의 나머지 구멍이에요.</div></div>
  </div>
  <div class="note">절단 길이 = 도면 치수 − 양쪽 부품의 "중심~끝" 길이 − 용접 갭. 부품 값은 [설정]에서 고칠 수 있어요.</div>
 </section>
@@ -234,7 +238,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-4";
+const APPV="2026-12-20-5";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -305,6 +309,7 @@ function takeoff(key,size,customId){
 }
 function calcCut(){
  if(S.cmode==="run"){calcRun();return}
+ if($("r_3d"))$("r_3d").style.display="none";
  const size=$("c_size").value,cc=lenIn("c_cc"),gap=num($("c_gap").value)||0;
  const a=$("c_a").value,b=$("c_b").value;
  $("c_custom").style.display=(a==="custom"||b==="custom")?"flex":"none";
@@ -574,57 +579,59 @@ function calcMulti(size,R,G,r,svg){
 }
 
 // ===== 3D 그림 그리기 (손가락으로 돌리기) =====
-let M3=null,VIEW={yaw:-35,pitch:30};
+let M3=null,VIEW={yaw:-35,pitch:30},MR=null,VIEWR={yaw:-35,pitch:30};
 const VIEWS={iso:{yaw:-35,pitch:30},top:{yaw:0,pitch:90},front:{yaw:0,pitch:0},side:{yaw:90,pitch:0}};
-function draw3d(){
- const cv=$("b_cv");if(!cv||!M3||cv.offsetParent===null)return;
+function draw3d(){draw3dOn($("b_cv"),M3,VIEW);if($("r_cv"))draw3dOn($("r_cv"),MR,VIEWR)}
+function draw3dOn(cv,M,VW){
+ if(!cv||!M||cv.offsetParent===null)return;
  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||320,H=cv.clientHeight||300;
  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
- const ya=VIEW.yaw*Math.PI/180,pa=VIEW.pitch*Math.PI/180;
+ const ya=VW.yaw*Math.PI/180,pa=VW.pitch*Math.PI/180;
  const prj=p=>{const x1=p[0]*Math.cos(ya)-p[1]*Math.sin(ya),y1=p[0]*Math.sin(ya)+p[1]*Math.cos(ya);
   const y2=y1*Math.cos(pa)-p[2]*Math.sin(pa),z2=y1*Math.sin(pa)+p[2]*Math.cos(pa);return [x1,-z2,y2]};
- const all=M3.C.map(prj);
+ const all=[...M.C,...(M.stubs||[]).flat()].map(prj);
  const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),mx=Math.min(...xs),Mx=Math.max(...xs),my=Math.min(...ys),My=Math.max(...ys);
  const PAD=46,sc=Math.min((W-2*PAD)/((Mx-mx)||1),(H-2*PAD)/((My-my)||1));
  const S2=p=>{const q=prj(p);return [PAD+(W-2*PAD-(Mx-mx)*sc)/2+(q[0]-mx)*sc,PAD+(H-2*PAD-(My-my)*sc)/2+(q[1]-my)*sc,q[2]]};
  // 바닥 그림자
- const zmin=Math.min(...M3.C.map(p=>p[2]));
- if(VIEW.pitch>5&&VIEW.pitch<85){g.strokeStyle="rgba(143,167,178,.18)";g.lineWidth=6;g.lineCap="round";g.beginPath();
-  M3.C.forEach((p,i)=>{const s=S2([p[0],p[1],zmin]);i?g.lineTo(s[0],s[1]):g.moveTo(s[0],s[1])});g.stroke()}
+ const zmin=Math.min(...M.C.map(p=>p[2]));
+ if(VW.pitch>5&&VW.pitch<85){g.strokeStyle="rgba(143,167,178,.18)";g.lineWidth=6;g.lineCap="round";g.beginPath();
+  M.C.forEach((p,i)=>{const s=S2([p[0],p[1],zmin]);i?g.lineTo(s[0],s[1]):g.moveTo(s[0],s[1])});g.stroke()}
  // 튜브: 먼 곳부터
- const P=M3.C.map(S2),zs=P.map(p=>p[2]),zlo=Math.min(...zs),zhi=Math.max(...zs);
+ const P=M.C.map(S2),zs=P.map(p=>p[2]),zlo=Math.min(...zs),zhi=Math.max(...zs);
  const seg=[];for(let i=0;i<P.length-1;i++)seg.push([P[i],P[i+1],(P[i][2]+P[i+1][2])/2]);
+ (M.stubs||[]).forEach(([p,q])=>{const a=S2(p),b=S2(q);seg.push([a,b,(a[2]+b[2])/2,1])});
  seg.sort((a,b)=>b[2]-a[2]);
- seg.forEach(([a,b,z])=>{const k=zhi-zlo>1e-6?(z-zlo)/(zhi-zlo):0;
+ seg.forEach(([a,b,z,st])=>{const k=zhi-zlo>1e-6?(z-zlo)/(zhi-zlo):0;
   g.lineCap="round";g.strokeStyle="#0b1419";g.lineWidth=11;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
-  g.strokeStyle=`rgb(${Math.round(63-30*k)},${Math.round(193-70*k)},${Math.round(201-60*k)})`;g.lineWidth=8;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()});
+  g.strokeStyle=st?"#5b7480":`rgb(${Math.round(63-30*k)},${Math.round(193-70*k)},${Math.round(201-60*k)})`;g.lineWidth=8;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()});
  const lab=(x,y,t,c,fs=12)=>{g.font=`800 ${fs}px system-ui,sans-serif`;g.textAlign="center";g.lineWidth=4;g.strokeStyle="#17262e";g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y)};
  // 구간 길이
- const Vs=M3.V.map(S2),cx=Vs.reduce((a,p)=>a+p[0],0)/Vs.length,cy=Vs.reduce((a,p)=>a+p[1],0)/Vs.length;
+ const Vs=M.V.map(S2),cx=Vs.reduce((a,p)=>a+p[0],0)/Vs.length,cy=Vs.reduce((a,p)=>a+p[1],0)/Vs.length;
  const away=(p,d)=>{let vx=p[0]-cx,vy=p[1]-cy,l=Math.hypot(vx,vy)||1;return [p[0]+vx/l*d,p[1]+vy/l*d+4]};
- for(let i=0;i<Vs.length-1;i++){const v=M3.segV[i];if(isNaN(v))continue;const a=Vs[i],b=Vs[i+1];if(Math.hypot(b[0]-a[0],b[1]-a[1])<45)continue;
+ for(let i=0;i<Vs.length-1;i++){const v=M.segV[i];if(v==null||(typeof v==="number"&&isNaN(v)))continue;const a=Vs[i],b=Vs[i+1];if(Math.hypot(b[0]-a[0],b[1]-a[1])<45)continue;
   const mx2=(a[0]+b[0])/2,my2=(a[1]+b[1])/2,l=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/l,ny=(b[0]-a[0])/l;
   const cand=[[mx2+nx*14,my2+ny*14+4],[mx2-nx*14,my2-ny*14+4]],busy=Vs.slice(1,-1).map(p=>away(p,24));
   const far=q=>Math.min(...busy.map(z=>Math.hypot(z[0]-q[0],z[1]-q[1])),999);const q=far(cand[0])>=far(cand[1])?cand[0]:cand[1];
-  if(far(q)>26)lab(q[0],q[1],n1(v),"#8fa7b2",11)}
- const s0=Vs[0];g.fillStyle="#8fa7b2";g.beginPath();g.arc(s0[0],s0[1],5,0,7);g.fill();{const q=away(s0,20);lab(q[0],q[1],"시작","#8fa7b2")}
- {const e=Vs[Vs.length-1],q=away(e,20);lab(q[0],q[1],"끝","#8fa7b2")}
- Vs.slice(1,-1).forEach((p,i)=>{g.fillStyle="#ffd166";g.beginPath();g.arc(p[0],p[1],6,0,7);g.fill();
-  const q=away(p,24),m=M3.marks[i];lab(q[0],q[1],("①②③④⑤⑥⑦⑧⑨⑩"[i]||(i+1)+"번")+(m!==undefined?" "+n1(m):""),"#ffd166",13)});
+  if(far(q)>26)lab(q[0],q[1],typeof v==="string"?v:n1(v),M.vlab?"#7be0a0":"#8fa7b2",11)}
+ const s0=Vs[0];g.fillStyle="#8fa7b2";g.beginPath();g.arc(s0[0],s0[1],5,0,7);g.fill();{const q=away(s0,20);lab(q[0],q[1],M.startLab||"시작","#8fa7b2")}
+ {const e=Vs[Vs.length-1],q=away(e,20);lab(q[0],q[1],M.endLab||"끝","#8fa7b2")}
+ Vs.slice(1,-1).forEach((p,i)=>{g.fillStyle="#ffd166";g.beginPath();if(M.vlab)g.rect(p[0]-6,p[1]-6,12,12);else g.arc(p[0],p[1],6,0,7);g.fill();
+  const q=away(p,24);if(M.vlab){lab(q[0],q[1],M.vlab[i],"#ffd166",12);return}const m=M.marks[i];lab(q[0],q[1],("①②③④⑤⑥⑦⑧⑨⑩"[i]||(i+1)+"번")+(m!==undefined?" "+n1(m):""),"#ffd166",13)});
  // 방향 표시 (작은 축)
  const o=[30,H-22],ax=(v,t,c)=>{const a=prj([0,0,0]),b=prj(v),dx=b[0]-a[0],dy=b[1]-a[1];g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(o[0],o[1]);g.lineTo(o[0]+dx*18,o[1]+dy*18);g.stroke();
   if(Math.hypot(dx,dy)>.3)lab(o[0]+dx*26,o[1]+dy*26+4,t,c,10)};
  ax([1,0,0],"앞","#8fa7b2");ax([0,1,0],"왼","#8fa7b2");ax([0,0,1],"위","#ffd166");
 }
-(function(){
- const cv=$("b_cv");let drag=null;
- cv.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY,VIEW.yaw,VIEW.pitch];cv.setPointerCapture(e.pointerId)});
- cv.addEventListener("pointermove",e=>{if(!drag)return;VIEW.yaw=drag[2]-(e.clientX-drag[0])*0.6;VIEW.pitch=Math.max(-10,Math.min(90,drag[3]+(e.clientY-drag[1])*0.5));draw3d()});
+[["b_cv","b_views",()=>VIEW,v=>VIEW=v],["r_cv","r_views",()=>VIEWR,v=>VIEWR=v]].forEach(([cid,vid,get,put])=>{
+ const cv=$(cid);if(!cv)return;let drag=null;
+ cv.addEventListener("pointerdown",e=>{const V=get();drag=[e.clientX,e.clientY,V.yaw,V.pitch];cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener("pointermove",e=>{if(!drag)return;put({yaw:drag[2]-(e.clientX-drag[0])*0.6,pitch:Math.max(-10,Math.min(90,drag[3]+(e.clientY-drag[1])*0.5))});draw3d()});
  const end=()=>drag=null;cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
- document.querySelectorAll("#b_views button").forEach(b=>b.onclick=()=>{VIEW={...VIEWS[b.dataset.v]};
-  document.querySelectorAll("#b_views button").forEach(x=>x.classList.toggle("on",x===b));draw3d()});
- window.addEventListener("resize",draw3d);
-})();
+ document.querySelectorAll(`#${vid} button`).forEach(b=>b.onclick=()=>{put({...VIEWS[b.dataset.v]});
+  document.querySelectorAll(`#${vid} button`).forEach(x=>x.classList.toggle("on",x===b));draw3d()});
+});
+window.addEventListener("resize",draw3d);
 
 // ===== 단위 변환 =====
 const LU={in:IN,mm:1,cm:10,m:1000,ft:304.8};
@@ -691,20 +698,40 @@ document.querySelectorAll("#c_mode button").forEach(b=>b.onclick=()=>{setCMode(b
 function drawRun(){
  if(!S.fit[S.run.start])S.run.start="none";
  $("r_start").innerHTML=partOpts(S.run.start);
- const n=S.run.segs.length;
+ const n=S.run.segs.length,VR=runGeo(S.run).vert;
  $("r_segs").innerHTML=S.run.segs.map((g,i)=>`<div class="bend">
   <div class="hd"><span>${i+1}번 튜브</span>${n>1?`<button data-rdel="${i}">삭제</button>`:""}</div>
   <label>앞 부품 중심 ~ 끝 부품 중심 (도면 치수) <span class="uL">${S.unit==="in"?"(inch)":"(mm)"}</span></label>
   <input type="text" inputmode="decimal" data-ri="${i}" data-rk="cc" value="${esc(g.cc)}" placeholder="예: 300">
   <label>${i+1}번 튜브 끝 부품</label><select data-ri="${i}" data-rk="fit">${partOpts(S.fit[g.fit]?g.fit:"none")}</select>
+  ${i<n-1&&S.fit[g.fit]?`<div class="row"><div><label>다음 튜브 방향</label><select data-ri="${i}" data-rk="d">${RDIRS.filter(([k])=>k==="S"||VR[i]||g.d===k||(k!=="F"&&k!=="B")).map(([k,t])=>`<option value="${k}"${runDir(g)===k?" selected":""}>${t}</option>`).join("")}</select></div>
+  ${g.fit==="tee"&&runDir(g)==="S"?`<div><label>티 가지 방향</label><select data-ri="${i}" data-rk="bd">${RDIRS.filter(([k])=>k!=="S"&&(VR[i]||g.bd===k||(k!=="F"&&k!=="B"))).map(([k,t])=>`<option value="${k}"${(g.bd||"L")===k?" selected":""}>${t}</option>`).join("")}</select></div>`:""}</div>`:""}
  </div>`).join("");
- $("r_segs").querySelectorAll("[data-rk]").forEach(e=>{const h=()=>{S.run.segs[+e.dataset.ri][e.dataset.rk]=e.value;save();calcCut()};e.oninput=h;e.onchange=h});
+ $("r_segs").querySelectorAll("[data-rk]").forEach(e=>{const h=()=>{S.run.segs[+e.dataset.ri][e.dataset.rk]=e.value;save();calcCut()};e.oninput=h;e.onchange=e.tagName==="SELECT"?()=>{h();setTimeout(drawRun,0)}:h});
  $("r_segs").querySelectorAll("[data-rdel]").forEach(e=>e.onclick=()=>{S.run.segs.splice(+e.dataset.rdel,1);save();drawRun();calcCut()});
 }
 $("r_start").addEventListener("change",()=>{S.run.start=$("r_start").value;save();calcCut()});
 $("r_add").onclick=()=>{const L=S.run.segs[S.run.segs.length-1];if(L&&L.fit==="none")L.fit="elbow";S.run.segs.push({cc:"",fit:"none"});save();drawRun();calcCut();
  const ins=$("r_segs").querySelectorAll('input[data-rk="cc"]');ins[ins.length-1].focus()};
 $("r_save").onclick=()=>saveJob("run","r_name","r_msg");
+// 연속 구간 3D: 부품마다 다음 튜브 방향 (직진·왼쪽·오른쪽·위·아래·앞·뒤, 꺾으면 90°)
+const RDIRS=[["S","직진"],["L","왼쪽"],["R","오른쪽"],["U","위"],["D","아래"],["F","앞"],["B","뒤"]];
+function runDir(g){return g.d||(g.fit==="tee"||!S.fit[g.fit]?"S":g.fit==="elbow"?"L":"S")}
+function runGeo(run,unit){
+ const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a);return l<1e-9?null:mul(a,1/l)};
+ const toMM=v=>{const n=num(v);return isNaN(n)?NaN:((unit||S.unit)==="in"?n*IN:n)};
+ const perp=(d,h,k)=>{const Z=[0,0,1],left=crs(Z,h),w={L:left,R:mul(left,-1),U:Z,D:[0,0,-1],F:h,B:mul(h,-1)}[k]||left;return nrm(add(w,mul(d,-dot(w,d))))};
+ const L=run.segs.map(g=>toMM(g.cc)),known=L.filter(v=>v>0),def=known.length?known.reduce((a,b)=>a+b,0)/known.length:200;
+ let d=[1,0,0],h=[1,0,0];const V=[[0,0,0]],vert=[],stubs=[],bad=[];
+ run.segs.forEach((g,i)=>{V.push(add(V[i],mul(d,L[i]>0?L[i]:def)));
+  if(i===run.segs.length-1)return;vert.push(Math.abs(d[2])>0.05);
+  const k=S.fit[g.fit]?runDir(g):"S",sl=(L[i]>0?L[i]:def)*0.3;
+  if(k!=="S"){const u=perp(d,h,k);if(!u)bad.push(i+1);else{if(g.fit==="tee")stubs.push([V[i+1],add(V[i+1],mul(d,sl))]);d=u}}
+  else if(g.fit==="tee"){const u=perp(d,h,g.bd||"L");if(u)stubs.push([V[i+1],add(V[i+1],mul(u,sl))])}
+  const hz=nrm([d[0],d[1],0]);if(hz)h=hz});
+ return {V,vert,stubs,bad};
+}
 // 연속 구간 계산 (mm). 반환: 튜브마다 절단 길이·부품·용접 수
 function runCalc(run,size,unit,gap){
  const toMM=v=>{const n=num(v);return isNaN(n)?NaN:(unit==="in"?n*IN:n)},tk=k=>k==="none"||!S.fit[k]?0:takeoff(k,size);
@@ -719,6 +746,12 @@ function runCalc(run,size,unit,gap){
 }
 function calcRun(){
  const size=$("c_size").value,gap=num($("c_gap").value)||0,r=$("c_res"),R=runCalc(S.run,size,S.unit,gap);
+ $("r_3d").style.display="";
+ {const G=runGeo(S.run),nm=k=>S.fit[k]?S.fit[k].name.replace(/^용접\s*/,"").replace(/\s*90°/,""):"";
+  MR={C:G.V,V:G.V,stubs:G.stubs,segV:R.pieces?R.pieces.map((p,i)=>p&&p.cut>0?`${i+1}번 ${n1(p.cut)}`:`${i+1}번`):[],
+   vlab:S.run.segs.slice(0,-1).map(g=>nm(g.fit)||"이음"),startLab:nm(S.run.start)?"시작 "+nm(S.run.start):"시작",endLab:nm(S.run.segs[S.run.segs.length-1].fit)?"끝 "+nm(S.run.segs[S.run.segs.length-1].fit):"끝"};
+  setTimeout(draw3d,0);
+  if(G.bad.length)setTimeout(()=>r.insertAdjacentHTML("beforeend",`<div class="warn">⚠ ${G.bad.join(", ")}번 튜브 끝 부품: 지금 튜브가 가는 방향과 같은 쪽이라 그 방향으로는 꺾을 수 없어요. 다른 방향을 고르세요.</div>`),0)}
  if(R.err){r.innerHTML=`<span class="err">${R.err}</span>`;return}
  const bad=R.pieces.map((p,i)=>p&&p.cut<=0?i+1:0).filter(x=>x);
  if(bad.length){r.innerHTML=`<span class="err">${bad.join(", ")}번 튜브 절단 길이가 0 이하예요. 도면 치수를 확인하세요.</span>`;return}

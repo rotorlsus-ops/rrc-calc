@@ -31,7 +31,8 @@ a{color:inherit}
 .nav button{min-height:38px;padding:4px 14px;border-color:var(--acc);color:var(--acc)}
 .sync{font-size:13px;opacity:.7;margin-top:4px}
 .tabs,.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
-.tabs{margin-top:18px}.days{margin-top:10px}
+.tabs{margin-top:18px}.regs+.tabs{margin-top:8px}
+.regs button{font-size:18px;font-weight:700;padding:8px 22px}.regs button[aria-pressed=true]{background:var(--chalk)!important;border-color:var(--chalk)!important;color:#10231b!important}.days{margin-top:10px}
 .tabs button,.days button{flex:none;border-color:rgba(255,255,255,.3);color:var(--chalk)}
 .tabs button{font-size:17px;font-weight:600;padding:8px 18px}
 .tabs button small,.days button small{font-weight:400;opacity:.75;margin-inline-start:6px}
@@ -200,6 +201,7 @@ body.simple #sync{display:none}
 <div class="top"><h1>스포츠토토 확률 계산기</h1>
 <nav class="nav"><a href="#an">분석</a><a href="#combo">조합</a><a href="#rec">기록</a><a href="#check">검증</a><a href="#manual">설명서</a><button type="button" id="inst" hidden>앱으로 설치</button><button type="button" id="simbtn">전체 보기</button></nav></div>
 <p class="sync" id="sync">저장: 이 휴대폰</p>
+<div class="tabs regs" id="regs" role="group" aria-label="해외·국내"></div>
 <div class="tabs" id="tabs" role="group" aria-label="종목"></div>
 <div class="days" id="days" role="group" aria-label="날짜"></div>
 <div class="list" id="list"></div>
@@ -413,7 +415,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-17";
+const APPV="2026-12-20-18";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -445,7 +447,7 @@ const SAMPLE=()=>[
   mk('volleyball',2,['16:00','V-리그 여자','흥국생명','현대건설',1.65,null,2.1,2.2,1.4,1.9,1.6,'WWLWW','WLWWL',0,1,4,3,0,0,3,0,2])];
 
 /* ---- 상태: 불러오기와 검증 ---- */
-let S={sport:'soccer',date:DAYS[0],sel:null,matches:null,combo:[],unit:1000,t:0};
+let S={region:'ovs',sport:'soccer',date:DAYS[0],sel:null,matches:null,combo:[],unit:1000,t:0};
 const clean=st=>{
   const o={...S,...(st&&typeof st==='object'?st:{})};
   const okM=m=>m&&typeof m==='object'&&typeof m.id==='string'&&m.id.length<40&&SP[m.sport]&&/^\d{4}-\d{2}-\d{2}$/.test(String(m.date||''));
@@ -453,6 +455,7 @@ const clean=st=>{
   if(o.matches)o.matches.forEach(m=>{for(const k in TXTMAX)m[k]=String(m[k]??'').slice(0,TXTMAX[k]);if(m.pred&&!(Array.isArray(m.pred.fin)&&m.pred.fin.length===3))delete m.pred});
   o.combo=Array.isArray(o.combo)?o.combo.filter(c=>c&&Array.isArray(c.p)&&c.p.length===3&&Array.isArray(c.o)&&c.o.length===3&&Array.isArray(c.s)).map(c=>({...c,n:String(c.n||'').slice(0,70),t:String(c.t||'').slice(0,60),s:c.s.filter(i=>i===0||i===1||i===2)})).slice(0,30):[];
   if(!SP[o.sport])o.sport='soccer';
+  if(o.region!=='dom')o.region='ovs';
   o.unit=Math.min(100000,Math.max(100,parseInt(o.unit)||1000));
   o.real=Array.isArray(o.real)?o.real.filter(r=>r&&typeof r==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.d||''))).map(r=>({id:String(r.id||'r'+Math.random()).slice(0,40),d:String(r.d),memo:String(r.memo||'').slice(0,40),cost:Math.min(1e7,Math.max(0,Math.round(+r.cost||0))),win:r.win===''||r.win==null||!isFinite(+r.win)?'':Math.min(1e8,Math.max(0,Math.round(+r.win)))})).slice(-2000):[];
   o.t=+o.t||0;
@@ -549,9 +552,10 @@ function reasons(m,R){
 
 /* ---- 화면 ---- */
 function drawNav(){
-  $('tabs').innerHTML=Object.entries(SP).map(([k,v])=>`<button type="button" data-sp="${k}" aria-pressed="${S.sport===k}">${v.n}<small>${S.matches.filter(m=>m.sport===k&&m.date===S.date).length}</small></button>`).join('');
-  $('days').innerHTML=DAYS.map(k=>`<button type="button" data-day="${k}" aria-pressed="${S.date===k}">${dayLabel(k)}<small>${S.matches.filter(m=>m.sport===S.sport&&m.date===k).length}</small></button>`).join('');
-  const L=S.matches.filter(m=>m.sport===S.sport&&m.date===S.date).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+  $('regs').innerHTML=[['ovs','해외'],['dom','국내']].map(([k,n])=>`<button type="button" data-rg="${k}" aria-pressed="${S.region===k}">${n}<small>${S.matches.filter(m=>m.date===S.date&&isDom(m)===(k==='dom')).length}</small></button>`).join('');
+  $('tabs').innerHTML=Object.entries(SP).map(([k,v])=>`<button type="button" data-sp="${k}" aria-pressed="${S.sport===k}">${v.n}<small>${S.matches.filter(m=>m.sport===k&&m.date===S.date&&inR(m)).length}</small></button>`).join('');
+  $('days').innerHTML=DAYS.map(k=>`<button type="button" data-day="${k}" aria-pressed="${S.date===k}">${dayLabel(k)}<small>${S.matches.filter(m=>m.sport===S.sport&&m.date===k&&inR(m)).length}</small></button>`).join('');
+  const L=S.matches.filter(m=>m.sport===S.sport&&m.date===S.date&&inR(m)).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   $('list').innerHTML=L.length?L.map(m=>{const R=calc(m),dr=R.sp.draw,fin=done(m)&&m.pred?m.pred.fin:R.fin;const ft=argmax(fin);
     const od=done(m)?`<span class="fin">종료 ${esc(+m.hsc)}:${esc(+m.asc)}</span>`:R.badOdds?'<span class="c1">배당 없음 · 베트맨 붙여넣기</span>':[0,1,2].filter(i=>dr||i!==1).map(i=>`<span class="${R.ev[i]>0?'v':'c'+i}">${['승','무','패'][i]} ${R.o[i].toFixed(2)}${R.ev[i]>0?' 가치':''}</span>`).join('');
     return `<button type="button" class="mrow f${ft}" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}${Math.max(...R.mkt)>=0.6&&!R.badOdds?' <small class="stb">✔ 안정</small>':''}${condHit(m,R)?' <small class="stb cond">★ 조건</small>':''}</span><span class="mt"><span><b class="ph ${ft===0?'fav':''}">[승] ${pc(fin[0],0)}</b> ${esc(m.hn)}</span><span class="vsx">${dr?`<b class="pd ${ft===1?'fav':''}">무 ${pc(fin[1],0)}</b>`:'vs'}</span><span>${esc(m.an2)} <b class="pa ${ft===2?'fav':''}">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
@@ -661,11 +665,15 @@ $('bt2').innerHTML=BT2.map(r=>`<div class="btr"><span>${r[0]}</span><span class=
 const all=()=>{drawNav();drawRes();drawCombo();drawRec()};
 $('sport').innerHTML=Object.entries(SP).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
 $('unit').value=S.unit;
-const pickFirst=()=>{const f=S.matches.find(m=>m.sport===S.sport&&m.date===S.date);S.sel=f?f.id:null;if(f)fill(f)};
+function isDom(m){return m.src==='naver'||/KBL|WKBL|V-?리그|KOVO|KBO|K리그|남배|여배/i.test(String(m.lg||''))}
+function inR(m){return isDom(m)===(S.region==='dom')}
+const pickFirst=()=>{const f=S.matches.find(m=>m.sport===S.sport&&m.date===S.date&&inR(m));S.sel=f?f.id:null;if(f)fill(f)};
 if(!cur())pickFirst();else fill(cur());
 all();
 
 let snapM=null,snap=null;
+$('regs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!['ovs','dom'].includes(b.dataset.rg))return;S.region=b.dataset.rg;
+  if(!S.matches.some(m=>m.sport===S.sport&&m.date===S.date&&inR(m))){const f=S.matches.find(m=>m.date===S.date&&inR(m));if(f)S.sport=f.sport}pickFirst();all();save()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SP[b.dataset.sp])return;S.sport=b.dataset.sp;pickFirst();all();save()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!DAYS.includes(b.dataset.day))return;S.date=b.dataset.day;pickFirst();all();save()});
 $('list').addEventListener('click',e=>{const b=e.target.closest('.mrow');if(!b)return;S.sel=b.dataset.id;if(!cur())return;fill(cur());all();save();$('an').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
@@ -1008,7 +1016,7 @@ async function loadDomestic(apply){
         S.matches.push(m);add++;first=first||m}}
     if(apply&&first&&!S.matches.some(m=>m.sport===S.sport&&m.date===S.date)){S.sport=first.sport;if(DAYS.includes(first.date))S.date=first.date}
     if(add||res||rec){if(!cur())pickFirst();else fill(cur());all();save()}
-    info.textContent=`(받은 경기: ${sum.join(' · ')}) `+(dbg.length&&/KBL 0/.test(sum[0]||'')?'확인용 '+dbg.join(' | ')+' — ':'')+(!ok?'국내 경기를 받지 못했습니다(네이버 스포츠 연결 안 됨). 베트맨 붙여넣기로 넣어 주세요.':`국내 경기(네이버 스포츠): ${apply?`${add}경기 추가`:`새 경기 ${newc}개`}${res?`, 결과 ${res}경기 자동 입력`:''}${rec?`, ${rec}경기 팀 기록 채움`:''}. 배당은 베트맨 목록을 붙여넣으면 같은 경기에 들어갑니다.`);
+    info.textContent=`(받은 경기: ${sum.join(' · ')}) `+(dbg.length&&/KBL 0/.test(sum[0]||'')?'확인용 '+dbg.join(' | ')+' — ':'')+(!ok?'국내 경기를 받지 못했습니다(네이버 스포츠 연결 안 됨). 베트맨 붙여넣기로 넣어 주세요.':`국내 경기(네이버 스포츠): ${apply?`${add}경기 추가`:`새 경기 ${newc}개`}${res?`, 결과 ${res}경기 자동 입력`:''}${rec?`, ${rec}경기 팀 기록 채움`:''}. 배당은 베트맨 목록을 붙여넣으면 같은 경기에 들어갑니다. 국내 경기는 위 "국내" 칸에서 봅니다.`);
   }catch(e){info.textContent='국내 경기를 불러오지 못했습니다.'}
   domBusy=false}
 setTimeout(()=>loadDomestic(false),3000);

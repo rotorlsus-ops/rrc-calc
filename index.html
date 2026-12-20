@@ -243,14 +243,19 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 .mpc.off{opacity:.7}
 .mpc .h{font-size:16px;font-weight:900;margin-bottom:6px}.mpc.L .h{color:var(--up)}.mpc.S .h{color:var(--dn)}.mpc.star .h{color:#f0b90b}
 .mpc .h small{font-size:11px;color:var(--ink);font-weight:700;margin-left:4px}
-.mpc .r{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;margin:3px 0}
-.mpc .r span{font-size:11px;color:var(--mut);font-weight:700;width:100%}
+.mpc .r{display:grid;grid-template-columns:30px 1fr;align-items:baseline;column-gap:4px;margin:4px 0}
+.mpc .r span{font-size:12px;color:var(--mut);font-weight:700}
+.mpc .r i{grid-column:2}
 .mpc .r b{font-size:15px;font-weight:900}.mpc .r b.up{color:var(--up)}.mpc .r b.dn{color:var(--dn)}
 .mpc .r i{font-style:normal;font-size:11px;color:var(--mut)}
 .mpc .nt{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.4}
 .mpc .st2{font-size:12px;font-weight:700;margin-top:6px}.mpc .st2 em{font-style:normal;color:var(--mut)}
 .mpc .ck{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:11px;font-weight:700}
-.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.mbtns .btn{min-height:36px;padding:0 6px;font-size:13px}
+.mpc .vb2{border-radius:10px;padding:8px 6px;text-align:center;margin:0 0 8px}.mpc .vb2 b{display:block;font-size:16px;font-weight:900}.mpc .vb2 small{display:block;font-size:11px;font-weight:700;opacity:.85;margin-top:2px}
+.mpc .vb2.g{background:rgba(18,184,134,.16);color:var(--up)}.mpc .vb2.r{background:rgba(240,62,62,.16);color:var(--dn)}.mpc .vb2.n{background:var(--bg);color:var(--mut)}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.mplanbtn{min-height:40px;padding:0 4px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font:800 14px "Noto Sans KR";white-space:nowrap;cursor:pointer}
+.mplanbtn[data-act="j"]{background:var(--ink);color:var(--bg)}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1475,7 +1480,7 @@ const SRC={k:{},busy:false,err:'',res:{}};const SR_HOW={stop:'손절',target:'�
 // refresh only the newest page when we already hold the older candles (saves phone data); full download when there is a gap
 async function fetchMerge(C0,ck,sym,tf,pages){const c=C0[ck];if(c&&c.raw&&c.raw.length>100){const nw=await fetchLongWith(bfetch,sym,tf,1,null,null);if(nw.length&&nw[0].t<=c.raw[c.raw.length-1].t+(SR_TFMS[tf]||TF_MS[tf])){return c.raw.filter(x=>x.t<nw[0].t).concat(nw).slice(-pages*1000)}}return await fetchLongWith(bfetch,sym,tf,pages,null,null)}
 // buttons on 매매법·분석 plans: show the plan on the chart, or put it in the calculator so it can be written to the journal. Display only.
-const mBtns=o=>{const q=k=>o[k]==null?'':` data-${k}="${mEsc(String(o[k]))}"`,at=['d','e','s','t','tf','src','n','wr','ev'].map(q).join('');return`<div class="mbtns"><button class="btn ghost mplanbtn" data-act="g"${at}>차트에서 보기</button><button class="btn ghost mplanbtn" data-act="j"${at}>일지에 넣기</button></div>`};
+const mBtns=o=>{const q=k=>o[k]==null?'':` data-${k}="${mEsc(String(o[k]))}"`,at=['d','e','s','t','tf','src','n','wr','ev'].map(q).join('');return`<div class="mbtns"><button class="mplanbtn" data-act="g"${at}>차트 보기</button><button class="mplanbtn" data-act="j"${at}>일지 넣기</button></div>`};
 function mPlanUse(b){const D=b.dataset,d=+D.d===1?'L':'S',e=+D.e,s=+D.s;if(!(e>0&&s>0)||e===s)return;const ref=!(+D.t>0),t=ref?e+(d==='L'?2:-2)*Math.abs(e-s):+D.t,tf=TF_MS[D.tf]?D.tf:D.tf==='30m'?'15m':S.tf,src=D.src||'매매법',r=v=>+v.toPrecision(7);
  if(D.act==='g'){jChart({sym:S.sym,tf,dir:d,e:r(e),s:r(s),t:r(t),mkt:'coin',lbl:src+' 계획'});return}
  jUnlock();setDir(d);$('entry').value=r(e);$('stop').value=r(s);$('target').value=r(t);S.fillInfo={dir:d,combo:src,te:{n:+D.n||0,wr:+D.wr||0,ev:+D.ev||0},tr:null,src:src+' 과거 시험'};
@@ -1512,14 +1517,13 @@ else{const nw=R0.r.now||{},px=R0.price,box3=(a,b,c)=>`<div class="px">${[a,b,c].
  h+=`<div class="srnow ${bd}${star?' star':''}">${stt}</div>${body}`;
  const PL=nw.plan;if(PL&&(PL.L||PL.S)){const side=(d,p)=>{const nm=d===1?'롱일 때':'숏일 때',cl=d===1?'L':'S';if(!p)return`<div class="mpc ${cl} off"><div class="h">${nm}</div><div class="nt">지금은 가격을 못 정해요.</div></div>`;if(p.none)return`<div class="mpc ${cl} off"><div class="h">${nm}</div><div class="nt">${mEsc(p.none)}</div></div>`;
   const TS=TT.filter(x=>x.d===d),s1=srStats(TS,PM),s2=srStats(TS.filter(x=>x.tr),PM),ok1=s1.n>=30&&pos0(s1),ok2=s2.n>=30&&pos0(s2),stp=ok1&&ok2&&!!p.tr,on=nw.sig===d,av=s=>s.n?(PM?pS(s.tot):mSg(s.avg)+'R'):'-';
+  const vk=s1.n<20?'n':pos0(s1)?'g':'r',vt=s1.n<20?'기록이 적어요':pos0(s1)?'과거에 이득':'과거에 손해',rw=(k,v,c,pp)=>`<div class="r"><span>${k}</span><b class="${c||''}">${v}</b><i>${pp||''}</i></div>`;
   return`<div class="mpc ${cl}${stp?' star':''}${on?' on':''}"><div class="h">${stp?'★ ':''}${nm}${on?' <small>지금 신호</small>':''}</div>`+
-  `<div class="r"><span>진입</span><b>${fmt(p.e)}</b><i>${pc(p.e)}</i></div>`+
-  `<div class="r"><span>손절${p.ref?' (참고)':''}</span><b class="dn">${fmt(p.s)}</b><i>${pc(p.s)}</i></div>`+
-  `<div class="r"><span>목표${p.ref&&p.t!=null?' (참고)':''}</span><b class="up">${p.t!=null?fmt(p.t):mEsc(p.tNote||'없음')}</b><i>${p.t!=null?pc(p.t):''}</i></div>`+
-  (p.cond?`<div class="nt">${mEsc(p.cond)}</div>`:'')+mBtns({d,e:p.e,s:p.s,t:p.t,tf,src:E.nm+(E.sub?' '+E.sub:''),n:PM?0:s1.n,wr:s1.wr||0,ev:PM?0:(s1.avg||0)})+
-  `<div class="st2">과거 ${s1.n}번 · 맞을 확률 ${s1.n?Math.round(s1.wr*100)+'%':'-'} · ${av(s1)}${s1.n&&s1.n<20?' <em>(적어서 못 믿어요)</em>':''}</div>`+
-  `<div class="ck"><span class="${ok1?'mg':'mr'}">${ok1?'✓':'✗'} 과거 30번↑ 플러스</span><span class="${p.tr?'mg':'mr'}">${p.tr?'✓':'✗'} 큰 추세 같은 방향</span><span class="${ok2?'mg':'mr'}">${ok2?'✓':'✗'} 추세 같은 거래만 플러스</span></div></div>`};
-  h+=`<div class="msub">롱일 때 · 숏일 때 <small>★ = 세 가지 다 ✓</small></div><div class="mplan">${side(1,PL.L)}${side(-1,PL.S)}</div>${PL.note?`<p class="note" style="margin:6px 0 0">${mEsc(PL.note)}</p>`:''}`}
+  `<div class="vb2 ${vk}"><b>${vt} ${av(s1)}</b><small>과거 ${s1.n}번 · 맞을 확률 ${s1.n?Math.round(s1.wr*100)+'%':'-'}</small></div>`+
+  rw('진입',fmt(p.e),'',pc(p.e))+rw('손절'+(p.ref?'*':''),fmt(p.s),'dn',pc(p.s))+rw('목표'+(p.ref&&p.t!=null?'*':''),p.t!=null?fmt(p.t):mEsc(p.tNote||'없음'),'up',p.t!=null?pc(p.t):'')+
+  (p.cond?`<div class="nt">${mEsc(p.cond)}${p.ref?' · *는 참고값':''}</div>`:'')+mBtns({d,e:p.e,s:p.s,t:p.t,tf,src:E.nm+(E.sub?' '+E.sub:''),n:PM?0:s1.n,wr:s1.wr||0,ev:PM?0:(s1.avg||0)})+
+  `<div class="ck"><span class="${ok1?'mg':'mr'}">${ok1?'✓':'✗'} 과거 플러스</span><span class="${p.tr?'mg':'mr'}">${p.tr?'✓':'✗'} 큰 추세 같음</span><span class="${ok2?'mg':'mr'}">${ok2?'✓':'✗'} 추세 같을 때 플러스</span></div></div>`};
+  h+=`<div class="msub">롱일 때 · 숏일 때 <small>★ = 아래 ✓ 세 개 다</small></div><div class="mplan">${side(1,PL.L)}${side(-1,PL.S)}</div>${PL.note?`<p class="note" style="margin:6px 0 0">${mEsc(PL.note)}</p>`:''}`}
  if(!EQM&&nw.sig)h+=`<div class="srstar">${star?'★ 과거 근거가 겹친 자리예요':'★ 아님'}<div>${[[okA,`과거 시험 ${sA.n}번 · 비용 빼고 ${sA.n?(PM?pS(sA.tot):mSg(sA.avg)+'R'):'-'}`],[!!nw.tr,'큰 추세(200봉 이동평균)와 같은 방향'],[okT,`추세 같은 거래만 ${sT.n}번 · ${sT.n?(PM?pS(sT.tot):mSg(sT.avg)+'R'):'-'}`]].map(([o,t])=>`<span class="${o?'mg':'mr'}">${o?'✓':'✗'} ${t}</span>`).join('')}</div>${star?'<small>그래도 확실한 자리는 아니에요. 한 번 위험은 1%로.</small>':''}</div>`;
  if(nw.lv&&nw.lv.length)h+=`<div class="srlv">${nw.lv.filter(x=>x[1]!=null).map(([k,v])=>`<div><span>${mEsc(k)}</span><b>${fmt(v)} <small>${pc(v)}</small></b></div>`).join('')}</div>`;
  h+=`<div class="why">지금 가격 ${fmt(px)} · ${new Date(R0.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} 기준 · 봉이 끝난 뒤 판단해요. 주문은 직접 하세요.</div>`}

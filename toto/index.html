@@ -82,7 +82,9 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border
 select option{color:#10231b}
 input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc)}
 input:focus-visible,button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.note{font-size:13px;opacity:.75}
+.note{font-size:13px;opacity:.75;overflow-wrap:anywhere;word-break:break-word}
+html,body{max-width:100%;overflow-x:hidden}
+#dominfo,#feedinfo{overflow-wrap:anywhere;word-break:break-all}
 button{font:inherit;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
 button.pri{background:var(--acc);color:#10231b;border-color:var(--acc);font-weight:600}
 button:disabled{opacity:.5;cursor:default}
@@ -411,7 +413,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-16";
+const APPV="2026-12-20-17";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();

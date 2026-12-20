@@ -607,6 +607,17 @@ for(const t of TRIAL){if(t.sym!==it.sym||t.tf!==it.tf)continue;const d=t.d,b=tri
 L.push({auto:true,trial:true,paper:true,src:'termux',star:false,id:'a'+now.toString(36)+crypto.randomBytes(3).toString('hex'),ts:now,u:now,sym:it.sym,mkt:'coin',tf:it.tf,unit:U,dir:d,lev:1,e,s:op.s,t:op.t,qty:op.qty||1,cap:+a.cap||0,risk:+(a.risk||1),fee,rr:Math.abs(op.t-e)/rk,minrr:2,liq:null,maxLev:null,margin:0,verdict:{t:'시험용',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:b.te&&b.te.n?{wr:b.te.wr,ev:b.te.ev,n:b.te.n,src:'길게 학습'}:null,why:{entry:`시험용 모의 (Termux): 기준을 못 넘었지만 본전에 가장 가까웠던 조건(${b.cb.join('+')})이 맞아서 저절로 적었어요. 판정과는 상관없어요. 지정가 ${+e.toPrecision(7)}에 닿으면 체결로 봐요.`,stop:String(op.s),tp:String(op.t)},flags:[],status:'open',memo:'',filled:false,fillBy:Math.max(op.until||0,now+15*60000),autoKey:key});ch=true;console.log(`  시험용 모의 적음: ${U} ${tfLabel[it.tf]}봉 ${SN[d]} 지정가 ${+e.toPrecision(7)}`)}
 if(ch)paperSave(L)}
 const paperStats=()=>{const all=paperLoad().filter(x=>x.status==='closed'&&isFinite(x.R)),o=[];for(const[nm,C]of[['자동 모의',all.filter(x=>!x.trial)],['시험용 모의 롱',all.filter(x=>x.trial&&x.dir==='L')],['시험용 모의 숏',all.filter(x=>x.trial&&x.dir==='S')]]){if(!C.length)continue;const w=C.filter(x=>x.R>0).length,avg=C.reduce((s,x)=>s+x.R,0)/C.length;o.push(`${nm}: 끝난 ${C.length}번 · 승률 ${Math.round(w/C.length*100)}% · 평균 ${avg>=0?'+':''}${avg.toFixed(2)}R`)}return o.join('\n')};
+const weekText=()=>{const L=paperLoad(),now=Date.now(),wk=now-7*864e5,o=[],f=v=>(v>=0?'+':'')+v.toFixed(2);
+const C=L.filter(x=>x.status==='closed'&&isFinite(x.R));
+for(const[nm,P,exp]of[['자동 모의',x=>!x.trial,null],['시험용 롱',x=>x.trial&&x.dir==='L',TRIAL.find(t=>t.d==='L')],['시험용 숏',x=>x.trial&&x.dir==='S',TRIAL.find(t=>t.d==='S')]]){const A=C.filter(P),Wk=A.filter(x=>(x.exitT||x.u||0)>=wk);if(!A.length&&!exp)continue;
+const line=[`[${nm}]`];if(Wk.length){const w=Wk.filter(x=>x.R>0).length,sm=Wk.reduce((q,x)=>q+x.R,0);line.push(`이번 주 ${Wk.length}번 · 승 ${w}번 · 합계 ${f(sm)}R`)}else line.push('이번 주 끝난 것 없음');
+if(A.length){const w=A.filter(x=>x.R>0).length,av=A.reduce((q,x)=>q+x.R,0)/A.length;line.push(`지금까지 ${A.length}번 · 승률 ${Math.round(w/A.length*100)}% · 평균 ${f(av)}R${exp&&isFinite(exp.ev)?` (학습 때 ${f(exp.ev)}R)`:''}`)}
+if(exp)line.push(A.length>=30?(A.reduce((q,x)=>q+x.R,0)/A.length>0?'30번 넘음: 비용 빼고 플러스예요. 그래도 실전은 작게.':'30번 넘음: 마이너스예요. 실제 돈은 쉬세요.'):`판단까지 ${30-A.length}번 더 필요해요.`);o.push(line.join('\n'))}
+const op=L.filter(x=>x.status==='open').length;if(op)o.push(`아직 안 끝난 모의 ${op}개`);
+if(COL)for(const sym of WS){const st=COL.state[sym];if(st)o.push(`시장 데이터 ${st.have.size}시간치 모임 (약 ${Math.floor(st.have.size/24)}일)`)}
+o.push('돈·주문과 상관없는 기록이에요.');return o.join('\n\n')};
+const weekKey=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short',hour:'numeric',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.weekday==='Sun'&&+p.hour>=21?`${p.year}-${p.month}-${p.day}`:null};
+const weekSend=async force=>{const k=weekKey();if(!force&&(!k||cf.weekSent===k))return;const ok=await push('손익비 계산기 주간 성적',weekText(),2,['bar_chart']);if(ok&&!force){cf.weekSent=k;try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}}if(force)console.log('\n[주간 성적 미리 보기]\n'+weekText())};
 if(items.some(it=>!sameLogic(it.logic)))console.log('\n주의: 학습 결과 중 지금 계산법과 다른 버전이 있어요. 학습을 다시 돌리는 걸 권해요.');
 const list=W.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`);if(Wp.length)console.log(`\n자동 모의만 볼 것 ${Wp.length}개: ${Wp.map(it=>`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}`).join(', ')}`);console.log(`\n알림 보낼 것 ${W.length}개: ${list.join(', ')||'없음'}\n각 캔들이 끝날 때마다 확인해요. 이 창을 닫거나 컴퓨터가 잠들면 알림이 멈춰요. 끝내려면 Ctrl+C.`);
 const st=new Map(),due=new Map();
@@ -631,6 +642,7 @@ if(side&&prev!==side){cnt++;process.stdout.write('\x07');const title=`${name} ${
 catch(e){fails++;console.log(`  ${hm()} ${it.sym} ${it.tf} 시세를 못 받았어요 (${e&&e.message||e}). 1분 뒤 다시 해요.`)}
 await wait(400)}
 if(COL)try{await COL.tick()}catch(e){console.log('  시장 데이터 저장 오류: '+(e&&e.message))}
+try{const wn=!!a['weekly-now'];a['weekly-now']=false;await weekSend(wn)}catch(e){console.log('  주간 성적 오류: '+(e&&e.message))}
 const dt=new Date();const day=dt.toDateString();if(dt.getHours()>=9&&hb!==day){if(hb!==null)await push('손익비 계산기 감시 중',`어제부터 신호 ${cnt}번. 계속 지켜보고 있어요.${PAPER&&paperStats()?'\n'+paperStats():''}`,1,['eyes']);hb=day;cnt=0}
 if(a.once)return;if(rlOn&&Date.now()-rlAt>6*3600e3){rlAt=Date.now();{const its=readItems(inF);if(stale(its)){if(await relearn(why0(its)))relaunch()}}}if(autoUpd&&Date.now()-updAt>2*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}
 

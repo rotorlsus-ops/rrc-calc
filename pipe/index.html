@@ -66,6 +66,7 @@ svg{width:100%;height:auto;margin-top:8px}
   <button data-t="cut" class="on">절단 길이</button>
   <button data-t="bend">벤딩</button>
   <button data-t="conv">단위 변환</button>
+  <button data-t="mat">자재</button>
   <button data-t="set">설정</button>
  </div>
 </header>
@@ -76,6 +77,8 @@ svg{width:100%;height:auto;margin-top:8px}
  <div class="card">
   <label>튜브 사이즈</label>
   <select id="c_size"></select>
+  <div class="seg" id="c_mode" style="margin-top:10px"><button data-m="one" class="on">한 구간</button><button data-m="run">연속 구간</button></div>
+  <div id="c_one">
   <label>도면 치수 (부품 중심 ~ 부품 중심) <span class="uL"></span></label>
   <input id="c_cc" type="text" inputmode="decimal" placeholder="예: 350 또는 13-3/4">
   <div class="row">
@@ -85,6 +88,20 @@ svg{width:100%;height:auto;margin-top:8px}
   <div class="row" id="c_custom" style="display:none">
    <div><label>직접 입력 A <span class="uL"></span></label><input id="c_ca" type="text" inputmode="decimal"></div>
    <div><label>직접 입력 B <span class="uL"></span></label><input id="c_cb" type="text" inputmode="decimal"></div>
+  </div>
+  </div>
+  <div id="c_run" style="display:none">
+   <div class="bend">
+    <div class="hd"><span>작업 저장</span></div>
+    <div class="row" style="align-items:flex-end"><div><input id="r_name" type="text" placeholder="작업 이름 (예: 2층 CDA 스풀)"></div><div style="flex:0 0 auto"><button class="btn" id="r_save" style="margin-top:0;width:auto;padding:12px 16px">저장</button></div></div>
+    <div class="note" id="r_msg"></div>
+    <div id="r_list"></div>
+   </div>
+   <div class="note">부품이 여러 개 이어진 배관을 한 번에 계산해요. 시작 부품 → 1번 튜브 → 부품 → 2번 튜브 → … 순서로 넣으세요.</div>
+   <label>시작 부품</label>
+   <select id="r_start"></select>
+   <div id="r_segs"></div>
+   <button class="btn add" id="r_add">+ 튜브 구간 추가</button>
   </div>
   <label>용접 갭 (한 곳당, mm) — 오비탈 맞대기는 보통 0</label>
   <input id="c_gap" type="text" inputmode="decimal" value="0">
@@ -179,6 +196,18 @@ svg{width:100%;height:auto;margin-top:8px}
  </div>
 </section>
 
+<!-- 자재 목록 -->
+<section id="mat">
+ <div class="card">
+  <b>자재 목록</b>
+  <div class="note">저장한 작업(여러 벤딩, 연속 구간)을 골라서 튜브 길이·부품 개수를 사이즈별로 합쳐요.</div>
+  <label>튜브 한 개 길이 (mm)</label>
+  <input id="t_stock" type="text" inputmode="decimal" value="4000">
+  <div id="t_jobs"></div>
+  <div class="res" id="t_res"></div>
+ </div>
+</section>
+
 <!-- 설정 -->
 <section id="set">
  <div class="card">
@@ -205,7 +234,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-3";
+const APPV="2026-12-20-4";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -255,9 +284,10 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
  document.querySelectorAll("section").forEach(x=>x.classList.toggle("on",x.id===b.dataset.t));
  if(b.dataset.t==="set")drawSet();
+ if(b.dataset.t==="mat")drawMat();
  if(typeof draw3d==="function")draw3d();
 });
-function setUnit(u){S.unit=u;save();if(typeof drawBends==="function")drawBends();document.querySelectorAll(".unit button").forEach(x=>x.classList.toggle("on",x.dataset.u===u));
+function setUnit(u){S.unit=u;save();if(typeof drawBends==="function")drawBends();if(S.run&&typeof drawRun==="function")drawRun();document.querySelectorAll(".unit button").forEach(x=>x.classList.toggle("on",x.dataset.u===u));
  document.querySelectorAll(".uL").forEach(x=>x.textContent=u==="in"?"(inch)":"(mm)");calcAll()}
 document.querySelectorAll(".unit button").forEach(b=>b.onclick=()=>setUnit(b.dataset.u));
 
@@ -274,6 +304,7 @@ function takeoff(key,size,customId){
  const v=S.fit[key].v[size];return (v===undefined||v===null||v==="")?null:+v;
 }
 function calcCut(){
+ if(S.cmode==="run"){calcRun();return}
  const size=$("c_size").value,cc=lenIn("c_cc"),gap=num($("c_gap").value)||0;
  const a=$("c_a").value,b=$("c_b").value;
  $("c_custom").style.display=(a==="custom"||b==="custom")?"flex":"none";
@@ -414,25 +445,35 @@ $("m_start").addEventListener("input",()=>{S.mb.start=$("m_start").value;save()}
 function jobFmt(t){const d=new Date(t),z=n=>String(n).padStart(2,"0");return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`}
 function drawJobs(){
  if(!Array.isArray(S.jobs))S.jobs=[];
- $("j_list").innerHTML=S.jobs.length?S.jobs.map((j,i)=>`<div class="job"><div class="nm">${esc(j.name)}<br><span class="sub">${j.size}" · 벤딩 ${j.mb.bends.length}개 · ${jobFmt(j.t)}</span></div><button data-jl="${i}">불러오기</button><button class="del" data-jd="${i}">삭제</button></div>`).join("")
-  :'<div class="sub">저장한 작업이 없어요. 이름을 넣고 [저장]을 누르면 지금 입력한 벤딩이 이 휴대폰에 저장돼요.</div>';
- $("j_list").querySelectorAll("[data-jl]").forEach(b=>b.onclick=()=>{const j=S.jobs[+b.dataset.jl];
-  const k=j.unit===S.unit?1:(j.unit==="in"?IN:1/IN),cv=v=>{const n=num(v);return k===1||isNaN(n)||String(v).trim()===""?v:String(+(n*k).toFixed(S.unit==="in"?3:1))};
-  const mb=JSON.parse(JSON.stringify(j.mb));mb.start=cv(mb.start);mb.stock=cv(mb.stock||"");mb.extra=cv(mb.extra||"");mb.bends.forEach(x=>x.len=cv(x.len));
-  S.mb=mb;if(j.size&&S.bend[j.size]){S.size=j.size;$("c_size").value=$("b_size").value=j.size}
-  if(j.g!=null){if(!S.bend[j.size])S.bend[j.size]={};S.bend[j.size].g=j.g}
-  $("j_name").value=j.name;save();drawBends();calcAll();$("j_msg").textContent=`"${j.name}" 불러왔어요.`});
- $("j_list").querySelectorAll("[data-jd]").forEach(b=>b.onclick=()=>{const j=S.jobs[+b.dataset.jd];
-  if(confirm(`"${j.name}" 작업을 지울까요?`)){S.jobs.splice(+b.dataset.jd,1);save();drawJobs();$("j_msg").textContent=""}});
+ const row=(j,i)=>`<div class="job"><div class="nm">${esc(j.name)}<br><span class="sub">${j.size}" · ${(j.kind||"bend")==="run"?`튜브 ${j.run.segs.length}개`:`벤딩 ${j.mb.bends.length}개`} · ${jobFmt(j.t)}</span></div><button data-jl="${i}">불러오기</button><button class="del" data-jd="${i}">삭제</button></div>`;
+ [["bend","j_list","j_msg","지금 입력한 벤딩"],["run","r_list","r_msg","지금 입력한 연속 구간"]].forEach(([kind,lid,mid,what])=>{
+  const L=S.jobs.map((j,i)=>[j,i]).filter(([j])=>(j.kind||"bend")===kind);
+  $(lid).innerHTML=L.length?L.map(([j,i])=>row(j,i)).join(""):`<div class="sub">저장한 작업이 없어요. 이름을 넣고 [저장]을 누르면 ${what}이 이 휴대폰에 저장돼요.</div>`;
+  $(lid).querySelectorAll("[data-jl]").forEach(b=>b.onclick=()=>{loadJob(S.jobs[+b.dataset.jl]);$(mid).textContent=`"${S.jobs[+b.dataset.jl].name}" 불러왔어요.`});
+  $(lid).querySelectorAll("[data-jd]").forEach(b=>b.onclick=()=>{const j=S.jobs[+b.dataset.jd];
+   if(confirm(`"${j.name}" 작업을 지울까요?`)){S.jobs.splice(+b.dataset.jd,1);save();drawJobs();$(mid).textContent=""}});
+ });
 }
-function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-$("j_save").onclick=()=>{const name=$("j_name").value.trim();
- if(!name){$("j_msg").textContent="작업 이름을 넣어 주세요.";$("j_name").focus();return}
+function unitCv(from){const k=from===S.unit?1:(from==="in"?IN:1/IN);return v=>{const n=num(v);return k===1||isNaN(n)||String(v).trim()===""?v:String(+(n*k).toFixed(S.unit==="in"?3:1))}}
+function loadJob(j){const cv=unitCv(j.unit);
+ if(j.size&&SIZES.includes(j.size)){S.size=j.size;$("c_size").value=$("b_size").value=j.size}
+ if((j.kind||"bend")==="run"){const run=JSON.parse(JSON.stringify(j.run));run.segs.forEach(x=>x.cc=cv(x.cc));S.run=run;
+  if(j.gap!=null)$("c_gap").value=j.gap;$("r_name").value=j.name;setCMode("run");save();drawRun();calcAll();return}
+ const mb=JSON.parse(JSON.stringify(j.mb));mb.start=cv(mb.start);mb.stock=cv(mb.stock||"");mb.extra=cv(mb.extra||"");mb.bends.forEach(x=>x.len=cv(x.len));
+ S.mb=mb;if(j.g!=null){if(!S.bend[j.size])S.bend[j.size]={};S.bend[j.size].g=j.g}
+ $("j_name").value=j.name;save();drawBends();calcAll();
+}
+function saveJob(kind,nameId,msgId){const name=$(nameId).value.trim();
+ if(!name){$(msgId).textContent="작업 이름을 넣어 주세요.";$(nameId).focus();return}
  if(!Array.isArray(S.jobs))S.jobs=[];
- const size=$("b_size").value,job={name,t:Date.now(),unit:S.unit,size,g:(S.bend[size]||{}).g,mb:JSON.parse(JSON.stringify(S.mb))};
  const i=S.jobs.findIndex(j=>j.name===name);
+ if(i>=0&&(S.jobs[i].kind||"bend")!==kind){$(msgId).textContent=`"${name}" 이름은 ${kind==="run"?"여러 벤딩":"연속 구간"} 작업에 이미 있어요. 다른 이름을 넣어 주세요.`;return}
  if(i>=0){if(!confirm(`"${name}" 이름이 이미 있어요. 덮어쓸까요?`))return;S.jobs.splice(i,1)}
- S.jobs.unshift(job);save();drawJobs();$("j_msg").textContent=`"${name}" 저장했어요.`};
+ const job=kind==="run"?{kind,name,t:Date.now(),unit:S.unit,size:$("c_size").value,gap:$("c_gap").value,run:JSON.parse(JSON.stringify(S.run))}
+  :(()=>{const size=$("b_size").value;return {kind,name,t:Date.now(),unit:S.unit,size,g:(S.bend[size]||{}).g,mb:JSON.parse(JSON.stringify(S.mb))}})();
+ S.jobs.unshift(job);save();drawJobs();$(msgId).textContent=`"${name}" 저장했어요.`}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("j_save").onclick=()=>saveJob("bend","j_name","j_msg");
 drawJobs();
 $("m_stock").addEventListener("input",()=>{S.mb.stock=$("m_stock").value;save()});
 $("m_add").onclick=()=>{const last=S.mb.bends[S.mb.bends.length-1]||{a:90,d:"L"};S.mb.bends.push({a:last.a,d:last.d,len:""});save();drawBends();calcBend();
@@ -639,13 +680,108 @@ $("bk_load").onclick=()=>{const t=$("bk_txt").value,i=t.indexOf("{"),j=t.lastInd
  if(!d||typeof d!=="object"||!d.fit||!d.bend){$("bk_msg").textContent="백업 글이 아니거나 일부가 빠졌어요. 복사한 글 전체를 붙여 넣어 주세요.";return}
  if(!confirm(`지금 설정을 백업 내용으로 바꿀까요? (저장한 작업 ${(d.jobs||[]).length}개)`))return;
  S=d;save();$("bk_msg").textContent="불러왔어요. 화면을 다시 열어요.";setTimeout(()=>location.reload(),300)};
-$("s_reset").onclick=()=>{if(confirm("부품·벤더 값을 기본값으로 되돌릴까요?")){const u=S.unit,sz=S.size,mb=S.mb,jobs=S.jobs;S=JSON.parse(JSON.stringify(DEF));S.unit=u;S.size=sz;S.mb=mb;S.jobs=jobs;save();drawSet();fitOpts();calcAll()}};
+$("s_reset").onclick=()=>{if(confirm("부품·벤더 값을 기본값으로 되돌릴까요?")){const u=S.unit,sz=S.size,mb=S.mb,jobs=S.jobs;const rn=S.run,mt=S.mat,cm=S.cmode;S=JSON.parse(JSON.stringify(DEF));S.unit=u;S.size=sz;S.mb=mb;S.jobs=jobs;S.run=rn;S.mat=mt;S.cmode=cm;save();drawSet();fitOpts();calcAll()}};
+
+// ===== 연속 구간 절단 =====
+if(!S.run)S.run={start:"none",segs:[{cc:"",fit:"elbow"},{cc:"",fit:"none"}]};
+function partOpts(v){return `<option value="none"${v==="none"?" selected":""}>없음 (튜브 끝 그대로)</option>`+Object.keys(S.fit).map(k=>`<option value="${k}"${v===k?" selected":""}>${esc(S.fit[k].name)}</option>`).join("")}
+function setCMode(m){S.cmode=m;document.querySelectorAll("#c_mode button").forEach(x=>x.classList.toggle("on",x.dataset.m===m));
+ $("c_one").style.display=m==="run"?"none":"";$("c_run").style.display=m==="run"?"":"none"}
+document.querySelectorAll("#c_mode button").forEach(b=>b.onclick=()=>{setCMode(b.dataset.m);save();drawRun();calcCut()});
+function drawRun(){
+ if(!S.fit[S.run.start])S.run.start="none";
+ $("r_start").innerHTML=partOpts(S.run.start);
+ const n=S.run.segs.length;
+ $("r_segs").innerHTML=S.run.segs.map((g,i)=>`<div class="bend">
+  <div class="hd"><span>${i+1}번 튜브</span>${n>1?`<button data-rdel="${i}">삭제</button>`:""}</div>
+  <label>앞 부품 중심 ~ 끝 부품 중심 (도면 치수) <span class="uL">${S.unit==="in"?"(inch)":"(mm)"}</span></label>
+  <input type="text" inputmode="decimal" data-ri="${i}" data-rk="cc" value="${esc(g.cc)}" placeholder="예: 300">
+  <label>${i+1}번 튜브 끝 부품</label><select data-ri="${i}" data-rk="fit">${partOpts(S.fit[g.fit]?g.fit:"none")}</select>
+ </div>`).join("");
+ $("r_segs").querySelectorAll("[data-rk]").forEach(e=>{const h=()=>{S.run.segs[+e.dataset.ri][e.dataset.rk]=e.value;save();calcCut()};e.oninput=h;e.onchange=h});
+ $("r_segs").querySelectorAll("[data-rdel]").forEach(e=>e.onclick=()=>{S.run.segs.splice(+e.dataset.rdel,1);save();drawRun();calcCut()});
+}
+$("r_start").addEventListener("change",()=>{S.run.start=$("r_start").value;save();calcCut()});
+$("r_add").onclick=()=>{const L=S.run.segs[S.run.segs.length-1];if(L&&L.fit==="none")L.fit="elbow";S.run.segs.push({cc:"",fit:"none"});save();drawRun();calcCut();
+ const ins=$("r_segs").querySelectorAll('input[data-rk="cc"]');ins[ins.length-1].focus()};
+$("r_save").onclick=()=>saveJob("run","r_name","r_msg");
+// 연속 구간 계산 (mm). 반환: 튜브마다 절단 길이·부품·용접 수
+function runCalc(run,size,unit,gap){
+ const toMM=v=>{const n=num(v);return isNaN(n)?NaN:(unit==="in"?n*IN:n)},tk=k=>k==="none"||!S.fit[k]?0:takeoff(k,size);
+ const out={pieces:[],parts:{},welds:0,err:null,missing:[]};
+ const ends=[run.start,...run.segs.map(g=>g.fit)];
+ ends.forEach(k=>{if(k!=="none"&&S.fit[k])out.parts[k]=(out.parts[k]||0)+1});
+ for(const k of ends){if(k!=="none"&&S.fit[k]&&tk(k)===null){out.err=`${S.fit[k].name}의 ${size}" 값이 없어요. [설정]에서 넣어 주세요.`;return out}}
+ run.segs.forEach((g,i)=>{const cc=toMM(g.cc),a=ends[i],b=ends[i+1],ta=tk(a),tb=tk(b),nG=(a!=="none"&&S.fit[a]?1:0)+(b!=="none"&&S.fit[b]?1:0);
+  if(isNaN(cc)){out.missing.push(i+1);out.pieces.push(null);return}
+  out.welds+=nG;out.pieces.push({cc,ta,tb,nG,cut:cc-ta-tb-gap*nG})});
+ return out;
+}
+function calcRun(){
+ const size=$("c_size").value,gap=num($("c_gap").value)||0,r=$("c_res"),R=runCalc(S.run,size,S.unit,gap);
+ if(R.err){r.innerHTML=`<span class="err">${R.err}</span>`;return}
+ const bad=R.pieces.map((p,i)=>p&&p.cut<=0?i+1:0).filter(x=>x);
+ if(bad.length){r.innerHTML=`<span class="err">${bad.join(", ")}번 튜브 절단 길이가 0 이하예요. 도면 치수를 확인하세요.</span>`;return}
+ const ok=R.pieces.filter(p=>p);
+ if(!ok.length){r.innerHTML='<span class="sub">각 튜브의 도면 치수를 넣으세요.</span>';return}
+ let out=`<div class="sub">튜브마다 자를 길이</div>`+R.pieces.map((p,i)=>p?`<div class="kv"><span>${i+1}번 튜브<br><span class="sub">= ${n1(p.cc)} − ${p.ta.toFixed(1)} − ${p.tb.toFixed(1)}${gap&&p.nG?` − 갭 ${gap}×${p.nG}`:""}</span></span>${fmt(p.cut)}</div>`:`<div class="kv"><span>${i+1}번 튜브</span><span class="sub">도면 치수를 넣으세요</span></div>`).join("");
+ if(!R.missing.length){const tot=ok.reduce((a,p)=>a+p.cut,0);
+  out+=`<div class="kv" style="margin-top:8px"><span>튜브 총 길이 (${ok.length}개)</span>${fmt(tot)}</div>`}
+ const pl=Object.keys(R.parts).map(k=>`${esc(S.fit[k].name)} ${R.parts[k]}개`).join(", ");
+ out+=`<div class="note">부품: ${pl||"없음"} · 용접 ${R.welds}곳${R.missing.length?" (넣은 튜브까지)":""}. 부품 값은 [설정]의 "중심 ~ 끝" 길이예요.</div>`;
+ r.innerHTML=out;
+}
+// ===== 자재 목록 =====
+if(!S.mat)S.mat={stock:"4000",off:[]};
+$("t_stock").value=S.mat.stock||"4000";
+$("t_stock").addEventListener("input",()=>{S.mat.stock=$("t_stock").value;save();drawMat()});
+function jobPieces(j){ // 이 작업에서 나오는 튜브 조각(mm)·부품·용접·벤딩
+ const size=j.size,toMM=v=>{const n=num(v);return isNaN(n)?NaN:(j.unit==="in"?n*IN:n)};
+ if((j.kind||"bend")==="run"){const gap=num(j.gap)||0,R=runCalc(j.run,size,j.unit,gap);
+  if(R.err)return {err:R.err};if(R.missing.length)return {err:`${R.missing.join(", ")}번 튜브 치수가 비어 있어요`};
+  if(R.pieces.some(p=>p.cut<=0))return {err:"절단 길이가 0 이하인 튜브가 있어요"};
+  return {pieces:R.pieces.map((p,i)=>({len:p.cut,lab:`${i+1}번`})),parts:R.parts,welds:R.welds,bends:0}}
+ const bd=S.bend[size]||{},Rr=bd.r,G=j.g!=null?j.g:bd.g,mb=j.mb,L0=toMM(mb.start),B=mb.bends.map(b=>({a:+b.a,len:toMM(b.len)}));
+ if(!(L0>0)||B.some(b=>!(b.len>0)||!(b.a>0)))return {err:"길이·각도가 비어 있거나 0 이하예요"};
+ if(!Rr&&!G)return {err:`${size}" 벤더 값이 없어요`};
+ const EX=toMM(mb.extra)>0?toMM(mb.extra):0,tot=L0+B.reduce((a,b)=>a+b.len,0)-B.reduce((a,b)=>a+gainFor(b.a,Rr,G),0)+EX;
+ return {pieces:[{len:tot,lab:""}],parts:{},welds:0,bends:B.length}
+}
+function drawMat(){
+ if(!Array.isArray(S.jobs))S.jobs=[];if(!Array.isArray(S.mat.off))S.mat.off=[];
+ const off=new Set(S.mat.off);
+ $("t_jobs").innerHTML=S.jobs.length?`<label>목록에 넣을 작업</label>`+S.jobs.map((j,i)=>`<label class="job" style="margin:0;cursor:pointer"><input type="checkbox" data-tj="${i}" style="width:auto;margin-right:8px"${off.has(j.name)?"":" checked"}><span class="nm">${esc(j.name)}<br><span class="sub">${j.size}" · ${(j.kind||"bend")==="run"?"연속 구간":"여러 벤딩"}</span></span></label>`).join("")
+  :'<div class="sub" style="margin-top:10px">저장한 작업이 없어요. [절단 길이]의 연속 구간이나 [벤딩]의 여러 벤딩에서 작업을 저장하면 여기에 나와요.</div>';
+ $("t_jobs").querySelectorAll("[data-tj]").forEach(c=>c.onchange=()=>{const nm=S.jobs[+c.dataset.tj].name,o=new Set(S.mat.off);c.checked?o.delete(nm):o.add(nm);S.mat.off=[...o];save();drawMat()});
+ const r=$("t_res"),stock=num(S.mat.stock);
+ const sel=S.jobs.filter(j=>!off.has(j.name));
+ if(!sel.length){r.innerHTML=S.jobs.length?'<span class="sub">작업을 하나 이상 고르세요.</span>':"";return}
+ const bySize={},parts={},errs=[];let welds=0,bends=0;
+ sel.forEach(j=>{const P=jobPieces(j);if(P.err){errs.push(`${esc(j.name)}: ${P.err}`);return}
+  (bySize[j.size]=bySize[j.size]||[]).push(...P.pieces.map(p=>({len:p.len,lab:`${j.name}${p.lab?" "+p.lab:""}`})));
+  for(const k in P.parts){const key=k+"|"+j.size;parts[key]=(parts[key]||0)+P.parts[k]}welds+=P.welds;bends+=P.bends});
+ let out="";
+ SIZES.filter(sz=>bySize[sz]).forEach(sz=>{const L=bySize[sz],tot=L.reduce((a,p)=>a+p.len,0);
+  out+=`<div class="sub" style="margin-top:10px;color:var(--ac);font-weight:700">${sz}" 튜브 · 조각 ${L.length}개</div><div class="kv"><span>총 길이</span>${fmt(tot)}</div>`;
+  if(stock>0){const srt=L.slice().sort((a,b)=>b.len-a.len),bins=[],over=[];
+   srt.forEach(p=>{if(p.len>stock){over.push(p);return}const b=bins.find(b=>b.left>=p.len);if(b){b.items.push(p);b.left-=p.len}else bins.push({items:[p],left:stock-p.len})});
+   out+=`<div class="kv"><span>${stock.toFixed(0)} mm 튜브</span><span class="v"><b>${bins.length}개${over.length?` + 긴 조각 ${over.length}개`:""}</b></span></div>`+
+   bins.map((b,i)=>`<div class="note">${i+1}번 튜브: ${b.items.map(p=>`${esc(p.lab)} ${p.len.toFixed(1)}`).join(" + ")} (남음 ${b.left.toFixed(1)})</div>`).join("")+
+   over.map(p=>`<div class="warn">⚠ ${esc(p.lab)} ${p.len.toFixed(1)} mm는 ${stock.toFixed(0)} mm보다 길어서 한 개로 안 돼요.</div>`).join("")}
+ });
+ const pk=Object.keys(parts);
+ if(pk.length)out+=`<div class="sub" style="margin-top:10px;color:var(--ac);font-weight:700">부품</div>`+pk.map(k=>{const [f,sz]=k.split("|");return `<div class="kv"><span>${esc(S.fit[f]?S.fit[f].name:f)} ${sz}"</span><span class="v"><b>${parts[k]}개</b></span></div>`}).join("");
+ out+=`<div class="note">용접 ${welds}곳 · 벤딩 ${bends}번. 자르는 날 두께는 빼지 않았으니 넉넉히 준비하세요.</div>`;
+ out+=errs.map(e=>`<div class="warn">⚠ 빠진 작업 — ${e}</div>`).join("");
+ r.innerHTML=out;
+}
 
 // 연결
 sizeOpts($("c_size"));sizeOpts($("b_size"));fitOpts();
 ["c_size","b_size"].forEach(id=>$(id).addEventListener("change",e=>{S.size=e.target.value;save();$("c_size").value=$("b_size").value=S.size;calcAll()}));
 document.querySelectorAll("input,select").forEach(e=>{e.addEventListener("input",calcAll);e.addEventListener("change",calcAll)});
 function calcAll(){calcCut();calcBend();calcLen();calcP()}
+setCMode(S.cmode==="run"?"run":"one");drawRun();drawJobs();
 setUnit(S.unit);
 </script>
 <p style="text-align:center;font-size:12px;opacity:.7;margin:18px 0 28px">© 2026 KMS (MyeongSeong KIM). All rights reserved. 허락 없이 복사·배포·판매할 수 없어요.</p>

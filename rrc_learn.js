@@ -533,6 +533,37 @@ const cl=[];for(const it of done)for(const d of['L','S']){const c=it.sides[d].ok
 console.log(`\n저장했어요: ${path.resolve(out)}\n페이지의 "학습 결과 옮기기"에서 이 파일을 고르면 불러와요. 과거 결과라 앞으로를 보장하지 않아요.`)}
 
 // ---- watch: check the passing setups at every candle close and push a phone notification ----
+// hourly market-data collector (Termux): open interest, long/short ratios, taker flow, funding, order book, liquidations → rrc_data_<SYM>.jsonl. Storage only: verdicts and learning never read it.
+function collectMake(syms,opt){const once=!!opt.once,log=opt.log||console.log,H1=36e5,FA='https://fapi.binance.com',BY='https://api.bybit.com';
+const gj=async u=>{try{const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(!r||!r.ok)return null;return await r.json()}catch(e){return null}};
+const num=v=>{const x=+v;return v!=null&&v!==''&&isFinite(x)?+x.toPrecision(8):null};const hr=t=>Math.floor(+t/H1)*H1;
+const S={};for(const sym of syms){const f=`rrc_data_${sym}.jsonl`;const have=new Set();let last=0;try{for(const ln of fs.readFileSync(f,'utf8').split('\n')){if(!ln.trim())continue;try{const o=JSON.parse(ln);if(isFinite(o.t)){have.add(o.t);if(o.t>last)last=o.t}}catch(e){}}}catch(e){}S[sym]={f,have,last,tryAt:0,liq:{},cov:{},ws:{}}}
+const series=async(sym,lim)=>{const M=new Map(),g=t=>{const k=hr(t);if(!M.has(k))M.set(k,{t:k});return M.get(k)};const q=`symbol=${sym}&period=1h&limit=${lim}`;
+const [kl,oi,ta,tp,gl,tk,fu,bo]=await Promise.all([gj(`${FA}/fapi/v1/klines?symbol=${sym}&interval=1h&limit=${lim}`),gj(`${FA}/futures/data/openInterestHist?${q}`),gj(`${FA}/futures/data/topLongShortAccountRatio?${q}`),gj(`${FA}/futures/data/topLongShortPositionRatio?${q}`),gj(`${FA}/futures/data/globalLongShortAccountRatio?${q}`),gj(`${FA}/futures/data/takerlongshortRatio?${q}`),gj(`${FA}/fapi/v1/fundingRate?symbol=${sym}&limit=${Math.min(1000,Math.ceil(lim/8)+2)}`),gj(`${BY}/v5/market/open-interest?category=linear&symbol=${sym}&intervalTime=1h&limit=${Math.min(200,lim)}`)]);
+if(Array.isArray(kl))for(const x of kl){if(!Array.isArray(x))continue;const o=g(x[0]);o.o=num(x[1]);o.h=num(x[2]);o.l=num(x[3]);o.px=num(x[4]);o.vol=num(x[7])}
+if(Array.isArray(oi))for(const x of oi){const o=g(x.timestamp);o.oi=num(x.sumOpenInterest);o.oiv=num(x.sumOpenInterestValue)}
+if(Array.isArray(ta))for(const x of ta)g(x.timestamp).topA=num(x.longShortRatio);if(Array.isArray(tp))for(const x of tp)g(x.timestamp).topP=num(x.longShortRatio);
+if(Array.isArray(gl))for(const x of gl)g(x.timestamp).glob=num(x.longShortRatio);if(Array.isArray(tk))for(const x of tk){const o=g(x.timestamp);o.taker=num(x.buySellRatio);o.buyV=num(x.buyVol);o.sellV=num(x.sellVol)}
+if(Array.isArray(fu))for(const x of fu)g(x.fundingTime).fund=num(x.fundingRate);
+const bl=bo&&bo.result&&Array.isArray(bo.result.list)?bo.result.list:[];for(const x of bl)g(x.timestamp).bOi=num(x.openInterest);
+return M};
+const live=async(sym,o)=>{const[pi,dp]=await Promise.all([gj(`${FA}/fapi/v1/premiumIndex?symbol=${sym}`),gj(`${FA}/fapi/v1/depth?symbol=${sym}&limit=1000`)]);
+if(pi){o.mark=num(pi.markPrice);o.idx=num(pi.indexPrice);o.fundNext=num(pi.lastFundingRate)}
+if(dp&&Array.isArray(dp.bids)&&Array.isArray(dp.asks)&&dp.bids.length&&dp.asks.length){const mid=(+dp.bids[0][0]+ +dp.asks[0][0])/2,w=Math.min(+dp.bids[dp.bids.length-1][0]/mid,mid/ +dp.asks[dp.asks.length-1][0]);const lo=mid*Math.max(w,0.99),hi=mid*Math.min(1/w,1.01);let b=0,a=0;for(const[p,q]of dp.bids)if(+p>=lo)b+=+p* +q;for(const[p,q]of dp.asks)if(+p<=hi)a+=+p* +q;if(b+a>0){o.bookImb=num((b-a)/(b+a));o.bookUsd=Math.round(b+a);o.bookPct=num((hi/mid-1)*100)}}
+const s=S[sym],L=s.liq[o.t];o.liqL=L?Math.round(L.L):0;o.liqS=L?Math.round(L.S):0;o.liqMin=s.cov[o.t]||0;for(const k of Object.keys(s.liq))if(+k<=o.t)delete s.liq[k];for(const k of Object.keys(s.cov))if(+k<=o.t)delete s.cov[k];return o};
+const KEYS=['px','oi','topA','glob','taker','bOi'];
+const fill=async(sym,lim,withLive)=>{const s=S[sym],now=Date.now(),H=hr(now-5*60e3)-H1;const M=await series(sym,lim);let rows=[...M.values()].filter(o=>o.t<=H&&!s.have.has(o.t)&&KEYS.some(k=>o[k]!=null)).sort((x,y)=>x.t-y.t);
+if(withLive&&!s.have.has(H)&&(rows.some(r=>r.t===H)||now>=H+2*H1)){let o=rows.find(r=>r.t===H);const fresh=!o;if(!o)o={t:H};await live(sym,o);o.src='live';if(fresh&&(o.mark!=null||o.bookImb!=null))rows.push(o)}for(const r of rows)if(!r.src)r.src='hist';
+if(!rows.length)return 0;try{fs.appendFileSync(s.f,rows.map(r=>JSON.stringify(r)).join('\n')+'\n')}catch(e){log('  시장 데이터 파일을 못 썼어요: '+(e&&e.message));return 0}for(const r of rows){s.have.add(r.t);if(r.t>s.last)s.last=r.t}return rows.length};
+const wsOn=typeof globalThis.WebSocket==='function'&&!once;
+const conn=(sym,x,url,onMsg,sub,ping)=>{const s=S[sym];let w;try{w=new WebSocket(url)}catch(e){return}s.ws[x]=w;let pt=null;w.onopen=()=>{if(sub)try{w.send(sub)}catch(e){}if(ping){pt=setInterval(()=>{try{w.send(ping)}catch(e){}},20000);if(pt.unref)pt.unref()}};
+w.onmessage=ev=>{try{onMsg(typeof ev.data==='string'?ev.data:String(ev.data))}catch(e){}};w.onclose=()=>{if(pt)clearInterval(pt);s.ws[x]=null;const r=setTimeout(()=>conn(sym,x,url,onMsg,sub,ping),30000);if(r.unref)r.unref()};w.onerror=()=>{try{w.close()}catch(e){}}};
+const add=(sym,t,side,usd)=>{if(!(usd>0))return;const s=S[sym],k=hr(t||Date.now());const b=s.liq[k]||(s.liq[k]={L:0,S:0});b[side]+=usd};
+const startWs=()=>{if(!wsOn)return;for(const sym of syms){conn(sym,'BN',`wss://fstream.binance.com/ws/${sym.toLowerCase()}@forceOrder`,d=>{const j=JSON.parse(d),o=j&&j.o;if(!o||o.s!==sym)return;add(sym,+o.T,o.S==='SELL'?'L':'S',+(o.z||o.q)*+(o.ap||o.p))});
+conn(sym,'BB','wss://stream.bybit.com/v5/public/linear',d=>{const j=JSON.parse(d);if(!j||!Array.isArray(j.data)||!String(j.topic||'').endsWith(sym))return;for(const o of j.data){if(o.s&&o.s!==sym)continue;add(sym,+o.T,o.S==='Buy'?'L':'S',+o.v*+o.p)}},JSON.stringify({op:'subscribe',args:['allLiquidation.'+sym]}),JSON.stringify({op:'ping'}))}
+const ct=setInterval(()=>{const k=hr(Date.now());for(const sym of syms){const s=S[sym];if(s.ws.BN&&s.ws.BN.readyState===1)s.cov[k]=(s.cov[k]||0)+1}},60000);if(ct.unref)ct.unref()};
+return{async init(){for(const sym of syms){const s=S[sym];let n=0;if(s.have.size<24){n=await fill(sym,500,false);s.tryAt=Date.now()}log(`시장 데이터 모으기: ${path.resolve(s.f)} 파일에 1시간마다 미결제약정·롱숏 비율·체결 쏠림·펀딩비·호가·청산을 쌓아요 (지금 ${s.have.size}시간치${n?`, 그중 지난 기록 ${n}시간치를 방금 받음`:''}). 판정·학습에는 아직 안 써요. 끄려면 --no-collect.`)}if(!wsOn&&!once)log('  이 Node에는 실시간 청산 연결 기능이 없어서 청산 합계는 0으로 적어요 (나머지는 그대로 쌓여요).');startWs()},
+async tick(){const now=Date.now(),H=hr(now-5*60e3)-H1;for(const sym of syms){const s=S[sym];if(s.have.has(H)||now-s.tryAt<5*60e3)continue;s.tryAt=now;const gap=s.last?Math.round((H-s.last)/H1):500;const n=await fill(sym,Math.max(4,Math.min(500,gap+3)),true);if(n)log(`  시장 데이터 ${n}시간치 저장 (모두 ${s.have.size}시간치)`)}},state:S}}
 async function watchMain(a,fetchFn,hosts,wait){const crypto=require('crypto');const SN={L:'롱',S:'숏'};
 const autoUpd=!a.once&&!a.test&&!a.offline&&!a['no-update'];if(autoUpd&&await selfUpdate(a,true)){console.log('새 버전으로 다시 켤게요.');relaunch()}let updAt=Date.now();
 const inF=String(a.in||'rrc_learn_all.json');const conf='rrc_watch.json';let cf={};try{cf=JSON.parse(fs.readFileSync(conf,'utf8'))||{}}catch(e){}
@@ -562,6 +593,7 @@ const trialPick=(ls,A,i)=>{if(!ls||!ls.ok||!Array.isArray(ls.list))return null;c
 const TRIAL=PAPER&&!a['no-trial']?WS.flatMap(sy=>['L','S'].map(d=>trialSel(items,sy,d))).filter(Boolean):[];
 for(const t of TRIAL){if(!ALL.some(it=>it.sym===t.sym&&it.tf===t.tf)){const it=items.find(x=>x.sym===t.sym&&x.tf===t.tf);if(it){Wp.push(it);ALL.push(it)}}}
 if(PAPER)console.log(`\n자동 모의 기록: 판정이 롱·숏 우세가 되면 ${path.resolve(PF)} 파일에 적고, 손절·목표 결과도 채워요 (돈·주문 없음). 계산기 일지의 "Termux 자동 모의 불러오기"로 합쳐 보세요. 끄려면 --no-paper.`);for(const t of TRIAL)console.log(`시험용 모의: ${t.sym.replace(/USDT$/,'')} ${tfLabel[t.tf]}봉 ${SN[t.d]} (학습에 안 쓴 최근 기간 ${t.n}번 · 평균 ${t.ev>=0?'+':''}${t.ev.toFixed(2)}R, 기준은 못 넘음). 판정·알림과 상관없이 이 조건이 맞을 때만 따로 적어요. 끄려면 --no-trial.`);
+const COL=!a['no-collect']&&!a.offline&&!a.test?collectMake(WS,{once:!!a.once}):null;if(COL)try{await COL.init()}catch(e){console.log('  시장 데이터 모으기 시작 오류: '+(e&&e.message))}
 const paperLoad=()=>{try{const v=JSON.parse(fs.readFileSync(PF,'utf8'));return Array.isArray(v)?v:[]}catch(e){return[]}};const paperSave=L=>{try{fs.writeFileSync(PF+'.tmp',JSON.stringify(L));fs.renameSync(PF+'.tmp',PF)}catch(e){console.log('  자동 모의 파일을 못 썼어요: '+(e&&e.message))}};
 const paperClose=(tr,px,how,tm)=>{const d=tr.dir==='L'?1:-1,rk=Math.abs(tr.e-tr.s);tr.exit=px;tr.how=how;tr.exitT=tm;tr.status='closed';tr.pR=d*(px-tr.e)/rk;tr.pnl=tr.qty*d*(px-tr.e)-tr.fee*tr.qty*(tr.e+px);tr.R=tr.qty*rk?tr.pnl/(tr.qty*rk):0;tr.u=Date.now();tr.fb=[how==='target'?`목표가에 먼저 닿았어요 (${tr.R>=0?'+':''}${tr.R.toFixed(2)}R, 비용 뺌).`:`손절가에 먼저 닿았어요 (${tr.R.toFixed(2)}R, 비용 뺌).`]};
 function paperStep(it,r){const L=paperLoad();let ch=false;const TF=TF_MS[it.tf],k=r.k,now=Date.now();
@@ -598,6 +630,7 @@ const name=`${it.sym.replace(/USDT$/,'')} ${tfLabel[it.tf]}봉`;console.log(`  $
 if(side&&prev!==side){cnt++;process.stdout.write('\x07');const title=`${name} ${SN[side]} 우세`;const body=msg(it,r);console.log('  >>> '+title+'\n      '+body.split('\n').join('\n      '));await push(title,body,5,[side==='L'?'chart_with_upwards_trend':'chart_with_downwards_trend'])}}
 catch(e){fails++;console.log(`  ${hm()} ${it.sym} ${it.tf} 시세를 못 받았어요 (${e&&e.message||e}). 1분 뒤 다시 해요.`)}
 await wait(400)}
+if(COL)try{await COL.tick()}catch(e){console.log('  시장 데이터 저장 오류: '+(e&&e.message))}
 const dt=new Date();const day=dt.toDateString();if(dt.getHours()>=9&&hb!==day){if(hb!==null)await push('손익비 계산기 감시 중',`어제부터 신호 ${cnt}번. 계속 지켜보고 있어요.${PAPER&&paperStats()?'\n'+paperStats():''}`,1,['eyes']);hb=day;cnt=0}
 if(a.once)return;if(rlOn&&Date.now()-rlAt>6*3600e3){rlAt=Date.now();{const its=readItems(inF);if(stale(its)){if(await relearn(why0(its)))relaunch()}}}if(autoUpd&&Date.now()-updAt>2*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}
 

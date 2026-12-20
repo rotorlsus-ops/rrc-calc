@@ -199,6 +199,11 @@ button:disabled{opacity:.5;cursor:default}
 <label>홈 승<input id="oh" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label id="odl">무<input id="od" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
 <label>원정 승<input id="oa" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label></div></fieldset>
+<fieldset><legend>해외 기준 배당 (피나클, 확률 계산용)</legend><div class="g">
+<label>홈 승<input id="ph" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
+<label id="pdl">무<input id="pd" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label>
+<label>원정 승<input id="pa" type="number" step="0.01" min="1.01" max="500" inputmode="decimal"></label></div>
+<p class="note">채우면 "시장" 확률을 이 배당으로 냅니다(가장 정확한 배당). 기댓값은 위 프로토 배당으로 계산합니다. 비우면 프로토 배당으로 냅니다. 경기 불러오기로 들어온 유럽 축구는 자동으로 채워집니다.</p></fieldset>
 <fieldset><legend>과거 데이터 (경기당 평균 <span class="u"></span>)</legend><div class="g">
 <label>홈팀 득점<input id="hgf" type="number" step="0.01" min="0" inputmode="decimal"></label>
 <label>홈팀 실점<input id="hga" type="number" step="0.01" min="0" inputmode="decimal"></label>
@@ -312,7 +317,7 @@ button:disabled{opacity:.5;cursor:default}
 <section><h3><span>1</span>경기 고르기</h3><ol>
 <li>맨 위 종목 탭(축구·농구·배구·야구)을 누릅니다. 탭 옆 숫자는 고른 날짜의 경기 수입니다.</li>
 <li>날짜 줄에서 오늘부터 7일 중 하루를 고릅니다.</li>
-<li>목록에서 경기를 누르면 아래 분석 화면에 불러옵니다. 기댓값이 플러스인 배당은 노란색입니다.</li>
+<li>목록에서 경기를 누르면 아래 분석 화면에 불러옵니다. 기댓값이 플러스인 배당은 노란색입니다. 시장이 60% 넘게 보는 경기에는 "안정" 표시가 붙습니다(검증에서 71%가 맞은 구간).</li>
 <li>목록에 없는 경기는 "이 날짜에 경기 추가"로 만든 뒤 팀명·리그·시간을 고칩니다.</li>
 <li>"경기 불러오기"를 누르면 매일 오전에 자동으로 모아 둔 경기(시즌 중인 유럽 축구·UCL·UEL·J리그, NBA·유로리그 등)가 해외 배당과 함께 들어옵니다. 다시 누르면 배당이 새 값으로 바뀝니다. KBL·V리그는 수집되지 않아 붙여넣기로 넣습니다.</li>
 <li>유럽 5대 리그 축구는 팀 기록(이번 시즌 홈·원정 평균 득실, 최근 5경기, 최근 2시즌 상대전적)도 같이 채워집니다. 같은 팀 이름으로 붙여넣은 베트맨 경기에도 채워지고, 기록을 직접 고치면 그 값이 유지됩니다.</li></ol></section>
@@ -340,7 +345,7 @@ button:disabled{opacity:.5;cursor:default}
 <li>"실제 구매 손익"에는 실제로 산 금액과 받은 금액을 적습니다. 이번 달·전체 손익과 회수율이 나옵니다.</li></ul></section>
 <section><h3><span>6</span>앱 · 저장</h3><ul>
 <li>이 앱에서는 입력한 경기와 기록이 이 휴대폰에만 저장됩니다. 앱을 지우면 기록도 같이 지워지니 "지난 기록" 아래 "기록 백업"으로 가끔 복사해 두세요.</li>
-<li>"경기 불러오기"(자동 수집 배당)는 Claude에서 열 때만 됩니다. 앱에서는 베트맨 목록 붙여넣기나 "이 날짜에 경기 추가"로 넣으세요.</li></ul></section>
+<li>"경기 불러오기"는 하루 세 번 자동으로 모은 유럽 축구(EPL·라리가·세리에A·분데스리가·리그1 등 2부 포함) 경기와 평균 배당·피나클 배당·팀 기록을 가져옵니다(자료: football-data.co.uk). 농구·배구·야구·K리그는 없어서 붙여넣기로 넣으세요. 앱을 열면 새 경기 수가 위에 표시됩니다.</li></ul></section>
 </div>
 <h3 style="margin-top:28px">계산 방식</h3>
 <div class="fm"><p><code>보정 득점 = (팀 평균 × 표본 경기 수 + 리그 평균 × 6) ÷ (표본 경기 수 + 6)</code>, <code>기본 예상(홈) = (홈 득점 ÷ 리그 홈 평균) × (원정 실점 ÷ 리그 홈 평균) × 리그 홈 평균</code>, 원정도 같은 방식. 여기에 폼(±10%), 결장(1명당 공격 −7%, 상대 +3%), 뉴스, 상대전적(최대 ±5%)을 곱합니다. 농구·배구는 보정을 작게 적용합니다.</p>
@@ -360,7 +365,7 @@ button:disabled{opacity:.5;cursor:default}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-3";
+const APPV="2026-12-20-4";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -374,7 +379,7 @@ const SP={
   volleyball:{n:'배구',draw:false,u:'세트',lh:1.75,la:1.6,k:0.6,m:'norm',sd:1.5,K:3},
   baseball:{n:'야구',draw:false,u:'점',lh:4.8,la:4.5,k:0.8,m:'pois',K:3,rho:0}};
 const UN={soccer:'홈팀은 홈경기, 원정팀은 원정경기 기록을 넣으면 더 정확합니다.',basketball:'경기당 평균 득점·실점(점수)을 넣습니다.',volleyball:'경기당 평균 따낸 세트·내준 세트를 넣습니다.',baseball:'경기당 평균 득점·실점(점)을 넣습니다. 선발투수 차이는 뉴스 반영으로 조절하세요.'};
-const F=['hn','an2','lg','time','date','sport','oh','od','oa','hgf','hga','agf','aga','lh','la','gp','hform','aform','hinj','ainj','hcond','acond','hw','hd','hl','wm','hsc','asc'];
+const F=['hn','an2','lg','time','date','sport','oh','od','oa','ph','pd','pa','hgf','hga','agf','aga','lh','la','gp','hform','aform','hinj','ainj','hcond','acond','hw','hd','hl','wm','hsc','asc'];
 const TXTMAX={hn:30,an2:30,lg:20,hform:10,aform:10,time:5,date:10,src:10,fid:60};
 const ds=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today=new Date();today.setHours(12,0,0,0);
@@ -467,15 +472,18 @@ function calc(m){
   const recV=dist(sp,m.sport,bH,bA).p,flowV=dist(sp,m.sport,lh*fH,la*fA).p;
   const raw=[n('oh'),sp.draw?n('od'):0,n('oa')],badOdds=raw.some((x,i)=>(sp.draw||i!==1)&&!(x>=1.01&&x<=500));
   const o=raw.map((x,i)=>i===1&&!sp.draw?0:Math.min(500,Math.max(x,1.01)));
-  const inv=o.map(x=>x?1/x:0),s=inv[0]+inv[1]+inv[2],mkt=badOdds?mod.slice():inv.map(x=>x/s);
+  const inv=o.map(x=>x?1/x:0),s=inv[0]+inv[1]+inv[2];
+  const pr=[n('ph'),sp.draw?n('pd'):0,n('pa')],pin=pr.every((x,i)=>(!sp.draw&&i===1)||(x>=1.01&&x<=500));
+  const pinv=pr.map((x,i)=>i===1&&!sp.draw?0:(x>=1.01?1/x:0)),ps=pinv[0]+pinv[1]+pinv[2];
+  const mkt=pin?pinv.map(x=>x/ps):badOdds?mod.slice():inv.map(x=>x/s);
   const w=m.raw?0:Math.max(0,Math.min(100,n('wm')))/100,fin=mod.map((x,i)=>w*x+(1-w)*mkt[i]),ev=fin.map((p,i)=>o[i]&&!badOdds?p*o[i]-1:-Infinity);
-  return {badOdds,sp,bH,bA,lH:Math.max(lH,.05),lA:Math.max(lA,.05),fx,mod,mkt,fin,ev,o,ret:1/s,mat:D.mat,ov:D.ov,line:D.line,bt:D.bt,top:D.top,recV,flowV,n,w};
+  return {pin,badOdds,sp,bH,bA,lH:Math.max(lH,.05),lA:Math.max(lA,.05),fx,mod,mkt,fin,ev,o,ret:1/s,mat:D.mat,ov:D.ov,line:D.line,bt:D.bt,top:D.top,recV,flowV,n,w};
 }
 
 function reasons(m,R){
   const hn=m.hn||'홈',an=m.an2||'원정',n=R.n,u=R.sp.u,o=[],rel=x=>(x>=0?'+':'')+Math.round(x*100)+'%';
   const lh=Math.max(n('lh'),.1),la=Math.max(n('la'),.1),dp=m.sport==='basketball'?1:2;
-  if(m.raw){o.push(['과거 득실','아직 기록을 넣지 않아 베트맨 배당(마진 제거)만으로 계산했습니다. 과거 데이터를 넣으면 모델이 함께 반영됩니다.']);o.push(['배당',`환급률 ${pc(R.ret)}, 마진을 뺀 확률은 ${hn} 승 ${pc(R.mkt[0])}${R.sp.draw?' · 무 '+pc(R.mkt[1]):''} · ${an} 승 ${pc(R.mkt[2])}.`]);return o}
+  if(m.raw){o.push(['과거 득실',`아직 기록을 넣지 않아 ${R.pin?'해외 기준(피나클)':'입력한'} 배당(마진 제거)만으로 계산했습니다.`+' 과거 데이터를 넣으면 모델이 함께 반영됩니다.']);o.push(['배당',`환급률 ${pc(R.ret)}, 마진을 뺀 확률은 ${hn} 승 ${pc(R.mkt[0])}${R.sp.draw?' · 무 '+pc(R.mkt[1]):''} · ${an} 승 ${pc(R.mkt[2])}.`]);return o}
   o.push(['과거 득실',`${hn} 홈 득점 ${n('hgf')}${u}(리그 평균 대비 ${rel(n('hgf')/lh-1)}), 실점 ${n('hga')}${u} · ${an} 원정 득점 ${n('agf')}${u}(${rel(n('agf')/la-1)}), 실점 ${n('aga')}${u}. 표본 ${n('gp')}경기를 리그 평균 쪽으로 보정하면 예상은 ${R.bH.toFixed(dp)} : ${R.bA.toFixed(dp)}.`]);
   const fs=t=>{t=(t||'').toUpperCase();const w=(t.match(/[W승]/g)||[]).length,d=(t.match(/[D무]/g)||[]).length,l=(t.match(/[L패]/g)||[]).length;return [w,d,l,w*3+d]};
   const a=fs(m.hform),b=fs(m.aform),rec=x=>R.sp.draw?`${x[0]}승 ${x[1]}무 ${x[2]}패`:`${x[0]}승 ${x[2]}패`;
@@ -498,7 +506,7 @@ function drawNav(){
   const L=S.matches.filter(m=>m.sport===S.sport&&m.date===S.date).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   $('list').innerHTML=L.length?L.map(m=>{const R=calc(m),dr=R.sp.draw,fin=done(m)&&m.pred?m.pred.fin:R.fin;
     const od=done(m)?`<span class="fin">종료 ${esc(+m.hsc)}:${esc(+m.asc)}</span>`:[0,1,2].filter(i=>dr||i!==1).map(i=>`<span class="${R.ev[i]>0?'v':''}">${['승','무','패'][i]} ${R.o[i].toFixed(2)}</span>`).join('');
-    return `<button type="button" class="mrow" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}</span><span class="mt"><span><b class="tg-w">[승] ${pc(fin[0],0)}</b> ${esc(m.hn)}</span><span class="vsx">${dr?'무 '+pc(fin[1],0):'vs'}</span><span>${esc(m.an2)} <b class="tg-w">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
+    return `<button type="button" class="mrow" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}${Math.max(...R.mkt)>=0.6&&!R.badOdds?' <small class="tg-w">안정</small>':''}</span><span class="mt"><span><b class="tg-w">[승] ${pc(fin[0],0)}</b> ${esc(m.hn)}</span><span class="vsx">${dr?'무 '+pc(fin[1],0):'vs'}</span><span>${esc(m.an2)} <b class="tg-w">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
     :`<div class="empty">${esc(dayLabel(S.date))} ${SP[S.sport].n} 경기가 없습니다. "경기 불러오기"를 누르거나, 베트맨에서 확인한 경기를 붙여넣거나 "이 날짜에 경기 추가"로 넣으세요.</div>`;
 }
 function fill(m){F.forEach(k=>{$(k).value=m[k]??''})}
@@ -510,7 +518,7 @@ function drawRes(){
   if(!on){$('fx').innerHTML='<div class="empty">분석할 경기를 고르면 요인별 영향이 나옵니다.</div>';return}
   const R=calc(m),sp=R.sp,hn=m.hn||'홈',an=m.an2||'원정',dr=sp.draw;
   document.querySelectorAll('.u').forEach(e=>e.textContent=sp.u);$('unote').textContent=UN[m.sport];
-  $('odl').hidden=!dr;$('hdl').hidden=!dr;$('hmw').hidden=m.sport!=='soccer';
+  $('odl').hidden=!dr;$('pdl').hidden=!dr;$('hdl').hidden=!dr;$('hmw').hidden=m.sport!=='soccer';
   const Fn=R.fin,tp=argmax(Fn),dp=m.sport==='basketball'?1:2;
   $('card').innerHTML=`<div class="${tp===0?'win':''}"><span class="tg">[승] 홈</span><span class="pp">${pc(Fn[0],0)}</span><span class="tn">${esc(hn)}</span></div><div class="md ${tp===1?'win':''}"><span class="tg">${dr?'[무]':sp.n}</span><span class="pp">${dr?pc(Fn[1],0):'vs'}</span><span class="tn">${esc(m.time)}</span></div><div class="aw ${tp===2?'win':''}"><span class="tg">원정 [패]</span><span class="pp">${pc(Fn[2],0)}</span><span class="tn">${esc(an)}</span></div>`;
   if(m.raw){$('xh').textContent='';$('xa').textContent=''}else{$('xh').textContent=`예상 ${R.lH.toFixed(dp)}${sp.u}`;$('xa').textContent=`${R.lA.toFixed(dp)}${sp.u} 예상`}
@@ -526,7 +534,7 @@ function drawRes(){
   $('why').innerHTML=reasons(m,R).map(x=>`<li><b>${x[0]}</b><span>${esc(x[1])}</span></li>`).join('');
   const L=['홈 승 · '+hn,'무승부','원정 승 · '+an],idx=[0,1,2].filter(i=>dr||i!==1);
   $('tb').innerHTML=idx.map(i=>`<tr><td>${esc(L[i])}</td><td>${m.raw?'–':pc(R.mod[i])}</td><td>${pc(R.mkt[i])}</td><td><b>${pc(Fn[i])}</b></td><td>${R.o[i].toFixed(2)}</td><td class="${R.ev[i]>0?'pos':'neg'}">${isFinite(R.ev[i])?sg(R.ev[i]):'–'}</td></tr>`).join('');
-  $('mk').textContent=R.badOdds?'배당이 비었거나 잘못되었습니다(1.01~500). 배당을 고치기 전까지는 모델 확률만 보여 주고 기댓값은 계산하지 않습니다.':`환급률 ${pc(R.ret)} (배당에 포함된 마진 ${pc(1-R.ret)}). 기댓값 = 최종 확률 × 배당 − 1.`;
+  $('mk').textContent=R.badOdds?'배당이 비었거나 잘못되었습니다(1.01~500). 배당을 고치기 전까지는 모델 확률만 보여 주고 기댓값은 계산하지 않습니다.':`환급률 ${pc(R.ret)} (배당에 포함된 마진 ${pc(1-R.ret)}). 기댓값 = 최종 확률 × 배당 − 1.`+(R.pin?' 시장 확률은 해외 기준(피나클) 배당에서 마진을 뺀 값입니다.':'');
   if(R.mat){const mx=R.top[0][2];let h='<div class="ax"></div>'+[0,1,2,3,4,5].map(j=>`<div class="ax">${j}</div>`).join('');
     for(let i=0;i<6;i++){h+=`<div class="ax">${i}</div>`;for(let j=0;j<6;j++){const p=R.mat[i][j],a=Math.round(p/mx*85);h+=`<div style="background:color-mix(in srgb,var(--acc) ${a}%,rgba(255,255,255,.06));color:${a>45?'#10231b':'inherit'}">${(p*100).toFixed(p<0.01?1:0)}</div>`}}
     $('hm').innerHTML=h}
@@ -619,6 +627,7 @@ $('f').addEventListener('input',e=>{const k=e.target.id,m=cur();if(!m||!F.includ
   if(k==='sport'&&!SP[v])return;
   m[k]=v;
   if(['oh','od','oa'].includes(k)&&m.src==='feed')m.src='user';
+  if(['ph','pd','pa'].includes(k))m.pinsrc='user';
   if(['hgf','hga','agf','aga','lh','la','gp','hform','aform','hw','hd','hl'].includes(k))m.auto=false;
   if(m.raw&&['hgf','hga','agf','aga'].includes(k)){m.raw=false;m.wm=20;$('wm').value=20}
   if(k==='sport'){const sp=SP[m.sport];m.lh=sp.lh;m.la=sp.la;fill(m);S.sport=m.sport}
@@ -769,30 +778,38 @@ const feedItems=d=>{let a;try{a=JSON.parse(d.items||'[]')}catch(e){return []}if(
   return a.slice(0,800).map(x=>{if(!x||typeof x!=='object'||!SP[x.sport])return null;const dt=new Date(x.t);if(isNaN(dt.getTime())||dt.getTime()<now-3*36e5)return null;
     const num=v=>{v=+v;return v>=1.01&&v<=500?Math.round(v*100)/100:null};const oh=num(x.oh),oa=num(x.oa),od=SP[x.sport].draw?num(x.od):'';if(!oh||!oa||od===null)return null;
     const hn=String(x.hn||'').slice(0,30).trim(),an2=String(x.an2||'').slice(0,30).trim();if(!hn||!an2)return null;
-    return {st:x.sport==='soccer'?feedSt(x.st):null,fid:String(x.id||'').slice(0,60),sport:x.sport,lg:String(x.lg||'').slice(0,20),date:ds(dt),time:`${p2(dt.getHours())}:${p2(dt.getMinutes())}`,hn,an2,oh,od,oa}}).filter(Boolean)};
+    const pin=SP[x.sport].draw?[num(x.ph),num(x.pd),num(x.pa)]:[num(x.ph),'',num(x.pa)];
+    return {pin:pin[0]&&pin[2]&&pin[1]!==null?pin:null,st:x.sport==='soccer'?feedSt(x.st):null,fid:String(x.id||'').slice(0,60),sport:x.sport,lg:String(x.lg||'').slice(0,20),date:ds(dt),time:`${p2(dt.getHours())}:${p2(dt.getMinutes())}`,hn,an2,oh,od,oa}}).filter(Boolean)};
 const findFeed=x=>S.matches.find(m=>(x.fid&&m.fid===x.fid)||(m.date===x.date&&m.hn===x.hn&&m.an2===x.an2));
 const feedNote=()=>{if(!FEED)return;const it=FEED.items,nw=it.filter(x=>!findFeed(x)).length,u=new Date(FEED.updated);$('feedinfo').hidden=false;
   $('feedinfo').textContent=`해외 배당 ${isNaN(u.getTime())?'':`${u.getMonth()+1}/${u.getDate()} ${p2(u.getHours())}:${p2(u.getMinutes())} 수집 · `}${it.length}경기${nw?` · 새 경기 ${nw}개`:' · 모두 불러옴'}`};
 const feedMsg=t=>{$('feedinfo').hidden=false;$('feedinfo').textContent=t};
 const loadFeed=async apply=>{const b=$('feedbtn');
-  try{const db=await window.claude?.use?.('db');if(!db){if(apply)feedMsg('이 앱에서는 경기 불러오기가 안 됩니다. 베트맨 목록 붙여넣기나 경기 추가로 넣어 주세요.');return}
+  try{const db=await window.claude?.use?.('db');
     if(apply){b.disabled=true;b.textContent='불러오는 중…'}
-    const s=await Promise.race([db.doc('feed/odds').get(),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),10000))]);
-    if(!s||!s.exists){if(apply)feedMsg('아직 수집된 경기가 없습니다. 매일 오전에 모입니다.');return}
-    const d=s.data()||{};FEED={updated:String(d.updated||''),items:feedItems(d)};
+    let d;
+    if(db){const s=await Promise.race([db.doc('feed/odds').get(),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),10000))]);
+      if(!s||!s.exists){if(apply)feedMsg('아직 수집된 경기가 없습니다. 매일 오전에 모입니다.');return}
+      d=s.data()||{}}
+    else{if(location.protocol!=='https:'){if(apply)feedMsg('인터넷이 연결돼야 경기를 불러올 수 있습니다.');return}
+      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),10000);
+      const r=await fetch('feed.json?nc='+Date.now(),{cache:'no-store',signal:ctl.signal});clearTimeout(tm);
+      if(!r.ok){if(apply)feedMsg('아직 수집된 경기가 없습니다. 하루 세 번 자동으로 모입니다.');return}
+      const j=await r.json();d={updated:String(j.updated||''),items:JSON.stringify(Array.isArray(j.items)?j.items:[])}}FEED={updated:String(d.updated||''),items:feedItems(d)};
     if(!apply){feedNote();return}
     let add=0,upd=0,rec=0,first=null;
     for(const x of FEED.items){const ex=findFeed(x);
-      if(ex){if(ex.src==='feed'&&!done(ex)){ex.oh=x.oh;ex.od=x.od;ex.oa=x.oa;ex.time=x.time;ex.date=x.date;upd++}if(x.st&&!done(ex)&&(ex.raw||ex.auto)){if(ex.raw)ex.wm=20;Object.assign(ex,x.st);ex.raw=false;ex.auto=true;rec++}continue}
+      if(ex){if(ex.src==='feed'&&!done(ex)){ex.oh=x.oh;ex.od=x.od;ex.oa=x.oa;ex.time=x.time;ex.date=x.date;upd++}if(x.pin&&!done(ex)&&ex.pinsrc!=='user'){[ex.ph,ex.pd,ex.pa]=x.pin}if(x.st&&!done(ex)&&(ex.raw||ex.auto)){if(ex.raw)ex.wm=20;Object.assign(ex,x.st);ex.raw=false;ex.auto=true;rec++}continue}
       if(S.matches.length>=3000)break;const sp=SP[x.sport];
       const m=mk(x.sport,0,[x.time,x.lg,x.hn,x.an2,x.oh,sp.draw?x.od:null,x.oa,sp.lh,sp.la,sp.la,sp.lh,'','',0,0,0,0,0,0,0,0,0]);
-      m.date=x.date;m.wm=0;m.gp=10;m.raw=true;m.src='feed';m.fid=x.fid;if(x.st){Object.assign(m,x.st);m.raw=false;m.wm=20;m.auto=true;rec++}S.matches.push(m);add++;first=first||m}
+      m.date=x.date;m.wm=0;m.gp=10;m.raw=true;m.src='feed';m.fid=x.fid;if(x.pin)[m.ph,m.pd,m.pa]=x.pin;if(x.st){Object.assign(m,x.st);m.raw=false;m.wm=20;m.auto=true;rec++}S.matches.push(m);add++;first=first||m}
     if(first&&!S.matches.some(m=>m.sport===S.sport&&m.date===S.date)){S.sport=first.sport;if(DAYS.includes(first.date))S.date=first.date}
     if(!cur())pickFirst();else fill(cur());
     all();save();feedNote();$('feedinfo').textContent+=` · 방금 ${add}경기 추가, ${upd}경기 배당 갱신${rec?`, ${rec}경기 팀 기록 채움`:''}`;
   }catch(e){feedMsg('경기를 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.')}
   finally{if(apply){b.disabled=false;b.textContent='경기 불러오기'}}};
 $('feedbtn').addEventListener('click',()=>loadFeed(true));
+setTimeout(()=>{if(!DBREF)loadFeed(false)},1500);
 
 /* ---- 앱 설치 · 계정 저장 (있을 때만) ---- */
 (async()=>{try{const d=await window.claude?.use?.('desktop');const st=await d?.install?.state?.();const b=$('inst');

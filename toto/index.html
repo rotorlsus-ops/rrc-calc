@@ -155,6 +155,9 @@ button:disabled{opacity:.5;cursor:default}
 .fm{background:var(--card);border-radius:10px;padding:14px 16px;font-size:15px}
 .fm code{font-weight:600}
 .warn{background:var(--card)}
+.gapw{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,107,87,.16);border:1px solid var(--bad);font-size:15px}
+.bk{margin-top:20px;padding:16px;border-radius:12px;background:var(--card)}
+.bk textarea{font:13px/1.4 ui-monospace,monospace;width:100%;min-height:120px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:inherit;resize:vertical;margin-top:8px}
 .warn ul{margin:0;padding-left:20px;max-width:75ch}.warn li{margin-bottom:6px}
 </style></head><body>
 
@@ -258,6 +261,13 @@ button:disabled{opacity:.5;cursor:default}
 <div class="big" id="rsum"></div>
 <div id="rcal"></div>
 <div style="overflow-x:auto;margin-top:12px"><table class="rt"><thead><tr><th>날짜</th><th>경기</th><th>예측</th><th>결과</th><th>적중</th></tr></thead><tbody id="rtb"></tbody></table></div>
+<div class="bk" id="bk"><h3>기록 백업</h3>
+<p class="note" style="opacity:.9">경기·기록·조합은 이 휴대폰에만 저장됩니다. 앱을 지우거나 새로 깔면 사라지니 가끔 백업해 두세요. "백업 복사"를 누른 뒤 카카오톡 나와의 채팅이나 메모장에 붙여넣어 보관하면 됩니다.</p>
+<div class="btns"><button type="button" class="pri" id="bkcopy">백업 복사</button><button type="button" id="bkopen" aria-expanded="false">백업 붙여넣기</button><button type="button" id="bkundo" hidden>불러오기 전으로 되돌리기</button></div>
+<textarea id="bktx" hidden readonly aria-label="백업 내용"></textarea>
+<div id="bkin" hidden><label class="note" for="bkpaste">보관해 둔 백업 내용을 붙여넣으세요. 지금 기록이 백업 내용으로 바뀝니다.</label><textarea id="bkpaste" placeholder="여기에 붙여넣기"></textarea>
+<div class="btns" style="margin-top:8px"><button type="button" class="pri" id="bkload">이 백업으로 불러오기</button></div></div>
+<p class="note" id="bkmsg" aria-live="polite" style="margin-top:8px"></p></div>
 </div></section>
 
 <section class="band" id="check" style="border-top:1px solid var(--line)"><div class="wrap">
@@ -308,13 +318,13 @@ button:disabled{opacity:.5;cursor:default}
 <section><h3><span>4</span>관점과 근거 읽기</h3><ul>
 <li>기록 관점: 득실 기록만 본 확률. 흐름 관점: 폼·결장·뉴스·상대전적만 본 확률. 시장 관점: 배당. 최종: 모델과 시장을 섞은 값.</li>
 <li>관점이 한쪽으로 모이면 근거가 단단한 경기, 갈리면 불확실한 경기입니다.</li>
-<li>결론 칸은 가장 가능성 높은 결과와, 배당 대비 가치가 있는 결과가 있는지 알려 줍니다.</li></ul></section>
+<li>결론 칸은 가장 가능성 높은 결과와, 배당 대비 가치가 있는 결과가 있는지 알려 줍니다. 모델과 시장이 한 결과에서 10%p 넘게 갈리면 빨간 주의 칸이 뜹니다.</li></ul></section>
 <section><h3><span>5</span>조합 · 기록</h3><ul>
 <li>"조합에 담기"로 담고, 결과 버튼을 여러 개 누르면 복수선택입니다.</li>
 <li>경우의 수 = 선택 수의 곱, 적중 확률 = 선택 확률 합의 곱, 필요 금액 = 경우의 수 × 1구매당 금액.</li>
 <li>경기가 끝나면 분석 화면 "경기 결과"에 점수를 넣으세요. 그 순간의 예측이 고정되어 "지난 기록과 적중률"에 쌓입니다.</li></ul></section>
 <section><h3><span>6</span>앱 · 저장</h3><ul>
-<li>이 앱에서는 입력한 경기와 기록이 이 휴대폰에만 저장됩니다. 앱을 지우면 기록도 같이 지워집니다.</li>
+<li>이 앱에서는 입력한 경기와 기록이 이 휴대폰에만 저장됩니다. 앱을 지우면 기록도 같이 지워지니 "지난 기록" 아래 "기록 백업"으로 가끔 복사해 두세요.</li>
 <li>"경기 불러오기"(자동 수집 배당)는 Claude에서 열 때만 됩니다. 앱에서는 베트맨 목록 붙여넣기나 "이 날짜에 경기 추가"로 넣으세요.</li></ul></section>
 </div>
 <h3 style="margin-top:28px">계산 방식</h3>
@@ -335,7 +345,7 @@ button:disabled{opacity:.5;cursor:default}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-1";
+const APPV="2026-12-20-2";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -490,6 +500,8 @@ function drawRes(){
   if(m.raw){$('xh').textContent='';$('xa').textContent=''}else{$('xh').textContent=`예상 ${R.lH.toFixed(dp)}${sp.u}`;$('xa').textContent=`${R.lA.toFixed(dp)}${sp.u} 예상`}
   const be=argmax(R.ev);
   $('vd').innerHTML=`<b>결론</b> 가장 가능성 높은 결과는 <b>${RN[tp]} (${pc(Fn[tp])})</b>. `+esc(R.badOdds?'배당을 확인하세요.':R.ev[be]>0?`배당 대비 가치가 있는 쪽은 ${RN[be]}: 최종 확률 ${pc(Fn[be])} × 배당 ${R.o[be].toFixed(2)} → 기댓값 ${sg(R.ev[be])}.`:`다만 ${dr?'세':'두'} 결과 모두 배당 대비 기댓값이 마이너스라 확률상 유리한 선택은 없습니다.`)+(done(m)&&m.pred?` <b>결과 ${esc(+m.hsc)}:${esc(+m.asc)} · ${argmax(m.pred.fin)===resIdx(m)?'적중':'빗나감'}</b>`:'');
+  {const gi=[0,1,2].filter(i=>dr||i!==1),gap=m.raw||R.badOdds?0:Math.max(...gi.map(i=>Math.abs(R.mod[i]-R.mkt[i]))),gk=gi.find(i=>Math.abs(R.mod[i]-R.mkt[i])===gap);
+   if(gap>=0.10)$('vd').innerHTML+=`<div class="gapw"><b>주의</b> ${RN[gk]} 확률이 모델 ${pc(R.mod[gk],0)}, 시장 ${pc(R.mkt[gk],0)}로 ${Math.round(gap*100)}%p 차이 납니다. 이렇게 크게 갈리면 대개 모델 쪽이 틀린 경우입니다. 기록·결장·뉴스 입력을 다시 확인하고, 기댓값 +만 보고 고르지 마세요.</div>`}
   const V=m.raw?[['시장 관점',R.mkt]]:[['기록 관점',R.recV],['흐름 관점',R.flowV],['시장 관점',R.mkt],['모델 종합',R.mod]];
   const picks=V.map(v=>argmax(v[1])),cnt=[0,0,0];picks.forEach(i=>cnt[i]++);
   $('views').innerHTML=V.map((v,i)=>`<div class="vw"><span>${v[0]}</span>${sbar(v[1],dr)}<b>${['홈 승','무','원정 승'][picks[i]]}</b></div>`).join('')+`<div class="vw fin"><span><b style="text-align:start">최종</b></span>${sbar(Fn,dr)}<b>${['홈 승','무','원정 승'][tp]}</b></div>`;
@@ -669,6 +681,23 @@ $('pok').addEventListener('click',()=>{let add=0,upd=0,first=null;
   all();save();
   $('pmsg').textContent=`${add}경기 추가, ${upd}경기 배당 갱신.`+(PR.some(x=>x.on&&!DAYS.includes(x.date))?' 7일 밖 날짜의 경기는 저장만 되고 목록에는 그 날짜가 되면 나옵니다.':'');
   $('ptx').value='';PR=[];$('pv').innerHTML='';pokLabel()});
+
+/* ---- 기록 백업 (복사·붙여넣기) ---- */
+let bkSnap=null;
+const bkMsg=t=>{$('bkmsg').textContent=t};
+$('bkcopy').addEventListener('click',async()=>{const txt='TOTO-BACKUP1'+JSON.stringify(S),ta=$('bktx');ta.value=txt;ta.hidden=false;
+  const n=S.matches.length,r=S.matches.filter(m=>done(m)&&m.pred).length;let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true}catch(e){try{ta.focus();ta.select();ok=document.execCommand('copy')}catch(e2){}}
+  bkMsg((ok?'복사했습니다. ':'자동 복사가 안 됐습니다. 아래 칸을 길게 눌러 전체 선택 후 복사하세요. ')+`경기 ${n}개, 결과 기록 ${r}개.`)});
+$('bkopen').addEventListener('click',()=>{const b=$('bkin');b.hidden=!b.hidden;$('bkopen').setAttribute('aria-expanded',String(!b.hidden));if(!b.hidden)$('bkpaste').focus()});
+$('bkload').addEventListener('click',()=>{let t=$('bkpaste').value.trim();
+  if(!t.startsWith('TOTO-BACKUP1')){bkMsg('백업 내용이 아닙니다. "백업 복사"로 만든 글 전체를 붙여넣으세요.');return}
+  let st;try{st=clean(JSON.parse(t.slice(12)))}catch(e){bkMsg('백업 내용이 잘렸거나 깨졌습니다. 전체를 다시 붙여넣으세요.');return}
+  if(!st.matches){bkMsg('백업 안에 경기가 없습니다.');return}
+  bkSnap=JSON.stringify(S);S=st;if(!DAYS.includes(S.date))S.date=DAYS[0];if(cur())fill(cur());else pickFirst();$('unit').value=S.unit;all();save();
+  $('bkpaste').value='';$('bkin').hidden=true;$('bkopen').setAttribute('aria-expanded','false');$('bkundo').hidden=false;
+  bkMsg(`불러왔습니다. 경기 ${S.matches.length}개, 결과 기록 ${S.matches.filter(m=>done(m)&&m.pred).length}개.`)});
+$('bkundo').addEventListener('click',()=>{if(!bkSnap)return;S=clean(JSON.parse(bkSnap));bkSnap=null;if(!DAYS.includes(S.date))S.date=DAYS[0];if(cur())fill(cur());else pickFirst();$('unit').value=S.unit;all();save();$('bkundo').hidden=true;bkMsg('불러오기 전 기록으로 되돌렸습니다.')});
 
 /* ---- 경기 불러오기 (매일 수집한 해외 배당) ---- */
 let FEED=null;

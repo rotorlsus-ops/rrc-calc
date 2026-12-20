@@ -1,0 +1,20 @@
+name: toto-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash toto-feed/probe.sh
+      - name: Save results to a side branch
+        run: |
+          git config user.name "toto-feed bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan toto-probe-out
+          git rm -rf --cached . -q
+          git add -f probe-out
+          git commit -q -m "probe results"
+          git push -f -q origin toto-probe-out

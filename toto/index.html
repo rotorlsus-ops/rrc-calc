@@ -409,7 +409,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-10";
+const APPV="2026-12-20-11";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -829,7 +829,7 @@ function evalSet(L,c){let n=0,h=0,ret=0;for(const x of L){if(c.lg&&x.l!==c.lg)co
 const cDesc=c=>[c.rule==='v'?'가치 배당':'높은 확률 쪽',c.th?`확률 ${Math.round(c.th*100)}% 이상`:'',c.side?LSIDE[c.side]:'',c.od?LOD[c.od][2]:'',c.lg||'',`모델 ${c.w}%`].filter(Boolean).join(' · ');
 function runLearn(){
   if(!JR||!JR.past.length){$('lverd').innerHTML='<b>판정</b> 지난 경기 기록이 아직 없습니다.';return}
-  const W=[0,20,50];
+  const W=[0,20,50],T0=performance.now();
   const X=JR.past.filter(e=>e&&Array.isArray(e.r)&&Array.isArray(e.o)&&e.o.length===3).map(e=>{const x={l:e.l,res:e.r[0]>e.r[1]?0:e.r[0]===e.r[1]?1:2};
     for(const w of W){const m=jMatch(e);if(!m.raw)m.wm=w;const R=calc(m),ev=R.ev,vi=argmax(ev);x[w]={fin:R.fin,o:R.o,p:argmax(R.fin),vi:ev[vi]>0?vi:-1}}return x});
   if(X.length<200){$('lverd').innerHTML=`<b>판정</b> 기록이 ${X.length}경기라 아직 찾기엔 적습니다(200경기 이상 필요).`;return}
@@ -839,16 +839,16 @@ function runLearn(){
   const base={w:20,rule:'p',th:0,side:0,od:0,lg:''},bTr=evalSet(TR,base),bTe=evalSet(TE,base);
   const res=C.map(c=>({c,tr:evalSet(TR,c)})).filter(r=>r.tr.n>=60);
   const seen=new Set([`${bTr.n}-${bTr.h}`]),uniq=L=>L.filter(r=>{const k=`${r.tr.n}-${r.tr.h}`;if(seen.has(k))return false;seen.add(k);return true});
-  const top=uniq(res.slice().sort((a,b)=>b.tr.roi-a.tr.roi)).slice(0,6),hitTop=uniq(res.filter(r=>r.tr.n>=150).sort((a,b)=>b.tr.hit-a.tr.hit)).slice(0,2);
+  const top=uniq(res.slice().sort((a,b)=>b.tr.roi-a.tr.roi)).slice(0,6),hitTop=uniq(res.filter(r=>r.tr.n>=100).sort((a,b)=>b.tr.hit-a.tr.hit)).slice(0,2);
   const rows=[{c:base,tr:bTr,base:1},...top,...hitTop.map(r=>({...r,hitp:1}))].map(r=>({...r,te:evalSet(TE,r.c)}));
   rows.forEach(r=>{r.pass=!r.base&&r.tr.roi>0&&r.te.n>=40&&r.te.roi>0});
-  LRN={rows,n:X.length,cut,pass:rows.filter(r=>r.pass).sort((a,b)=>b.te.roi-a.te.roi)[0]||null,at:Date.now(),tested:C.length};
+  LRN={rows,n:X.length,cut,pass:rows.filter(r=>r.pass).sort((a,b)=>b.te.roi-a.te.roi)[0]||null,at:Date.now(),tested:C.length,ms:Math.round(performance.now()-T0)};
   drawLearn()}
 function drawLearn(){if(!LRN)return;const f=s=>`적중 ${pc(s.hit,0)} · 수익 ${sg(s.roi)} · ${s.n}경기`;
-  $('ltb').innerHTML=LRN.rows.map(r=>`<tr><td>${r.base?'<b>기본</b> ':r.hitp?'<b>적중률 최고</b> ':''}${esc(cDesc(r.c))}</td><td>${f(r.tr)}</td><td>${f(r.te)}</td><td class="${r.pass?'ok':r.base?'':'no'}">${r.base?'비교 기준':r.pass?'통과':'불통'}</td></tr>`).join('');
+  $('ltb').innerHTML=LRN.rows.map(r=>`<tr><td>${r.base?'<b>기본</b> ':r.hitp?'<b>적중률 최고</b> ':''}${esc(cDesc(r.c))}</td><td>${f(r.tr)}</td><td>${f(r.te)}</td><td class="${r.pass?'ok':r.base?'':'no'}">${r.base?'비교 기준':r.pass?'통과':r.te.n<40&&r.te.roi>0?'표본 부족':'불통'}</td></tr>`).join('');
   const P=LRN.pass,b=LRN.rows[0];
   $('lverd').innerHTML='<b>판정</b> '+esc(P?`조건 ${LRN.tested}개를 시험해 "${cDesc(P.c)}"가 뒤 기간에서도 플러스였습니다(${f(P.te)}). 목록에서 이 조건에 맞는 경기에 "★조건"이 붙습니다. 그래도 과거 재현이라 실시간 기록으로 한 번 더 확인하세요.`
-    :`조건 ${LRN.tested}개를 시험했지만 뒤 기간에서도 플러스인 조건은 없었습니다. 앞 기간에서 좋아 보인 조건은 대부분 우연이었다는 뜻입니다. 기본(${f(b.te)})보다 확실히 나은 방법은 아직 못 찾았습니다.`)+' 적중률을 높이려면 확률 높은 경기만 고르면 되지만, 배당이 낮아져 수익은 늘지 않습니다.';
+    :`조건 ${LRN.tested}개를 시험했지만 뒤 기간에서도 플러스인 조건은 없었습니다. 앞 기간에서 좋아 보인 조건은 대부분 우연이었다는 뜻입니다. 기본(${f(b.te)})보다 확실히 나은 방법은 아직 못 찾았습니다.${LRN.rows.some(r=>!r.pass&&r.te.n<40&&r.te.roi>0)?' "표본 부족" 조건은 뒤 기간에서도 플러스였지만 경기 수가 적어 아직 믿기 어렵습니다. 경기가 쌓이면 일지를 열 때마다 저절로 다시 확인합니다.':''}`)+' 적중률을 높이려면 확률 높은 경기만 고르면 되지만, 배당이 낮아져 수익은 늘지 않습니다.';
   drawNav()}
 function condHit(m,R){if(!LRN||!LRN.pass||m.sport!=='soccer'||done(m))return false;const c=LRN.pass.c;if(c.lg&&m.lg!==c.lg)return false;
   let r=R;if(+m.wm!==c.w&&!m.raw){r=calc({...m,wm:c.w})}const ev=r.ev,vi=argmax(ev);return pickOf({fin:r.fin,o:r.o,p:argmax(r.fin),vi:ev[vi]>0?vi:-1},c.rule,c.th,c.side,LOD[c.od])>=0}

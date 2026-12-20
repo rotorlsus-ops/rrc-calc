@@ -190,6 +190,20 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{d
 .mtip{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--card);font-size:14px;line-height:1.5}
 .mtip.warn{background:rgba(224,49,49,.1);color:var(--dn);font-weight:700}
 .mgo{width:100%;margin-top:12px}
+
+.msig{display:flex;flex-direction:column;gap:8px}
+.msc{border-radius:14px;background:var(--card);border-left:6px solid var(--sc);padding:10px 12px}
+.msc .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.msc .nm{font-weight:900;font-size:16px}
+.msc .nm small{font-weight:600;font-size:12px;color:var(--mut);margin-left:6px}
+.msc .vd{padding:4px 12px;border-radius:999px;font-weight:900;font-size:15px;color:#fff;background:#868e96;white-space:nowrap}
+.msc .vd.L{background:var(--up)}.msc .vd.S{background:var(--dn)}
+.msc .px{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.msc .px div{background:var(--bg);border-radius:10px;padding:6px 4px;text-align:center}
+.msc .px .k{font-size:11px;color:var(--mut);font-weight:700}
+.msc .px .v{font-size:15px;font-weight:900}
+.msc .why{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.45}
+.msigfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -235,7 +249,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"]{d
 <div class="stopday" id="guard" hidden></div>
 <nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="m" aria-pressed="false">매매법</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button></nav>
 <div class="tabp" data-tab="g" hidden><section><h2>차트</h2><p class="note" id="jChartNote" style="margin:6px 0 0"></p><div id="chartBox" style="margin-top:10px"><svg id="chart" width="100%" height="470" role="img" aria-label="캔들, 이동평균선, 볼린저 밴드, RSI, MACD 차트"></svg></div><details class="more" id="liqBox" hidden><summary id="liqSum">청산 몰림 보기 (추정)</summary><div class="liqreal" id="liqReal"></div><div id="liqLad"></div><p class="note" id="liqLine"></p></details><details class="more" id="srBox" hidden><summary id="srSum">지지·저항 보기</summary><div id="srLad"></div><p class="note" id="srNote"></p></details></section></div>
-<div class="tabp" data-tab="m" hidden><section><h2>매매법</h2><p class="note" style="margin-top:0">매매법을 고르면 그 방식의 승률·기대값·비용을 보여 줘요. 판정 계산은 바뀌지 않아요.</p><div class="mpick" id="mPick"></div><div id="mBox"></div></section></div>
+<div class="tabp" data-tab="m" hidden><section><h2>매매법</h2><p class="note" style="margin-top:0">매매법을 고르면 그 방식의 승률·기대값·비용을 보여 줘요. 판정 계산은 바뀌지 않아요.</p><div class="msub" style="margin-top:4px">지금 매매법별 신호</div><div id="mSig"><p class="note">매매법 칸을 열면 받아요.</p></div><div class="msub">매매법 고르기</div><div class="mpick" id="mPick"></div><div id="mBox"></div></section></div>
 <div class="tabp" data-tab="v">
 
 <section>
@@ -1426,6 +1440,24 @@ h+=`<div class="msub">${esc(D.nm)} 시험용 모의</div><table class="mtab"><th
 h+=`<button class="btn acc mgo" id="mGo" data-st="${st}">${esc(D.nm)}(${STF[D.tfs.includes(S.tf)?S.tf:D.go]}봉)으로 판정 보기</button>`;
 bx.innerHTML=h}
 
+// per-style live signal: same verdict as the alert path (alEval) on each style's timeframe; display only
+const MSIG={at:0,busy:false,res:{},sym:null,err:''};
+async function msigLoad(force){const box=$('mSig');if(!box)return;if(S.mkt!=='coin'){box.innerHTML='<p class="note">매매법별 신호는 코인 화면에서 보여요.</p>';return}if(MSIG.busy)return;if(!force&&MSIG.sym===S.sym&&Date.now()-MSIG.at<60000){msigRender();return}
+MSIG.busy=true;MSIG.err='';const sym=S.sym,res={};box.innerHTML='<p class="note">매매법별 시세 받는 중…</p>';let fail=0;
+const TFS=[['sc','5m'],['dt','15m'],['dt','1h'],['sw','4h'],['lt','1d']];
+try{for(const[st,tf]of TFS){try{const got=await fromBinance(sym,tf),k=got.k,htf=got.htf;
+const it=LR.map[lKey(sym,tf)]||{sym,tf,sides:{}};const r=alEval(it.sides?it:{...it,sides:{}},k,htf);if(!r){res[tf]={st,tf,none:true};continue}
+let op=null;if(r.v.kind==='win'){const d=r.v.side,b=r.P[d]&&r.P[d].best;op=b?pageOrder(r.k,r.A,r.i,b,d,tf,sym):null;res[tf]={st,tf,v:r.v,d,op,b,price:r.k[r.n].c}}else res[tf]={st,tf,v:r.v,price:r.k[r.n].c}}catch(e){fail++;res[tf]={st,tf,fail:true}}await sleep(30)}}finally{MSIG.busy=false}
+MSIG.res=res;MSIG.sym=sym;MSIG.at=Date.now();MSIG.err=fail?`${fail}개 시간봉 시세를 못 받았어요.`:'';msigRender()}
+function msigRender(){const box=$('mSig');if(!box)return;const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));const sgn=v=>(v>=0?'+':'')+v.toFixed(2);
+const card=r=>{const E=STY[r.st];let vd='<span class="vd">쉬기</span>',body='';
+if(r.fail)vd='<span class="vd">못 받음</span>';else if(r.none)vd='<span class="vd">기록 부족</span>';
+else if(r.v.kind==='win'&&r.op){const L=r.d==='L',lp=r.op.lp??r.op.e,rr=Math.abs(r.op.t-lp)/Math.abs(lp-r.op.s);vd=`<span class="vd ${r.d}">${L?'롱':'숏'}</span>`;body=`<div class="px"><div><div class="k">진입(지정가)</div><div class="v">${fmt(lp)}</div></div><div><div class="k">손절</div><div class="v" style="color:var(--dn)">${fmt(r.op.s)}</div></div><div><div class="k">목표</div><div class="v" style="color:var(--up)">${fmt(r.op.t)}</div></div></div><div class="why">손익비 1:${isFinite(rr)?rr.toFixed(1):'-'}${r.b&&r.b.te&&r.b.te.n?` · 과거 승률 ${Math.round(r.b.te.wr*100)}% (${r.b.te.n}번) · 기대값 ${sgn(r.b.te.ev)}R`:''}${r.op.t1!=null?` · 절반 익절 ${fmt(r.op.t1)}`:''} · ${tWhen(r.op.until)}까지만 유효${r.op.skip?' · 지금 가격이 진입가에서 멀어서 넘기는 걸 권해요':''}</div>`}
+else if(r.v){body=`<div class="why">${esc(r.v.title||'')}${r.price?` · 지금 ${fmt(r.price)}`:''}</div>`}
+return`<div class="msc" style="--sc:${E.c}"><div class="top"><span class="nm">${esc(E.nm)}<small>${STF[r.tf]}봉</small></span>${vd}</div>${body}</div>`};
+const rs=['5m','15m','1h','4h','1d'].map(tf=>MSIG.res[tf]).filter(Boolean);if(!rs.length){box.innerHTML='<p class="note">아직 못 받았어요.</p>';return}
+box.innerHTML=`<div class="msig">${rs.map(card).join('')}</div><div class="msigfoot"><span class="note" style="margin:0">${new Date(MSIG.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} 기준${MSIG.err?' · '+esc(MSIG.err):''}. 판정 화면과 같은 계산이에요. 주문은 직접 하세요.</span><button class="btn ghost" id="mSigRe" style="min-height:36px;padding:0 12px">새로 받기</button></div>`}
+
 // inside the Android app (RRCApp bridge) keep the screen on while alerts or learning run; elsewhere this does nothing
 function appKeep(){try{window.RRCApp&&RRCApp.keepScreen(!!(AL&&AL.on)||!!(typeof LR!=='undefined'&&LR.run))}catch(e){}}
 // ---- long learning (walk-forward) ----
@@ -1654,7 +1686,7 @@ $('lrnClear').addEventListener('click',()=>{if(Date.now()-LR.clr>4000){LR.clr=Da
 $('qGo').addEventListener('click',async()=>{S.quickOn=true;const g=$('qGo');g.textContent='다시 비교하기';g.disabled=true;try{if(S.mkt==='coin'&&S.live)await load(true)}finally{g.disabled=false}renderQuick()});
 // tab buttons: show one part of the page at a time
 const TABS=['v','g','m','c','i','l','j'];
-function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));store.set('tab',t);if(t==='g')drawChart();if(t==='m')try{styleShow()}catch(e){}}
+function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));store.set('tab',t);if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}}
 function goTo(t,id,blk){showTab(t);const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);const n=$('tabs');if(n.getBoundingClientRect&&n.getBoundingClientRect().top<0&&n.scrollIntoView)n.scrollIntoView({block:'start'})});
 $('lrnPick').addEventListener('click',()=>{const d=$('lrnFile').closest('details');if(d)d.open=true;$('lrnFile').click()});
@@ -1723,7 +1755,7 @@ document.addEventListener('visibilitychange',()=>{try{liqWs()}catch(e){}});
 {const _ld=load;load=async function(q){const k0=S.k,was=S.live,m0=S.mkt,s0=S.sym,t0=S.tf;const r=await _ld.apply(this,arguments);if(S.live&&S.k!==k0&&S.k&&S.k.length){S.feedOk=Date.now();S.feedFail=0}else if(q&&was&&S.k===k0&&S.k&&S.k.length&&S.mkt===m0&&S.sym===s0&&S.tf===t0){S.live=true;S.feedFail=(S.feedFail||0)+1}try{feedShow()}catch(e){}return r}}
 document.addEventListener('visibilitychange',()=>{try{if(!document.hidden&&S.live&&S.mkt==='coin'&&$('auto').checked&&S.feedOk&&Date.now()-S.feedOk>45e3)load(true)}catch(e){}});
 {const b=$('jbk');if(b)b.addEventListener('click',jBackup);const pk=$('jrsPick'),f=$('jrsFile');if(pk&&f){pk.addEventListener('click',()=>f.click());f.addEventListener('change',()=>{const x=f.files&&f.files[0];if(!x)return;if(x.size>40e6){$('jbkNote').textContent='파일이 너무 커요.';return}const r=new FileReader();r.onload=()=>{$('jbkNote').textContent=jRestore(String(r.result));f.value=''};r.readAsText(x)})}}
-$('mPick').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||!STY[b.dataset.st])return;store.set('mSt',b.dataset.st);styleShow()});$('mBox').addEventListener('click',ev=>{const b=ev.target.closest('#mGo');if(!b)return;const D=STY[b.dataset.st];if(!D)return;const t=D.tfs.includes(S.tf)?S.tf:D.go;const tb=document.querySelector(`#tf button[data-v="${t}"]`);if(tb&&S.tf!==t)tb.click();showTab('v');window.scrollTo(0,0)});
+$('mSig').addEventListener('click',ev=>{if(ev.target.closest('#mSigRe'))msigLoad(true)});$('mPick').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||!STY[b.dataset.st])return;store.set('mSt',b.dataset.st);styleShow()});$('mBox').addEventListener('click',ev=>{const b=ev.target.closest('#mGo');if(!b)return;const D=STY[b.dataset.st];if(!D)return;const t=D.tfs.includes(S.tf)?S.tf:D.go;const tb=document.querySelector(`#tf button[data-v="${t}"]`);if(tb&&S.tf!==t)tb.click();showTab('v');window.scrollTo(0,0)});
 try{styleShow()}catch(e){}
 }
 </script>

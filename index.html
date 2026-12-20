@@ -1676,5 +1676,6 @@ document.addEventListener('visibilitychange',()=>{try{if(!document.hidden&&S.liv
 {const b=$('jbk');if(b)b.addEventListener('click',jBackup);const pk=$('jrsPick'),f=$('jrsFile');if(pk&&f){pk.addEventListener('click',()=>f.click());f.addEventListener('change',()=>{const x=f.files&&f.files[0];if(!x)return;if(x.size>40e6){$('jbkNote').textContent='파일이 너무 커요.';return}const r=new FileReader();r.onload=()=>{$('jbkNote').textContent=jRestore(String(r.result));f.value=''};r.readAsText(x)})}}
 }
 </script>
+<p style="text-align:center;font-size:12px;opacity:.7;margin:18px 0 28px">© 2026 KMS (MyeongSeong KIM). All rights reserved. 허락 없이 복사·배포·판매할 수 없어요.</p>
 </body>
 </html>

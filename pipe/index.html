@@ -195,7 +195,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-1";
+const APPV="2026-12-20-2";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -614,5 +614,6 @@ document.querySelectorAll("input,select").forEach(e=>{e.addEventListener("input"
 function calcAll(){calcCut();calcBend();calcLen();calcP()}
 setUnit(S.unit);
 </script>
+<p style="text-align:center;font-size:12px;opacity:.7;margin:18px 0 28px">© 2026 KMS (MyeongSeong KIM). All rights reserved. 허락 없이 복사·배포·판매할 수 없어요.</p>
 </body>
 </html>

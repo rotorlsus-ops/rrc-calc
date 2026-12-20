@@ -411,7 +411,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-15";
+const APPV="2026-12-20-16";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -961,7 +961,11 @@ function sameTeam(a,b){const x=normT(a),y=normT(b);if(!x||!y)return false;if(x==
 const NCB={};let nSeq=0;
 window.__totoCb=(id,code,body)=>{const f=NCB[id];if(f){delete NCB[id];f({code,body})}};
 const nGet=url=>new Promise(res=>{const id='n'+(++nSeq);NCB[id]=res;try{window.TotoNative.get(id,url)}catch(e){delete NCB[id];res({code:0,body:''})}setTimeout(()=>{if(NCB[id]){delete NCB[id];res({code:0,body:''})}},30000)});
-const DOM=[['basketball','kbl','basketball','KBL'],['basketball','wkbl','basketball','WKBL'],['volleyball','kovo','volleyball','V-리그'],['volleyball','wkovo','volleyball','V-리그 여자'],['kbaseball','kbo','baseball','KBO'],['kfootball','kleague','soccer','K리그1'],['kfootball','kleague2','soccer','K리그2']];
+// [후보(상위분류, 분류)들, 종목, 이름] — 네이버 분류 이름이 확실하지 않은 건 후보 여러 개를 차례로 시험
+const DOM=[[[['basketball','kbl'],['kbasketball','kbl'],['basketball','KBL']],'basketball','KBL'],[[['basketball','wkbl'],['kbasketball','wkbl']],'basketball','WKBL'],
+  [[['volleyball','kovo'],['kvolleyball','kovo'],['volleyball','vleague'],['volleyball','mkovo']],'volleyball','V-리그'],[[['volleyball','wkovo'],['kvolleyball','wkovo'],['volleyball','wvleague']],'volleyball','V-리그 여자'],
+  [[['kbaseball','kbo']],'baseball','KBO'],[[['kfootball','kleague']],'soccer','K리그1'],[[['kfootball','kleague2']],'soccer','K리그2']];
+const nList=j=>{const L=(j&&j.result&&(j.result.games||j.result.gameList))||(j&&j.games)||[];return Array.isArray(L)?L:[]};
 const kst=s=>{const t=new Date(String(s).replace(' ','T')+(/[+Z]/.test(String(s).slice(10))?'':'+09:00'));return isNaN(t.getTime())?null:t};
 function domStats(G,hn,an,draw){const D=G.filter(g=>g.fin);if(D.length<10)return null;
   const lh=D.reduce((a,g)=>a+g.hs,0)/D.length,la=D.reduce((a,g)=>a+g.as,0)/D.length;
@@ -975,16 +979,20 @@ async function loadDomestic(apply){
   if(!window.TotoNative||domBusy)return;domBusy=true;const info=$('dominfo');info.hidden=false;info.textContent='국내 경기 불러오는 중…';
   try{const now=Date.now(),day=864e5,chunks=[];for(let k=-120;k<8;k+=30)chunks.push([ds(new Date(now+k*day)),ds(new Date(now+Math.min(k+29,7)*day))]);
     let add=0,res=0,rec=0,newc=0,ok=0,first=null,ng=0,g1=null;const dbg=[];
-    for(const [up,cat,sport,lg] of DOM){const G=[];
+    const sum=[];
+    for(const [cands,sport,lg] of DOM){const G=[];let up=null,cat=null;
+      for(const [u0,c0] of cands){const r=await nGet(`https://api-gw.sports.naver.com/schedule/games?fields=basic&upperCategoryId=${u0}&categoryId=${c0}&fromDate=${ds(new Date(now-60*day))}&toDate=${ds(new Date(now+7*day))}&size=500`);
+        let j=null;try{j=JSON.parse(r.body)}catch(e){}if(r.code===200&&j)ok++;if(nList(j).length){up=u0;cat=c0;break}
+        if(lg==='KBL'&&dbg.length<4)dbg.push(`${u0}/${c0}: ${r.code} ${String(r.body).replace(/\s+/g,' ').slice(0,120)}`)}
+      if(!up){sum.push(`${lg} 0`);continue}
       for(const [f,t] of chunks){const r=await nGet(`https://api-gw.sports.naver.com/schedule/games?fields=basic&upperCategoryId=${up}&categoryId=${cat}&fromDate=${f}&toDate=${t}&size=500`);
-        if(dbg.length<3&&cat==='kbl')dbg.push(`${f}: 코드 ${r.code}, ${String(r.body).replace(/\s+/g,' ').slice(0,220)}`);
-        if(r.code!==200||!r.body)continue;let j;try{j=JSON.parse(r.body)}catch(e){continue}ok++;
-        const L=(j.result&&(j.result.games||j.result.gameList))||j.games||[];ng+=Array.isArray(L)?L.length:0;if(!g1&&Array.isArray(L)&&L.length)g1=L[L.length-1];
+        if(r.code!==200||!r.body)continue;let j;try{j=JSON.parse(r.body)}catch(e){continue}
+        const L=nList(j);ng+=L.length;if(!g1&&L.length)g1=L[L.length-1];
         for(const g of (Array.isArray(L)?L:[])){const d=kst(g.gameDateTime||((g.gameDate||'')+'T'+(g.gameTime||'00:00')));const hn=String(g.homeTeamName||'').slice(0,30),an=String(g.awayTeamName||'').slice(0,30);
           if(!d||!hn||!an||g.cancel===true||/CANCEL/i.test(g.statusCode||''))continue;
           const hs=parseInt(g.homeTeamScore),as=parseInt(g.awayTeamScore),fin=/RESULT|END/i.test(g.statusCode||'')||/종료/.test(g.statusInfo||'');
           G.push({id:'nv-'+String(g.gameId||(cat+d.getTime()+hn)).slice(0,50),d,h:hn,a:an,hs,as,fin:fin&&hs>=0&&as>=0})}}
-      const seen=new Set();const GG=G.filter(g=>!seen.has(g.id)&&seen.add(g.id)).sort((a,b)=>a.d-b.d);
+      const seen=new Set();const GG=G.filter(g=>!seen.has(g.id)&&seen.add(g.id)).sort((a,b)=>a.d-b.d);sum.push(`${lg} ${GG.length}`);
       for(const g of GG){const date=ds(g.d),time=`${String(g.d.getHours()).padStart(2,'0')}:${String(g.d.getMinutes()).padStart(2,'0')}`;
         const ex=S.matches.find(m=>m.fid===g.id)||S.matches.find(m=>m.sport===sport&&m.date===date&&sameTeam(m.hn,g.h)&&sameTeam(m.an2,g.a));
         if(g.fin){if(ex&&!done(ex)){if(!ex.fid)ex.fid=g.id;if(!ex.pred){const R=calc(ex),r4=a=>a.map(x=>Math.round(x*1e4)/1e4);ex.pred={fin:r4(R.fin),mkt:r4(R.mkt),mod:r4(R.mod),o:R.o.slice()}}ex.hsc=String(g.hs);ex.asc=String(g.as);ex.autoRes=true;res++}continue}
@@ -998,7 +1006,7 @@ async function loadDomestic(apply){
         S.matches.push(m);add++;first=first||m}}
     if(apply&&first&&!S.matches.some(m=>m.sport===S.sport&&m.date===S.date)){S.sport=first.sport;if(DAYS.includes(first.date))S.date=first.date}
     if(add||res||rec){if(!cur())pickFirst();else fill(cur());all();save()}
-    info.textContent=(!add&&!newc&&!res?`확인용(받은 경기 ${ng}개) `+(g1?JSON.stringify(g1).slice(0,400):dbg.join(' | '))+' — ':'')+(!ok?'국내 경기를 받지 못했습니다(네이버 스포츠 연결 안 됨). 베트맨 붙여넣기로 넣어 주세요.':`국내 경기(네이버 스포츠): ${apply?`${add}경기 추가`:`새 경기 ${newc}개`}${res?`, 결과 ${res}경기 자동 입력`:''}${rec?`, ${rec}경기 팀 기록 채움`:''}. 배당은 베트맨 목록을 붙여넣으면 같은 경기에 들어갑니다.`);
+    info.textContent=`(받은 경기: ${sum.join(' · ')}) `+(dbg.length&&/KBL 0/.test(sum[0]||'')?'확인용 '+dbg.join(' | ')+' — ':'')+(!ok?'국내 경기를 받지 못했습니다(네이버 스포츠 연결 안 됨). 베트맨 붙여넣기로 넣어 주세요.':`국내 경기(네이버 스포츠): ${apply?`${add}경기 추가`:`새 경기 ${newc}개`}${res?`, 결과 ${res}경기 자동 입력`:''}${rec?`, ${rec}경기 팀 기록 채움`:''}. 배당은 베트맨 목록을 붙여넣으면 같은 경기에 들어갑니다.`);
   }catch(e){info.textContent='국내 경기를 불러오지 못했습니다.'}
   domBusy=false}
 setTimeout(()=>loadDomestic(false),3000);

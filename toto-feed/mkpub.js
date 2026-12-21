@@ -1,0 +1,21 @@
+// 배포용 토토 계산기 만들기: toto/index.html → toto/pub/index.html (같은 기능, 개인 시험 줄 숨김, 안내 문구, 저장 공간 따로)
+'use strict';
+const fs = require('fs'), path = require('path');
+const SRC = 'toto/index.html', DIR = 'toto/pub';
+let s = fs.readFileSync(SRC, 'utf8');
+const rep = (a, b) => { if (!s.includes(a)) throw new Error('없음: ' + a.slice(0, 60)); s = s.split(a).join(b); };
+rep("fetch('feed.json?", "fetch('../feed.json?");
+rep("fetch('journal.json?", "fetch('../journal.json?");
+s = s.replace(/localStorage\.(getItem|setItem|removeItem)\('toto-/g, "localStorage.$1('totopub-");
+rep('</style>', '#ltinfo{display:none!important}\n.pubnote{border:1px solid rgba(255,210,63,.55);background:rgba(255,210,63,.08);border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:13px;line-height:1.55}\n</style>');
+const h1 = s.match(/<div class="top"><h1>[^<]*<\/h1>/);
+if (!h1) throw new Error('제목 없음');
+s = s.replace(h1[0], h1[0] + '\n<div class="pubnote"><b>꼭 읽어 주세요.</b> 이 계산기의 확률은 참고용이며 수익을 보장하지 않습니다. 지난 4시즌 유럽 축구 22,792경기로 시험해 보니 배당(시장)보다 더 잘 맞히는 방법은 찾지 못했습니다. 만 19세 이상만, 합법 판매처(베트맨)에서만, 잃어도 되는 금액만 쓰세요. 도박 문제 상담: 국번 없이 1336.</div>');
+fs.mkdirSync(DIR, {recursive: true});
+fs.writeFileSync(path.join(DIR, 'index.html'), s);
+const man = JSON.parse(fs.readFileSync('toto/manifest.webmanifest', 'utf8'));
+man.name = 'KMS 토토 계산기'; man.short_name = 'KMS 토토'; man.icons = man.icons.map(i => ({...i, src: '../' + i.src}));
+fs.writeFileSync(path.join(DIR, 'manifest.webmanifest'), JSON.stringify(man, null, 1));
+s = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8');
+fs.writeFileSync(path.join(DIR, 'index.html'), s.replace('href="icon-192.png"', 'href="../icon-192.png"').replace('href="icon-192.png"', 'href="../icon-192.png"'));
+console.log('pub ok', fs.statSync(path.join(DIR, 'index.html')).size);

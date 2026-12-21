@@ -202,6 +202,8 @@ body.simple #sync{display:none}
 .mrow.dhit{box-shadow:inset 0 0 0 2px #1f9d55}.mrow.dmiss{box-shadow:inset 0 0 0 2px #e5484d}
 .rwin{display:inline-block;font-size:12px;font-weight:800;padding:1px 6px;border-radius:6px;background:#fff;color:#111;vertical-align:middle}
 .rban{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:15px}
+.stb.hi{background:#ffd23f;color:#2a1a00;box-shadow:0 0 0 2px #fff inset}
+.hirow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}.hirow button[aria-pressed=true]{background:#ffd23f;color:#2a1a00;border-color:#ffd23f;font-weight:800}.hirow .note{flex:1 1 220px}
 #ltinfo{display:none!important}
 .pubnote{border:1px solid rgba(255,210,63,.55);background:rgba(255,210,63,.08);border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:13px;line-height:1.55}
 </style></head><body>
@@ -214,6 +216,7 @@ body.simple #sync{display:none}
 <div class="tabs regs" id="regs" role="group" aria-label="해외·국내"></div>
 <div class="tabs" id="tabs" role="group" aria-label="종목"></div>
 <div class="days" id="days" role="group" aria-label="날짜"></div>
+<div class="hirow"><button type="button" id="hibtn" aria-pressed="false">◎ 70% 이상만 보기</button><span class="note">배당 확률 70% 이상 경기입니다. 확실하진 않아요: 지난 4시즌 22,792경기에서 10번 중 8번 맞고 2번 빗나갔고, 배당이 낮아 수익은 거의 0이었습니다.</span></div>
 <div class="list" id="list"></div>
 <div class="btns" style="margin-top:12px"><button type="button" class="pri" id="feedbtn">경기 불러오기</button><button type="button" id="pbtn" aria-expanded="false" aria-controls="paste">베트맨 목록 붙여넣기</button><button type="button" id="new">이 날짜에 경기 추가</button></div>
 <p class="note" id="feedinfo" aria-live="polite" style="margin-top:8px" hidden></p>
@@ -427,7 +430,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-21-8";
+const APPV="2026-12-21-9";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -471,6 +474,7 @@ const clean=st=>{
   o.combo=Array.isArray(o.combo)?o.combo.filter(c=>c&&Array.isArray(c.p)&&c.p.length===3&&Array.isArray(c.o)&&c.o.length===3&&Array.isArray(c.s)).map(c=>({...c,n:String(c.n||'').slice(0,70),t:String(c.t||'').slice(0,60),s:c.s.filter(i=>i===0||i===1||i===2)})).slice(0,30):[];
   if(!SP[o.sport])o.sport='soccer';
   if(o.region!=='dom')o.region='ovs';
+  o.hi=o.hi===true;
   o.unit=Math.min(100000,Math.max(100,parseInt(o.unit)||1000));
   o.djr=Array.isArray(o.djr)?o.djr.filter(e=>e&&typeof e==='object'&&typeof e.i==='string'&&Array.isArray(e.p)&&e.p.length===3).map(e=>({i:e.i.slice(0,50),l:String(e.l||'').slice(0,20),sp:SP[e.sp]?e.sp:'soccer',t:String(e.t||'').slice(0,25),h:String(e.h||'').slice(0,30),a:String(e.a||'').slice(0,30),p:e.p.map(x=>+x||0),r:Array.isArray(e.r)&&e.r.length===2?[+e.r[0],+e.r[1]]:null})).slice(-3000):[];
   o.real=Array.isArray(o.real)?o.real.filter(r=>r&&typeof r==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.d||''))).map(r=>({id:String(r.id||'r'+Math.random()).slice(0,40),d:String(r.d),memo:String(r.memo||'').slice(0,40),cost:Math.min(1e7,Math.max(0,Math.round(+r.cost||0))),win:r.win===''||r.win==null||!isFinite(+r.win)?'':Math.min(1e8,Math.max(0,Math.round(+r.win)))})).slice(-2000):[];
@@ -524,6 +528,7 @@ function dist(sp,sport,lH,lA){
   const t=pH+pD+pA;return {p:[pH/t,pD/t,pA/t],mat,ov,line,bt,top};
 }
 var SPX=null;
+function hiOf(m){const R=calc(m);return !R.badOdds&&Math.max(...R.mkt)>=0.7}
 // 배당 → 확률: 마진을 고르게 나누지 않고 거듭제곱으로 뺌(인기 팀 쪽 쏠림 보정). 지난 4시즌 22,792경기 뒤 30%에서 비례 방식보다 오차가 작았음
 function pnorm(v){const t=v[0]+v[1]+v[2];if(!(t>0))return v.map(()=>0);let lo=0.3,hi=3;for(let i=0;i<50;i++){const k=(lo+hi)/2,q=v.reduce((a,x)=>a+(x>0?Math.pow(x,k):0),0);if(q>1)lo=k;else hi=k}
   const k=(lo+hi)/2,u=v.map(x=>x>0?Math.pow(x,k):0),z=u[0]+u[1]+u[2];return u.map(x=>x/z)}
@@ -588,12 +593,13 @@ function drawNav(){
   $('regs').innerHTML=[['ovs','해외'],['dom','국내']].map(([k,n])=>`<button type="button" data-rg="${k}" aria-pressed="${S.region===k}">${n}<small>${S.matches.filter(m=>m.date===S.date&&isDom(m)===(k==='dom')).length}</small></button>`).join('');
   $('tabs').innerHTML=Object.entries(SP).map(([k,v])=>`<button type="button" data-sp="${k}" aria-pressed="${S.sport===k}">${v.n}<small>${S.matches.filter(m=>m.sport===k&&m.date===S.date&&inR(m)).length}</small></button>`).join('');
   $('days').innerHTML=DAYS.map(k=>`<button type="button" data-day="${k}" aria-pressed="${S.date===k}">${dayLabel(k)}<small>${S.matches.filter(m=>m.sport===S.sport&&m.date===k&&inR(m)).length}</small></button>`).join('');
-  const L=S.matches.filter(m=>m.sport===S.sport&&m.date===S.date&&inR(m)).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+  $('hibtn').setAttribute('aria-pressed',String(!!S.hi));
+  const L=S.matches.filter(m=>m.sport===S.sport&&m.date===S.date&&inR(m)&&(!S.hi||hiOf(m))).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   $('list').innerHTML=L.length?L.map(m=>{const R=calc(m),dr=R.sp.draw,fin=done(m)&&m.pred?m.pred.fin:R.fin;const ft=argmax(fin);
     const rs=done(m)?(+m.hsc>+m.asc?0:+m.hsc===+m.asc?1:2):-1;
     const od=done(m)?`<span class="fin">종료 ${esc(+m.hsc)}:${esc(+m.asc)} · ${['승','무','패'][rs]}</span><span class="${rs===ft?'rhit':'rmiss'}">${rs===ft?'적중 ✔':'빗나감 ✘'}</span>`:R.badOdds?'<span class="c1">배당 없음 · 베트맨 붙여넣기</span>':[0,1,2].filter(i=>dr||i!==1).map(i=>`<span class="${R.ev[i]>0?'v':'c'+i}">${['승','무','패'][i]} ${R.o[i].toFixed(2)}${R.ev[i]>0?' 가치':''}</span>`).join('');
-    return `<button type="button" class="mrow f${ft}${rs<0?'':rs===ft?' dhit':' dmiss'}" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}${Math.max(...R.mkt)>=0.6&&!R.badOdds?' <small class="stb">✔ 안정</small>':''}${condHit(m,R)?' <small class="stb cond">★ 조건</small>':''}</span><span class="mt"><span><b class="ph ${ft===0?'fav':''}">[승] ${pc(fin[0],0)}</b>${rs===0?' <span class="rwin">결과</span>':''} ${esc(m.hn)}</span><span class="vsx">${dr?`<b class="pd ${ft===1?'fav':''}">무 ${pc(fin[1],0)}</b>${rs===1?' <span class="rwin">결과</span>':''}`:'vs'}</span><span>${rs===2?'<span class="rwin">결과</span> ':''}${esc(m.an2)} <b class="pa ${ft===2?'fav':''}">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
-    :`<div class="empty">${esc(dayLabel(S.date))} ${SP[S.sport].n} 경기가 없습니다. "경기 불러오기"를 누르거나, 베트맨에서 확인한 경기를 붙여넣거나 "이 날짜에 경기 추가"로 넣으세요.</div>`;
+    return `<button type="button" class="mrow f${ft}${rs<0?'':rs===ft?' dhit':' dmiss'}" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}${!R.badOdds&&Math.max(...R.mkt)>=0.7?' <small class="stb hi">◎ 70%↑</small>':Math.max(...R.mkt)>=0.6&&!R.badOdds?' <small class="stb">✔ 안정</small>':''}${condHit(m,R)?' <small class="stb cond">★ 조건</small>':''}</span><span class="mt"><span><b class="ph ${ft===0?'fav':''}">[승] ${pc(fin[0],0)}</b>${rs===0?' <span class="rwin">결과</span>':''} ${esc(m.hn)}</span><span class="vsx">${dr?`<b class="pd ${ft===1?'fav':''}">무 ${pc(fin[1],0)}</b>${rs===1?' <span class="rwin">결과</span>':''}`:'vs'}</span><span>${rs===2?'<span class="rwin">결과</span> ':''}${esc(m.an2)} <b class="pa ${ft===2?'fav':''}">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
+    :S.hi?`<div class="empty">${esc(dayLabel(S.date))} ${SP[S.sport].n}에 배당 70% 이상 경기가 없습니다. "◎ 70% 이상만 보기"를 다시 누르면 모든 경기가 보입니다. 배당이 없는 경기는 베트맨 목록을 붙여넣어야 확률이 나옵니다.</div>`:`<div class="empty">${esc(dayLabel(S.date))} ${SP[S.sport].n} 경기가 없습니다. "경기 불러오기"를 누르거나, 베트맨에서 확인한 경기를 붙여넣거나 "이 날짜에 경기 추가"로 넣으세요.</div>`;
 }
 function fill(m){F.forEach(k=>{$(k).value=m[k]??''})}
 const sbar=(p,dr)=>{const C=['var(--h)','var(--d)','var(--a)'];return `<span class="sb">${[0,1,2].filter(i=>dr||i!==1).map(i=>`<i style="flex-basis:${(p[i]*100).toFixed(1)}%;background:${C[i]}">${p[i]>0.14?pc(p[i],0):''}</i>`).join('')}</span>`};
@@ -712,6 +718,7 @@ let snapM=null,snap=null;
 $('regs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!['ovs','dom'].includes(b.dataset.rg))return;S.region=b.dataset.rg;
   if(!S.matches.some(m=>m.sport===S.sport&&m.date===S.date&&inR(m))){const f=S.matches.find(m=>m.date===S.date&&inR(m));if(f)S.sport=f.sport}pickFirst();all();save()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SP[b.dataset.sp])return;S.sport=b.dataset.sp;pickFirst();all();save()});
+$('hibtn').addEventListener('click',()=>{S.hi=!S.hi;all();save()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!DAYS.includes(b.dataset.day))return;S.date=b.dataset.day;pickFirst();all();save()});
 $('list').addEventListener('click',e=>{const b=e.target.closest('.mrow');if(!b)return;S.sel=b.dataset.id;if(!cur())return;fill(cur());all();save();$('an').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
 $('new').addEventListener('click',()=>{if(S.matches.length>=3000)return;const sp=SP[S.sport];const m=mk(S.sport,0,['19:00','','홈팀','원정팀',2.0,sp.draw?3.3:null,2.0,sp.lh,sp.la,sp.la,sp.lh,'','',0,0,0,0,0,0,0,0,0]);m.gp=10;m.date=S.date;S.matches.push(m);S.sel=m.id;fill(m);all();save();$('hn').focus();$('hn').select()});

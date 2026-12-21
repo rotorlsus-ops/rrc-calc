@@ -258,6 +258,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 .mplanbtn[data-act="j"]{background:var(--ink);color:var(--bg)}
 .mpc .far{background:rgba(240,185,11,.16);color:#f0b90b;border-radius:10px;padding:7px 8px;font-size:13px;font-weight:800;line-height:1.45;margin:0 0 8px;text-align:center}
 .mpc .far.bad{background:rgba(240,62,62,.16);color:var(--dn)}
+.mtab .mts{font-size:11px;color:var(--mut);font-weight:600}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1497,7 +1498,9 @@ const ck=sym+'|'+tf;let raw=SRC.k[ck]&&Date.now()-SRC.k[ck].at<5*60000&&!force?S
 const K=raw.filter(x=>x.t+SR_TFMS[tf]<=Date.now()),liv=raw.length&&raw[raw.length-1].t+SR_TFMS[tf]>Date.now()?raw[raw.length-1]:null;
 const r=srRun(st,K,costF(),0.0001,liv);const rec=store.get('srRec2',{});rec[sym]=rec[sym]||{};rec[sym][st]={at:Date.now(),from:r.from,to:r.to,bh:r.bh,tr:r.trades.map(srPk),es:r.es||null,eq:r.eq||null};store.set('srRec2',rec);
 const lv=store.get('srLive2',{});lv[sym]=lv[sym]||{};const L=lv[sym][st]||(lv[sym][st]={start:Date.now(),tr:[]});const have=new Set(L.tr.map(a=>a[1]+'|'+a[0]));for(const x of r.trades)if(x.et>=L.start&&!have.has(x.et+'|'+x.d))L.tr.push(srPk(x));if(L.tr.length>1000)L.tr=L.tr.slice(-1000);store.set('srLive2',lv);
-SRC.res[key]={at:Date.now(),r,price:raw.length?raw[raw.length-1].c:null}}
+let vars=null;const VR={sc:[['큰 추세 같은 쪽만',{trend:true}],['수수료가 큰 자리 빼기',{costMax:0.3}]],ob:[['큰 추세 같은 쪽만',{trend:true}],['수수료가 큰 자리 빼기',{costMax:0.3}],['거래량 많은 날만',{rvol:true}]],dt:[['큰 추세 같은 쪽만',{trend:true}],['거래량 많은 날만',{rvol:true}]],vb:[['큰 추세 같은 쪽만',{trend:true}]],sw:[['큰 추세 같은 쪽만',{trend:true}]]}[st];
+if(VR&&K.length>60){const mid=K[Math.floor(K.length/2)].t,PM=!!SR[st].pct,f=T=>{const g=x=>srStats(x,PM),v=s=>s.n?(PM?s.avgP:s.avg):null,a=g(T),b=g(T.filter(x=>x.et<mid)),c=g(T.filter(x=>x.et>=mid));return{n:a.n,wr:a.wr,v:v(a),n1:b.n,v1:v(b),n2:c.n,v2:v(c)}};vars={mid,base:f(r.trades),list:[]};for(const[nm,o]of VR){try{vars.list.push({nm,...f(srRun(st,K,costF(),0.0001,null,o).trades)})}catch(e){}}}
+SRC.res[key]={at:Date.now(),r,vars,price:raw.length?raw[raw.length-1].c:null}}
 async function msigLoad(force){const box=$('mSig');if(!box)return;if(S.mkt!=='coin'){box.innerHTML='<p class="note">매매법은 코인 화면에서 보여요.</p>';return}const{st}=mSel();if(SRC.busy){SRC.pend=true;msigRender(true);return}SRC.busy=true;SRC.pend=false;SRC.err='';msigRender(true);
 try{await srCompute(st,force)}catch(e){SRC.err='시세를 못 받았어요. "새로 받기"를 눌러 주세요.'}msigRender();
 if(st==='ob'||st==='dt'||st==='vb'){for(const o of['ob','dt','vb']){if(o===st)continue;try{await srCompute(o,false)}catch(e){}msigRender()}}SRC.busy=false;if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}}
@@ -1532,6 +1535,8 @@ else{const nw=R0.r.now||{},px=R0.price,box3=(a,b,c)=>`<div class="px">${[a,b,c].
 h+=`<div class="msigfoot"><span></span><button class="btn ghost" id="mSigRe">새로 받기</button></div></div>`;
 if(st==='ob'||st==='dt'||st==='vb'){const RR=store.get('srRec2',{})[S.sym]||{},G=[['ob','15분 돌파'],['dt','첫 30분 모멘텀'],['vb','변동성 돌파']].filter(([k])=>RR[k]&&RR[k].from!=null&&RR[k].tr);if(G.length>=2){const from=Math.max(...G.map(([k])=>RR[k].from)),cmp=(rc)=>srStats(rc.tr.map(srUn).filter(x=>x.et>=from),true),SS=G.map(([k,nm])=>[k,nm,cmp(RR[k])]),row=(nm,s0,on)=>`<tr class="${on?'on':''}"><td>${nm}</td><td>${s0.n}번</td><td>${s0.n?Math.round(s0.wr*100)+'%':'-'}</td><td class="${s0.tot>0?'mg':'mr'}">${s0.n?(s0.tot>=0?'+':'')+s0.tot.toFixed(1)+'%':'-'}</td></tr>`;
  const d0=new Date(from),bst=SS.filter(x=>x[2].n).sort((x,y)=>y[2].tot-x[2].tot)[0];h+=`<div class="msub">단타 규칙 비교 <small>${d0.getFullYear()}.${d0.getMonth()+1}.${d0.getDate()}부터 같은 기간 · 비용 뺌 · 한 번에 전부 넣었을 때 %</small></div><table class="mtab" style="--sc:${E.c}"><thead><tr><th>규칙</th><th>거래</th><th>승률</th><th>누적</th></tr></thead><tbody>${SS.map(([k,nm,s0])=>row(nm,s0,st===k)).join('')}</tbody></table><p class="note" style="margin:6px 0 0">${bst?`이 기간엔 ${bst[1]}이 가장 나았어요. `:''}모두 마이너스면 이 기간 단타는 쉬는 게 나았다는 뜻이에요.</p>`}}
+{const VA=R0&&R0.vars;if(VA&&VA.list.length){const B=VA.base,fv=v=>v==null?'-':PM?(v>=0?'+':'')+v.toFixed(2)+'%':mSg(v)+'R',better=x=>x.n1>=30&&x.n2>=30&&B.v1!=null&&B.v2!=null&&x.v1>B.v1&&x.v2>B.v2,row=(x,b)=>`<tr${b?' class="on"':''}><td>${mEsc(x.nm)}${b?' ✓':''}</td><td>${x.n}번<div class="mts">${x.n?Math.round(x.wr*100)+'%':'-'}</div></td><td class="${x.v>0?'mg':'mr'}">${fv(x.v)}</td><td><span class="${x.v1>0?'mg':'mr'}">${fv(x.v1)}</span><div class="${x.v2>0?'mg':'mr'}">${fv(x.v2)}</div></td></tr>`,d0=new Date(VA.mid),good=VA.list.filter(better);
+ h+=`<div class="msub">더 맞게 거르기 시험 <small>같은 과거 · 비용 뺌 · ${d0.getFullYear()}.${d0.getMonth()+1}.${d0.getDate()} 앞·뒤로 나눔</small></div><table class="mtab" style="--sc:${E.c}"><thead><tr><th>방법</th><th>거래·승률</th><th>평균</th><th>앞 / 뒤</th></tr></thead><tbody>${row({nm:'규칙 그대로',...B},false)}${VA.list.map(x=>row(x,better(x))).join('')}</tbody></table><p class="note" style="margin:6px 0 0">${good.length?`✓는 앞 기간과 뒤 기간 둘 다 나아진 방법이에요 (각 30번 이상). ${good.some(x=>x.v>0)?'이 방법을 같이 쓰면 맞을 확률을 높일 근거가 있어요.':'그래도 평균이 마이너스라 이 매매법은 쉬는 게 나아요.'}`:'두 기간 모두 나아진 거르기는 없어요. 한쪽만 좋아진 건 우연일 수 있어서 쓰지 않아요.'} 앞으로를 보장하진 않아요. 판정과는 따로예요.</p>`}}
 const tl=(k,v,s,c)=>`<div class="mtile"><div class="k">${k}</div><div class="v ${c||''}">${v}</div><div class="s">${s||''}</div></div>`,ymd2=t=>{const d=new Date(t);return`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
 if(rec&&EQM&&rec.es){const es=rec.es;h+=`<div class="msub">과거 시험 <small>${ymd2(es.from)} ~ ${ymd2(rec.to)} · 비용 뺌</small></div><div class="mtiles">${tl('연 수익',pS(es.cagr),'이 규칙',es.cagr>0?'mg':'mr')}${tl('그냥 들고 있기',pS(es.bcagr),'연 수익')}${tl('최대 낙폭',es.mdd.toFixed(0)+'%','그냥 들고 있기 '+es.bmdd.toFixed(0)+'%','mr')}</div><p class="note" style="margin:6px 0 0">${es.mdd>es.bmdd?'큰 하락을 그냥 들고 있을 때보다 줄였어요.':'이 기간엔 하락을 줄이지 못했어요.'} ${es.cagr>=es.bcagr?'수익도 그냥 들고 있기보다 좋았어요.':'대신 수익은 그냥 들고 있기보다 적었어요.'} 앞으로를 보장하진 않아요.</p>`}
 else if(rec){const T=rec.tr.map(srUn),s=srStats(T,PM);h+=`<div class="msub">과거 시험 <small>${ymd2(rec.from)} ~ ${ymd2(rec.to)} · 비용 뺌</small></div>`;
@@ -1600,8 +1605,10 @@ function srAtr(K,n){const o=new Array(K.length).fill(null);let a=null;for(let i=
 function srSma(a,n){const o=new Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n}return o}
 const SR_DAY=864e5,SR_TFMS={'5m':3e5,'15m':9e5,'30m':18e5,'1h':36e5,'4h':144e5,'1d':864e5},SR_LK=[5,10,20,30,60,90,150,250,360];
 // K: closed candles only, ascending. cost: one-side cost fraction. fund: futures funding per 8h charged on holding (conservative).
-function srRun(st,K,cost,fund,live){const T=[],n=K.length,TF=SR_TFMS[SR[st].tf];if(n<30)return{trades:T,pos:null,now:null};const C=K.map(x=>x.c);
+function srRun(st,K,cost,fund,live,o){o=o||{};const T=[],n=K.length,TF=SR_TFMS[SR[st].tf];if(n<30)return{trades:T,pos:null,now:null};const C=K.map(x=>x.c);
 const M2=srSma(C,200),trd=(i,d)=>st==='lt'?true:M2[i]==null?null:d*(K[i].c-M2[i])>0;
+// optional filters (off by default): o.trend = only with the 200-bar trend, o.costMax = skip when round-trip cost is above this share of the stop distance, o.rvol = only on days whose opening volume beats the 14-day average
+const okF=(i,d,e,s)=>{if(o.trend&&trd(i,d)!==true)return false;if(o.costMax&&s!=null&&Math.abs(e-s)>0&&2*cost*e/Math.abs(e-s)>o.costMax)return false;return true};const RV={};if(o.rvol&&(st==='ob'||st==='dt')){const nb=st==='ob'?2:1,dv={};for(let i=0;i<n;i++){const d=Math.floor(K[i].t/SR_DAY),m=Math.round((K[i].t-d*SR_DAY)/TF);if(m<nb)dv[d]=(dv[d]||0)+K[i].v}const ds=Object.keys(dv).map(Number).sort((a,b)=>a-b);for(let j=14;j<ds.length;j++){let a=0;for(let q=j-14;q<j;q++)a+=dv[ds[q]];RV[ds[j]]=dv[ds[j]]/(a/14)}}const rvOk=t=>!o.rvol||(RV[Math.floor(t/SR_DAY)]||0)>1;
 let pos=null;const close=(j,x,how)=>{const L=pos.d===1,hrs=(K[j].t+(how==='open'?0:TF)-pos.et)/36e5,fc=st==='lt'||st==='vb'?0:fund*Math.max(0,hrs)/8;
  const net=pos.d*(x-pos.e)-cost*(pos.e+x)-fc*pos.e;const rk=pos.s0!=null?Math.abs(pos.e-pos.s0):pos.s!=null?Math.abs(pos.e-pos.s):null;
  T.push({tr:pos.tr,d:pos.d,et:pos.et,e:pos.e,s:pos.s,t:pos.t,xt:how==='open'?K[j].t:K[j].t+TF,x,how,R:rk?net/rk:null,pct:net/pos.e*100});pos=null};
@@ -1613,19 +1620,19 @@ if(st==='sc'){const e9=srEma(C,9),e21=srEma(C,21),A=srAtr(K,14),vw=new Array(n).
   if(e9[i]==null||e21[i]==null||vw[i]==null||!A[i])continue;const up=e9[i]>e21[i]&&K[i].c>vw[i]&&K[i].l<=e9[i]&&K[i].c>e9[i],dn=e9[i]<e21[i]&&K[i].c<vw[i]&&K[i].h>=e9[i]&&K[i].c<e9[i];
   const lo=Math.min(K[i].l,K[i-1].l,K[i-2].l),hi=Math.max(K[i].h,K[i-1].h,K[i-2].h);
   if(i===n-1){now={wait:true,lv:[['9 EMA',e9[i]],['21 EMA',e21[i]],['VWAP',vw[i]]],trend:e9[i]>e21[i]&&K[i].c>vw[i]?1:e9[i]<e21[i]&&K[i].c<vw[i]?-1:0};if(up||dn){const d=up?1:-1,e=K[i].c,s=up?lo:hi,rk=Math.abs(e-s);if(rk>0)now={sig:d,e,s,t:e+d*1.5*rk,until:K[i].t+2*TF,tr:trd(i,d)}}break}
-  if(up||dn){const d=up?1:-1,e=K[i+1].o,s=up?lo:hi,rk=d*(e-s);if(rk<=0)continue;pos={d,et:K[i+1].t,e,s,t:e+d*1.5*rk,tr:trd(i,d)};if(hit(i+1)){}i++}}}
+  if(up||dn){const d=up?1:-1,e=K[i+1].o,s=up?lo:hi,rk=d*(e-s);if(rk<=0||!okF(i,d,e,s))continue;pos={d,et:K[i+1].t,e,s,t:e+d*1.5*rk,tr:trd(i,d)};if(hit(i+1)){}i++}}}
 else if(st==='ob'){let day=null,rh=null,rl=null,done=false;
  for(let i=0;i<n;i++){const d=Math.floor(K[i].t/SR_DAY),m=Math.round((K[i].t-d*SR_DAY)/TF);if(d!==day){day=d;rh=null;rl=null;done=false}
   if(pos){if(hit(i))continue;if(K[i].t+TF>=(d+1)*SR_DAY){close(i,K[i].c,'dayend');continue}if(i===n-1)break;continue}
   if(m<2){rh=rh==null?K[i].h:Math.max(rh,K[i].h);rl=rl==null?K[i].l:Math.min(rl,K[i].l);if(i===n-1)now={wait:true,forming:true,lv:[['오늘 레인지 고점 (만드는 중)',rh],['오늘 레인지 저점 (만드는 중)',rl]],rh,rl,m};continue}
   const lastBar=K[i].t+TF>=(d+1)*SR_DAY,up=!done&&rh!=null&&K[i].c>rh,dn=!done&&rl!=null&&K[i].c<rl;
   if(i===n-1){now={wait:true,lv:[['오늘 레인지 고점',rh],['오늘 레인지 저점',rl]],done,rh,rl,until:(d+1)*SR_DAY};if((up||dn)&&!lastBar){const dd=up?1:-1,e=K[i].c,s=up?rl:rh,rk=Math.abs(e-s);if(rk>0)now={sig:dd,e,s,t:e+dd*2*rk,until:(d+1)*SR_DAY,tr:trd(i,dd),rh,rl}}break}
-  if((up||dn)&&!lastBar){done=true;const dd=up?1:-1,e=K[i+1].o,s=up?rl:rh,rk=dd*(e-s);if(rk<=0)continue;pos={d:dd,et:K[i+1].t,e,s,t:e+dd*2*rk,tr:trd(i,dd)};i++;if(hit(i))continue;if(K[i].t+TF>=(d+1)*SR_DAY)close(i,K[i].c,'dayend')}}}
+  if((up||dn)&&!lastBar){done=true;const dd=up?1:-1,e=K[i+1].o,s=up?rl:rh,rk=dd*(e-s);if(rk<=0||!okF(i,dd,e,s)||!rvOk(K[i].t))continue;pos={d:dd,et:K[i+1].t,e,s,t:e+dd*2*rk,tr:trd(i,dd)};i++;if(hit(i))continue;if(K[i].t+TF>=(d+1)*SR_DAY)close(i,K[i].c,'dayend')}}}
 else if(st==='dt'){let fr=null,fd=null;
  for(let i=0;i<n;i++){const d=Math.floor(K[i].t/SR_DAY),m=Math.round((K[i].t-d*SR_DAY)/TF);if(m===0){fd=d;fr=K[i].c/K[i].o-1}
-  if(m===47&&fd===d&&fr){const dd=fr>0?1:-1;pos={d:dd,et:K[i].t,e:K[i].o,s:null,t:null,tr:trd(i-1,dd)};close(i,K[i].c,'time');continue}
+  if(m===47&&fd===d&&fr&&okF(i-1,fr>0?1:-1,K[i].o,null)&&rvOk(K[i].t)){const dd=fr>0?1:-1;pos={d:dd,et:K[i].t,e:K[i].o,s:null,t:null,tr:trd(i-1,dd)};close(i,K[i].c,'time');continue}
   if(i===n-1){const ok=fd===d&&fr&&m<47;now=ok?{sig:fr>0?1:-1,e:null,s:null,t:null,at:d*SR_DAY+47*TF,until:(d+1)*SR_DAY,tr:trd(i,fr>0?1:-1),fr}:{wait:true,fr:null}}}}
-else if(st==='vb'){for(let i=1;i<n;i++){const rg=K[i-1].h-K[i-1].l,tg=K[i].o+0.5*rg;if(rg>0&&K[i].h>=tg){pos={d:1,et:K[i].t,e:Math.max(K[i].o,tg),s:null,t:null,tr:trd(i-1,1)};close(i,K[i].c,'dayend')}}
+else if(st==='vb'){for(let i=1;i<n;i++){const rg=K[i-1].h-K[i-1].l,tg=K[i].o+0.5*rg;if(rg>0&&K[i].h>=tg&&okF(i-1,1,tg,null)){pos={d:1,et:K[i].t,e:Math.max(K[i].o,tg),s:null,t:null,tr:trd(i-1,1)};close(i,K[i].c,'dayend')}}
  if(live&&n&&live.t>K[n-1].t){const rg=K[n-1].h-K[n-1].l,tg=live.o+0.5*rg;now=rg>0&&live.h>=tg?{sig:1,vbIn:true,e:Math.max(live.o,tg),tg,until:live.t+SR_DAY,tr:trd(n-1,1)}:{wait:true,tg,lv:[['오늘 목표 매수가 (닿으면 매수)',tg]]}}else now={wait:true}}
 else if(st==='sw'){
  for(let i=20;i<n;i++){let hi=-Infinity,lo=Infinity;for(let j=i-19;j<=i;j++){hi=Math.max(hi,C[j]);lo=Math.min(lo,C[j])}const mid=(hi+lo)/2;
@@ -1633,7 +1640,7 @@ else if(st==='sw'){
    if(i===n-1){now={hold:true,pos:{...pos},lv:[['손절선 (종가로 깨면 정리)',pos.s]]};break}continue}
   let p19=-Infinity;for(let j=i-19;j<i;j++)p19=Math.max(p19,C[j]);const up=C[i]>=p19;
   if(i===n-1){now={wait:true,lv:[['20일 최고 종가 (닿으면 매수)',p19],['지금 중간선',mid]]};if(up&&C[i]>mid)now={sig:1,e:C[i],s:mid,t:null,tr:trd(i,1),lv:[['중간선 손절',mid]]};break}
-  if(up){const e=K[i+1].o;if(e<=mid)continue;pos={d:1,et:K[i+1].t,e,s:mid,s0:mid,t:null,tr:trd(i,1)}}}}
+  if(up){const e=K[i+1].o;if(e<=mid||!okF(i,1,e,mid))continue;pos={d:1,et:K[i+1].t,e,s:mid,s0:mid,t:null,tr:trd(i,1)}}}}
 else if(st==='lt'){
  // ensemble of 9 Donchian long-only models on daily closes; exposure = (long models/9) * min(1, 25% / 90d vol); signals act from the next day's return
  const st9=SR_LK.map(()=>({on:false,stop:0})),lr=C.map((c,i)=>i?Math.log(c/C[i-1]):0),EQ=[];let E=1,B=1,ex=0,w=null,i0=Math.min(360,n-2),pk=1,bpk=1,mdd=0,bmdd=0,on=0;

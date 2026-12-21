@@ -26,7 +26,9 @@ function londonToUTC(y, mo, d, hh, mm) {
   const asLocal = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
   return new Date(guess - (asLocal - guess));
 }
-const parseDate = (ds, ts) => {
+const PDC = new Map();
+const parseDate = (ds, ts) => { const ck = ds + '|' + ts; if (PDC.has(ck)) { const v = PDC.get(ck); return v && new Date(v.getTime()); } const v = parseDate0(ds, ts); PDC.set(ck, v); return v && new Date(v.getTime()); };
+const parseDate0 = (ds, ts) => {
   const m = String(ds).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return null;
   let y = +m[3]; if (y < 100) y += 2000;
   const t = String(ts || '').match(/^(\d{1,2}):(\d{2})/);

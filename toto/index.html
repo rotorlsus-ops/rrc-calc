@@ -211,6 +211,7 @@ body.simple #sync{display:none}
 <div class="btns" style="margin-top:12px"><button type="button" class="pri" id="feedbtn">경기 불러오기</button><button type="button" id="pbtn" aria-expanded="false" aria-controls="paste">베트맨 목록 붙여넣기</button><button type="button" id="new">이 날짜에 경기 추가</button></div>
 <p class="note" id="feedinfo" aria-live="polite" style="margin-top:8px" hidden></p>
 <p class="note" id="dominfo" aria-live="polite" style="margin-top:4px" hidden></p>
+<p class="note" id="ltinfo" style="margin-top:4px;word-break:break-all" hidden></p>
 <div class="paste" id="paste" hidden>
 <h3>베트맨 경기 목록 붙여넣기</h3>
 <p class="note" style="opacity:.9">베트맨 프로토 승부식 화면에서 경기 줄들을 드래그해 복사(Ctrl+C)한 뒤 아래에 붙여넣으세요(Ctrl+V). 직접 쳐도 됩니다: <b>12/16 20:30 라리가 바르셀로나 vs 레알마드리드 2.10 3.60 3.10</b></p>
@@ -419,7 +420,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-21-1";
+const APPV="2026-12-21-2";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -1043,7 +1044,23 @@ function tuneText(){const T=S.dtune||{},L=Object.entries(T);if(!L.length)return 
     if(!t.ok)return `${lg} 기본값 유지(뒤 ${t.nt}경기 적중 ${pc(t.h0,0)}, 바꿔도 나아지지 않음)`;
     const ch=[];if(t.sd&&t.sd!==t.d0.sd)ch.push(`점수차 폭 ${t.d0.sd}→${t.sd}`);if(t.K!==t.d0.K)ch.push(`평균 쪽 당김 ${t.d0.K}→${t.K}`);if(t.k!==t.d0.k)ch.push(`최근 폼 반영 ${kn(t.k,t.d0.k)}`);if(t.rec)ch.push(`팀 기록은 최근 ${t.rec}경기만`);
     return `${lg} 바꿈(${ch.join(', ')||'같음'}) · 뒤 ${t.nt}경기 적중 ${pc(t.h0,0)}→${pc(t.h1,0)}`}).join(' / ')+'.'}
-let domBusy=false;
+let domBusy=false,LTC=[];
+/* 시험: 네이버 경기 상세에서 선발 명단이 오는지 (하루 한 번, 결과는 경기 탭 아래 한 줄) */
+function ltShow(){const e=$('ltinfo');let o=null;try{o=JSON.parse(localStorage.getItem('toto-lt')||'null')}catch(x){}if(o&&o.txt){e.hidden=false;e.textContent=o.txt}}
+function ltSum(body){let j;try{j=JSON.parse(body)}catch(e){return 'JSON 아님'}const R=j&&j.result!=null?j.result:j;
+  const keys=R&&typeof R==='object'?Object.keys(R).slice(0,8).join(','):'';let best=null;
+  const walk=(o,path,d)=>{if(!o||typeof o!=='object'||d>6)return;if(Array.isArray(o)){const nm=o.filter(x=>x&&typeof x==='object'&&Object.keys(x).some(k=>/name|nm$/i.test(k))).length;if(nm>=5&&(!best||nm>best.n))best={n:nm,p:path,k:Object.keys(o[0]||{}).filter(k=>/name|nm$|pos|start|bat|order|back/i.test(k)).slice(0,5).join('+')};o.slice(0,3).forEach((x,i)=>walk(x,path,d+1));return}
+    for(const k of Object.keys(o))walk(o[k],k,d+1)};walk(R,'',0);
+  const st=/starter|startingmember|lineup|선발/i.test(body)?' 선발 단어 있음':'';
+  return `[${keys}]${best?` 선수 목록 ${best.n}명(${best.p}: ${best.k})`:' 선수 목록 없음'}${st}`}
+async function lineupTest(){if(!window.TotoNative||!LTC.length)return;const day=kstDT(new Date()).date;
+  try{const o=JSON.parse(localStorage.getItem('toto-lt')||'null');if(o&&o.day===day)return}catch(e){}
+  const out=[];for(const c of LTC){for(const [w,id] of [['끝난',c.f],['다음',c.u]]){if(!id)continue;const gid=encodeURIComponent(id.replace(/^nv-/,''));const parts=[];
+      for(const ep of ['','/preview','/lineup','/record']){const r=await nGet(`https://api-gw.sports.naver.com/schedule/games/${gid}${ep}`);parts.push(`${ep||'기본'} ${r.code}${r.code===200?' '+ltSum(r.body):''}`)}
+      out.push(`${c.lg} ${w} 경기: ${parts.join(' | ')}`)}}
+  const txt=`명단 시험(${day.slice(5).replace('-','/')}, 이 줄을 캡처해 보내 주세요): `+(out.join(' / ')||'국내 경기를 못 받아 시험 못 함');
+  try{localStorage.setItem('toto-lt',JSON.stringify({day,txt}))}catch(e){}ltShow()}
+ltShow();
 async function loadDomestic(apply){
   if(!window.TotoNative||domBusy)return;domBusy=true;const info=$('dominfo');info.hidden=false;info.textContent='국내 경기 불러오는 중…';
   try{const now=Date.now(),day=864e5,chunks=[];for(let k=-120;k<8;k+=30)chunks.push([ds(new Date(now+k*day)),ds(new Date(now+Math.min(k+29,7)*day))]);
@@ -1064,6 +1081,7 @@ async function loadDomestic(apply){
       const seen=new Set();const GG=G.filter(g=>!seen.has(g.id)&&seen.add(g.id)).sort((a,b)=>a.d-b.d);sum.push(`${lg} ${GG.length}`);
       if(!S.dtune)S.dtune={};if(!S.dtune[lg]||S.dtune[lg].day!==kstDT(new Date()).date){try{S.dtune[lg]=tuneLeague(GG,sport,lg);tuned++}catch(e){}}
       const RC=S.dtune[lg]&&S.dtune[lg].ok?S.dtune[lg].rec:0;
+      {const F=GG.filter(g=>g.fin),U=GG.filter(g=>!g.fin&&g.d.getTime()>now);LTC.push({lg,f:F.length?F[F.length-1].id:null,u:U.length?U[0].id:null})}
       // 국내 모의 일지: 재현(이번 받은 기간) + 실시간(경기 전 예측 저장, 끝나면 결과)
       if(!S.djr)S.djr=[];const DJ=new Map(S.djr.map(e=>[e.i,e]));
       for(const g of GG){const st=domStats(GG.filter(x=>x.d<g.d),g.h,g.a,SP[sport].draw,RC);
@@ -1099,7 +1117,7 @@ const isSample=m=>!m.src&&!m.fid&&!done(m)&&SAMPLEPAIRS.some(([h,a])=>m.hn===h&&
 function dropSamples(){if(!S.matches.some(m=>m.src==='feed'||m.src==='naver'))return;const n=S.matches.length;S.matches=S.matches.filter(m=>!isSample(m));S.combo=S.combo.filter(c=>!SAMPLEPAIRS.some(([h,a])=>c.n===`${h} vs ${a}`));
   if(S.matches.length!==n){if(!cur())pickFirst();else fill(cur());all();save()}}
 const syncSampleNote=()=>{$('samplenote').hidden=!S.matches.some(isSample)};
-const autoLoad=async()=>{if(Date.now()-autoAt<30*60e3)return;autoAt=Date.now();if(!DBREF)await loadFeed(true);await loadDomestic(true);dropSamples();syncSampleNote()};
+const autoLoad=async()=>{if(Date.now()-autoAt<30*60e3)return;autoAt=Date.now();if(!DBREF)await loadFeed(true);LTC=[];await loadDomestic(true);dropSamples();syncSampleNote();lineupTest()};
 syncSampleNote();
 setTimeout(autoLoad,1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoLoad()});

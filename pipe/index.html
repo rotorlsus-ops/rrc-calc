@@ -238,7 +238,7 @@ svg{width:100%;height:auto;margin-top:8px}
 
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-5";
+const APPV="2026-12-21-1";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("pc_up_"+m[1])){sessionStorage.setItem("pc_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -291,14 +291,21 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
  if(b.dataset.t==="mat")drawMat();
  if(typeof draw3d==="function")draw3d();
 });
-function setUnit(u){S.unit=u;save();if(typeof drawBends==="function")drawBends();if(S.run&&typeof drawRun==="function")drawRun();document.querySelectorAll(".unit button").forEach(x=>x.classList.toggle("on",x.dataset.u===u));
+function setUnit(u,init){
+ if(!init&&S.unit!==u){ // 단위를 바꾸면 넣어 둔 숫자도 같이 바꿈 (300 mm → 11.811 inch)
+  const k=u==="in"?1/IN:IN,cv=v=>{const n=num(v);return v==null||String(v).trim()===""||isNaN(n)?v:String(+(n*k).toFixed(u==="in"?3:1))};
+  ["c_cc","c_ca","c_cb","b_h","b_p1","b_l1","b_l2"].forEach(id=>{const e=$(id);if(e)e.value=cv(e.value)});
+  if(S.mb){S.mb.start=cv(S.mb.start);S.mb.extra=cv(S.mb.extra||"");S.mb.stock=cv(S.mb.stock||"");S.mb.bends.forEach(b=>b.len=cv(b.len))}
+  if(S.run)S.run.segs.forEach(g=>g.cc=cv(g.cc));
+ }
+ S.unit=u;save();if(typeof drawBends==="function")drawBends();if(S.run&&typeof drawRun==="function")drawRun();document.querySelectorAll(".unit button").forEach(x=>x.classList.toggle("on",x.dataset.u===u));
  document.querySelectorAll(".uL").forEach(x=>x.textContent=u==="in"?"(inch)":"(mm)");calcAll()}
 document.querySelectorAll(".unit button").forEach(b=>b.onclick=()=>setUnit(b.dataset.u));
 
 // ===== 절단 길이 =====
 function fitOpts(){
  const o=[`<option value="none">없음 (튜브 끝 그대로)</option>`];
- for(const k in S.fit)o.push(`<option value="${k}">${S.fit[k].name}</option>`);
+ for(const k in S.fit)o.push(`<option value="${k}">${esc(S.fit[k].name)}</option>`);
  o.push(`<option value="custom">직접 입력</option>`);
  ["c_a","c_b"].forEach(id=>{const v=$(id).value;$(id).innerHTML=o.join("");$(id).value=v||"elbow"});
 }
@@ -317,7 +324,7 @@ function calcCut(){
  if(isNaN(cc)){r.innerHTML='<span class="sub">도면 치수를 넣으세요.</span>';return}
  const ta=takeoff(a,size,"c_ca"),tb=takeoff(b,size,"c_cb");
  for(const [t,k] of [[ta,a],[tb,b]]){
-  if(t===null){r.innerHTML=`<span class="err">${S.fit[k].name}의 ${size}" 값이 없어요. [설정]에서 넣어 주세요.</span>`;return}
+  if(t===null){r.innerHTML=`<span class="err">${esc(S.fit[k].name)}의 ${size}" 값이 없어요. [설정]에서 넣어 주세요.</span>`;return}
   if(isNaN(t)){r.innerHTML='<span class="err">직접 입력 값을 넣으세요.</span>';return}
  }
  const nG=(a!=="none"?1:0)+(b!=="none"?1:0);
@@ -661,7 +668,7 @@ $("v_tube").innerHTML=`<tr><th>사이즈</th><th>외경 OD</th><th>흔한 두께
 function drawSet(){
  let h=`<tr><th>부품</th>${SIZES.map(s=>`<th>${s}"</th>`).join("")}</tr>`;
  for(const k in S.fit){
-  h+=`<tr><td><input data-fn="${k}" value="${S.fit[k].name}" style="min-width:80px"></td>`+
+  h+=`<tr><td><input data-fn="${k}" value="${esc(S.fit[k].name)}" style="min-width:80px"></td>`+
   SIZES.map(s=>`<td><input inputmode="decimal" data-fk="${k}" data-s="${s}" value="${S.fit[k].v[s]??""}"></td>`).join("")+"</tr>";
  }
  $("s_fit").innerHTML=h;
@@ -738,7 +745,7 @@ function runCalc(run,size,unit,gap){
  const out={pieces:[],parts:{},welds:0,err:null,missing:[]};
  const ends=[run.start,...run.segs.map(g=>g.fit)];
  ends.forEach(k=>{if(k!=="none"&&S.fit[k])out.parts[k]=(out.parts[k]||0)+1});
- for(const k of ends){if(k!=="none"&&S.fit[k]&&tk(k)===null){out.err=`${S.fit[k].name}의 ${size}" 값이 없어요. [설정]에서 넣어 주세요.`;return out}}
+ for(const k of ends){if(k!=="none"&&S.fit[k]&&tk(k)===null){out.err=`${esc(S.fit[k].name)}의 ${size}" 값이 없어요. [설정]에서 넣어 주세요.`;return out}}
  run.segs.forEach((g,i)=>{const cc=toMM(g.cc),a=ends[i],b=ends[i+1],ta=tk(a),tb=tk(b),nG=(a!=="none"&&S.fit[a]?1:0)+(b!=="none"&&S.fit[b]?1:0);
   if(isNaN(cc)){out.missing.push(i+1);out.pieces.push(null);return}
   out.welds+=nG;out.pieces.push({cc,ta,tb,nG,cut:cc-ta-tb-gap*nG})});
@@ -815,7 +822,7 @@ sizeOpts($("c_size"));sizeOpts($("b_size"));fitOpts();
 document.querySelectorAll("input,select").forEach(e=>{e.addEventListener("input",calcAll);e.addEventListener("change",calcAll)});
 function calcAll(){calcCut();calcBend();calcLen();calcP()}
 setCMode(S.cmode==="run"?"run":"one");drawRun();drawJobs();
-setUnit(S.unit);
+setUnit(S.unit,true);
 </script>
 <div style="border:1px solid #e03131;border-radius:10px;padding:10px 12px;margin:14px 0 24px;font-size:12px;line-height:1.6;text-align:left;font-weight:400"><b style="display:block;text-align:center;color:#ff6b6b;font-size:14px;margin-bottom:4px">저작권 경고</b><b>© 2026 KMS (MyeongSeong KIM). All rights reserved.</b><br>이 앱의 코드·화면 구성·계산 방식·문구는 저작권자 KMS(김명성)의 저작물이며, 대한민국 저작권법·대만 저작권법과 국제 저작권 조약으로 보호됩니다.<br>저작권자의 서면 허락 없이 복사·수정·역분석·배포·재게시·판매·대여하거나 다른 앱·서비스에 넣는 것을 금지합니다.<br>어기면 민사상 손해배상 청구와 형사 고소 대상이 될 수 있습니다 (대한민국 저작권법 제136조: 5년 이하의 징역 또는 5천만 원 이하의 벌금).<br>무단 이용을 발견하면 사전 경고 없이 법적 조치를 진행합니다.<br><span style="opacity:.8">Unauthorized copying, modification, reverse engineering, redistribution or resale is strictly prohibited and may result in civil and criminal liability.</span></div>
 </body>

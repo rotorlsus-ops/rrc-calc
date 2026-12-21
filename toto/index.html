@@ -198,6 +198,10 @@ body.simple #sync{display:none}
 #injw .injr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}#injw .injr>b{min-width:6em}
 .ichip{font-size:.82rem;padding:3px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
 .ichip.ib{background:rgba(229,72,77,.18);border-color:rgba(229,72,77,.6)}.ichip.id{background:rgba(245,190,40,.18);border-color:rgba(245,190,40,.6)}.ichip.is,.ichip.iu{background:rgba(150,150,150,.18)}
+.mrow .od .rhit,.rban.rhit{background:#1f9d55;color:#fff;font-weight:800}.mrow .od .rmiss,.rban.rmiss{background:#e5484d;color:#fff;font-weight:800}
+.mrow.dhit{box-shadow:inset 0 0 0 2px #1f9d55}.mrow.dmiss{box-shadow:inset 0 0 0 2px #e5484d}
+.rwin{display:inline-block;font-size:12px;font-weight:800;padding:1px 6px;border-radius:6px;background:#fff;color:#111;vertical-align:middle}
+.rban{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:15px}
 </style></head><body>
 
 <header class="band green" data-tab="list" style="padding-bottom:28px"><div class="wrap">
@@ -420,7 +424,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-21-5";
+const APPV="2026-12-21-6";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -583,8 +587,9 @@ function drawNav(){
   $('days').innerHTML=DAYS.map(k=>`<button type="button" data-day="${k}" aria-pressed="${S.date===k}">${dayLabel(k)}<small>${S.matches.filter(m=>m.sport===S.sport&&m.date===k&&inR(m)).length}</small></button>`).join('');
   const L=S.matches.filter(m=>m.sport===S.sport&&m.date===S.date&&inR(m)).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   $('list').innerHTML=L.length?L.map(m=>{const R=calc(m),dr=R.sp.draw,fin=done(m)&&m.pred?m.pred.fin:R.fin;const ft=argmax(fin);
-    const od=done(m)?`<span class="fin">종료 ${esc(+m.hsc)}:${esc(+m.asc)}</span>`:R.badOdds?'<span class="c1">배당 없음 · 베트맨 붙여넣기</span>':[0,1,2].filter(i=>dr||i!==1).map(i=>`<span class="${R.ev[i]>0?'v':'c'+i}">${['승','무','패'][i]} ${R.o[i].toFixed(2)}${R.ev[i]>0?' 가치':''}</span>`).join('');
-    return `<button type="button" class="mrow f${ft}" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}${Math.max(...R.mkt)>=0.6&&!R.badOdds?' <small class="stb">✔ 안정</small>':''}${condHit(m,R)?' <small class="stb cond">★ 조건</small>':''}</span><span class="mt"><span><b class="ph ${ft===0?'fav':''}">[승] ${pc(fin[0],0)}</b> ${esc(m.hn)}</span><span class="vsx">${dr?`<b class="pd ${ft===1?'fav':''}">무 ${pc(fin[1],0)}</b>`:'vs'}</span><span>${esc(m.an2)} <b class="pa ${ft===2?'fav':''}">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
+    const rs=done(m)?(+m.hsc>+m.asc?0:+m.hsc===+m.asc?1:2):-1;
+    const od=done(m)?`<span class="fin">종료 ${esc(+m.hsc)}:${esc(+m.asc)} · ${['승','무','패'][rs]}</span><span class="${rs===ft?'rhit':'rmiss'}">${rs===ft?'적중 ✔':'빗나감 ✘'}</span>`:R.badOdds?'<span class="c1">배당 없음 · 베트맨 붙여넣기</span>':[0,1,2].filter(i=>dr||i!==1).map(i=>`<span class="${R.ev[i]>0?'v':'c'+i}">${['승','무','패'][i]} ${R.o[i].toFixed(2)}${R.ev[i]>0?' 가치':''}</span>`).join('');
+    return `<button type="button" class="mrow f${ft}${rs<0?'':rs===ft?' dhit':' dmiss'}" data-id="${esc(m.id)}" aria-current="${m.id===S.sel}"><span class="tm">${esc(m.time)}<br>${esc(m.lg)}${m.src==='feed'?' <small style="opacity:.7">해외배당</small>':''}${Math.max(...R.mkt)>=0.6&&!R.badOdds?' <small class="stb">✔ 안정</small>':''}${condHit(m,R)?' <small class="stb cond">★ 조건</small>':''}</span><span class="mt"><span><b class="ph ${ft===0?'fav':''}">[승] ${pc(fin[0],0)}</b>${rs===0?' <span class="rwin">결과</span>':''} ${esc(m.hn)}</span><span class="vsx">${dr?`<b class="pd ${ft===1?'fav':''}">무 ${pc(fin[1],0)}</b>${rs===1?' <span class="rwin">결과</span>':''}`:'vs'}</span><span>${rs===2?'<span class="rwin">결과</span> ':''}${esc(m.an2)} <b class="pa ${ft===2?'fav':''}">${pc(fin[2],0)} [패]</b></span></span><span class="od">${od}</span></button>`}).join('')
     :`<div class="empty">${esc(dayLabel(S.date))} ${SP[S.sport].n} 경기가 없습니다. "경기 불러오기"를 누르거나, 베트맨에서 확인한 경기를 붙여넣거나 "이 날짜에 경기 추가"로 넣으세요.</div>`;
 }
 function fill(m){F.forEach(k=>{$(k).value=m[k]??''})}
@@ -610,6 +615,8 @@ function drawRes(){
   const agree=cnt[tp];
   $('vnote').textContent=m.raw?'기록을 넣으면 기록·흐름 관점이 함께 나옵니다.':`관점 ${V.length}개 중 ${agree}개가 최종 판단(${RN[tp]})과 같습니다. ${agree===V.length?'근거가 한쪽으로 모인 경기입니다.':agree<=V.length/2?'관점이 갈린 불확실한 경기입니다.':'대체로 같은 방향입니다.'}`;
   $('why').innerHTML=reasons(m,R).map(x=>`<li><b>${x[0]}</b><span>${esc(x[1])}</span></li>`).join('');
+  if(done(m)){const rs=+m.hsc>+m.asc?0:+m.hsc===+m.asc?1:2,pf=m.pred&&m.pred.fin?m.pred.fin:Fn,pk=argmax(pf),ok=pk===rs;
+    $('vd').innerHTML=`<div class="rban ${ok?'rhit':'rmiss'}"><b>경기 끝 ${esc(+m.hsc)}:${esc(+m.asc)} · ${RN[rs]}</b><span>${ok?'적중 ✔':'빗나감 ✘'} · 예측은 ${RN[pk]} ${pc(pf[pk],0)}${m.pred?' (결과 넣기 전 값)':''}</span></div>`+$('vd').innerHTML}
   drawInj(m);
   const L=['홈 승 · '+hn,'무승부','원정 승 · '+an],idx=[0,1,2].filter(i=>dr||i!==1);
   $('tb').innerHTML=idx.map(i=>`<tr><td>${esc(L[i])}</td><td>${m.raw?'–':pc(R.mod[i])}</td><td>${pc(R.mkt[i])}</td><td><b>${pc(Fn[i])}</b></td><td>${R.o[i].toFixed(2)}</td><td class="${R.ev[i]>0?'pos':'neg'}">${isFinite(R.ev[i])?sg(R.ev[i]):'–'}</td></tr>`).join('');

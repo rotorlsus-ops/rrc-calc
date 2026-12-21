@@ -1577,7 +1577,7 @@ box.innerHTML=h}
 
 // background refresh for the 매매법 and 분석 tabs: shortly after the app opens and every 15 minutes while it stays open, so records keep growing without opening the tabs. Display only.
 const BGP={on:false,at:0};
-async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.body.classList.contains('simple')||document.hidden)return;if(SRC.busy)return;BGP.on=true;SRC.busy=true;
+async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;SRC.busy=true;
 try{for(const st of['ob','dt','vb','sw','lt','sc']){try{await srCompute(st,true)}catch(e){}await sleep(300)}}finally{SRC.busy=false}
 try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}BGP.at=Date.now();BGP.on=false}
 

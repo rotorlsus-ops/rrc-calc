@@ -195,6 +195,9 @@ body.simple #sync{display:none}
 .bk{margin-top:20px;padding:16px;border-radius:12px;background:var(--card)}
 .bk textarea{font:13px/1.4 ui-monospace,monospace;width:100%;min-height:120px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:inherit;resize:vertical;margin-top:8px}
 .warn ul{margin:0;padding-left:20px;max-width:75ch}.warn li{margin-bottom:6px}
+#injw .injr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}#injw .injr>b{min-width:6em}
+.ichip{font-size:.82rem;padding:3px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.ichip.ib{background:rgba(229,72,77,.18);border-color:rgba(229,72,77,.6)}.ichip.id{background:rgba(245,190,40,.18);border-color:rgba(245,190,40,.6)}.ichip.is,.ichip.iu{background:rgba(150,150,150,.18)}
 </style></head><body>
 
 <header class="band green" data-tab="list" style="padding-bottom:28px"><div class="wrap">
@@ -272,6 +275,7 @@ body.simple #sync{display:none}
 <div class="res" aria-live="polite">
 <div><div class="card" id="card"></div><div class="xg"><span id="xh"></span><span id="xa"></span></div></div>
 <div class="verdict" id="vd"></div>
+<div id="injw" hidden><h3>부상·결장 <span class="note" id="injt"></span></h3><div id="inj"></div><p class="note" style="margin-top:6px">참고용입니다. 시험해 보니 명단을 넣어도 적중률이 오르지 않아 예측 숫자에는 안 섞었습니다.</p></div>
 <div><h3>관점별 판단</h3><div class="views" id="views"></div><p class="note" id="vnote" style="margin-top:8px"></p></div>
 <div><h3>근거와 이유</h3><ul class="why" id="why"></ul></div>
 <div class="adv" style="overflow-x:auto"><table class="tb"><thead><tr><th></th><th>모델</th><th>시장</th><th>최종</th><th>배당</th><th>기댓값</th></tr></thead><tbody id="tb"></tbody></table></div>
@@ -415,7 +419,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-20-25";
+const APPV="2026-12-21-1";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -539,6 +543,14 @@ function calc(m){
   return {pin,badOdds,sp,bH,bA,lH:Math.max(lH,.05),lA:Math.max(lA,.05),fx,mod,mkt,fin,ev,o,ret:1/s,mat:D.mat,ov:D.ov,line:D.line,bt:D.bt,top:D.top,recV,flowV,n,w};
 }
 
+var INJ=null,INJAT='';
+const INJS={i:['부상','ib'],d:['출전 의심','id'],s:['출장 정지','is'],u:['결장','iu'],n:['결장','iu']};
+function injFor(t){if(!INJ||!t)return null;if(Array.isArray(INJ[t]))return INJ[t];const k=Object.keys(INJ).find(x=>sameTeam(x,t));return k?INJ[k]:null}
+function drawInj(m){const w=$('injw');if(!INJ||m.lg!=='EPL'){w.hidden=true;return}
+  const row=(t,L)=>`<div class="injr"><b>${esc(t)}</b>${!L?'<span class="note">정보 없음</span>':!L.length?'<span class="note">부상·결장 없음</span>':L.slice(0,12).map(x=>{const st=INJS[x[1]]||['결장','iu'];
+    return `<span class="ichip ${st[1]}">${esc(String(x[0]).slice(0,24))} · ${st[0]}${x[1]==='d'&&x[2]!=null?' '+(+x[2])+'%':''}${x[3]?' · 복귀 '+esc(String(x[3]).slice(0,6)):''}</span>`}).join('')}</div>`;
+  $('inj').innerHTML=row(m.hn||'홈',injFor(m.hn))+row(m.an2||'원정',injFor(m.an2));
+  const t=new Date(INJAT);$('injt').textContent=isNaN(t)?'':`(EPL 공식 판타지 기록, ${kstDT(t).date.slice(5).replace('-','/')} ${kstDT(t).time} 기준)`;w.hidden=false}
 function reasons(m,R){
   const hn=m.hn||'홈',an=m.an2||'원정',n=R.n,u=R.sp.u,o=[],rel=x=>(x>=0?'+':'')+Math.round(x*100)+'%';
   const lh=Math.max(n('lh'),.1),la=Math.max(n('la'),.1),dp=m.sport==='basketball'?1:2;
@@ -592,6 +604,7 @@ function drawRes(){
   const agree=cnt[tp];
   $('vnote').textContent=m.raw?'기록을 넣으면 기록·흐름 관점이 함께 나옵니다.':`관점 ${V.length}개 중 ${agree}개가 최종 판단(${RN[tp]})과 같습니다. ${agree===V.length?'근거가 한쪽으로 모인 경기입니다.':agree<=V.length/2?'관점이 갈린 불확실한 경기입니다.':'대체로 같은 방향입니다.'}`;
   $('why').innerHTML=reasons(m,R).map(x=>`<li><b>${x[0]}</b><span>${esc(x[1])}</span></li>`).join('');
+  drawInj(m);
   const L=['홈 승 · '+hn,'무승부','원정 승 · '+an],idx=[0,1,2].filter(i=>dr||i!==1);
   $('tb').innerHTML=idx.map(i=>`<tr><td>${esc(L[i])}</td><td>${m.raw?'–':pc(R.mod[i])}</td><td>${pc(R.mkt[i])}</td><td><b>${pc(Fn[i])}</b></td><td>${R.o[i].toFixed(2)}</td><td class="${R.ev[i]>0?'pos':'neg'}">${isFinite(R.ev[i])?sg(R.ev[i]):'–'}</td></tr>`).join('');
   $('mk').textContent=R.badOdds?'배당이 비었거나 잘못되었습니다(1.01~500). 배당을 고치기 전까지는 모델 확률만 보여 주고 기댓값은 계산하지 않습니다.':`환급률 ${pc(R.ret)} (배당에 포함된 마진 ${pc(1-R.ret)}). 기댓값 = 최종 확률 × 배당 − 1.`+(R.pin?' 시장 확률은 해외 기준 배당(피나클·베트페어 거래소처럼 가장 정확한 배당)에서 마진을 뺀 값입니다.':'');
@@ -972,7 +985,7 @@ const loadFeed=async apply=>{const b=$('feedbtn');
       const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),10000);
       const r=await fetch('feed.json?nc='+Date.now(),{cache:'no-store',signal:ctl.signal});clearTimeout(tm);
       if(!r.ok){if(apply)feedMsg('아직 수집된 경기가 없습니다. 하루 세 번 자동으로 모입니다.');return}
-      const j=await r.json();d={updated:String(j.updated||''),items:JSON.stringify(Array.isArray(j.items)?j.items:[]),results:Array.isArray(j.results)?j.results:[]}}FEED={updated:String(d.updated||''),items:feedItems(d)};
+      const j=await r.json();if(j.inj&&typeof j.inj==='object'){INJ=j.inj;INJAT=String(j.injAt||'')}d={updated:String(j.updated||''),items:JSON.stringify(Array.isArray(j.items)?j.items:[]),results:Array.isArray(j.results)?j.results:[]}}FEED={updated:String(d.updated||''),items:feedItems(d)};
     const nres=applyResults(d.results);
     if(!apply){feedNote();if(nres){all();save();$('feedinfo').textContent+=` · 결과 ${nres}경기 자동 입력`}return}
     let add=0,upd=0,rec=0,first=null;

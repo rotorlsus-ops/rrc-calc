@@ -124,6 +124,18 @@ const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != n
     fs.writeFileSync(JOUT, JSON.stringify(J));
     console.log('journal past', J.past.length, 'live', J.live.length, 'live done', J.live.filter(e => e.r).length);
   } catch (e) { out.error = String(e && e.message || e).slice(0, 200); }
+  // EPL 부상·결장 (FPL 공식, 무료·키 없음). 예측엔 안 섞고 앱에 참고로만 보여 줌
+  try {
+    const j = JSON.parse(await get('https://fantasy.premierleague.com/api/bootstrap-static/'));
+    const NM = {'Man Utd': 'Man United', 'Spurs': 'Tottenham', 'Sheffield Utd': 'Sheffield United'};
+    const MO = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+    const T = new Map((j.teams || []).map(t => [t.id, NM[t.name] || t.name])), inj = {};
+    for (const t of T.values()) inj[t] = [];
+    for (const p of (j.elements || [])) { if (!p.status || p.status === 'a' || !T.has(p.team)) continue;
+      const m = String(p.news || '').match(/Expected back (\d{1,2}) ([A-Z][a-z]{2})/);
+      inj[T.get(p.team)].push([String(p.web_name || '').slice(0, 24), String(p.status).slice(0, 1), p.chance_of_playing_next_round == null ? null : +p.chance_of_playing_next_round, m && MO[m[2]] ? `${MO[m[2]]}/${+m[1]}` : '']); }
+    out.inj = inj; out.injAt = now.toISOString();
+  } catch (e) { out.injErr = String(e && e.message || e).slice(0, 100); }
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log('results', out.results.length, 'items', out.items.length, 'withSharp', out.items.filter(x => x.ph).length, 'withStats', out.items.filter(x => x.st).length, out.error || '', out.note);
   if (out.error && !out.items.length) process.exitCode = 1;

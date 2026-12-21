@@ -318,7 +318,7 @@ body.simple #sync{display:none}
 <div id="rcal"></div>
 <div style="overflow-x:auto;margin-top:12px"><table class="rt"><thead><tr><th>날짜</th><th>경기</th><th>예측</th><th>결과</th><th>적중</th></tr></thead><tbody id="rtb"></tbody></table></div>
 <div class="bk" id="jr"><h3>자동 모의 일지</h3>
-<p class="note" style="opacity:.9">실제 경기를 이 계산기(모델 20% · 시장 80%)가 분석하고 실제 결과와 맞춰 본 기록입니다. 돈은 쓰지 않는 모의 기록이고, 배당은 해외 평균 배당이라 베트맨보다 높습니다(실제로는 이보다 나쁩니다).</p>
+<p class="note" style="opacity:.9">실제 경기를 이 계산기(해외는 배당만, 모델 0%)가 분석하고 실제 결과와 맞춰 본 기록입니다. 돈은 쓰지 않는 모의 기록이고, 배당은 해외 평균 배당이라 베트맨보다 높습니다(실제로는 이보다 나쁩니다).</p>
 <div class="jtabs" role="group" aria-label="일지 종류"><button type="button" data-j="live" aria-pressed="true">실시간 기록</button><button type="button" data-j="past" aria-pressed="false">지난 경기 재현</button><button type="button" data-j="dlive" aria-pressed="false">국내 실시간</button><button type="button" data-j="dpast" aria-pressed="false">국내 재현</button><select id="jlg" aria-label="리그"><option value="">전체 리그</option></select></div>
 <p class="note" id="jnote"></p>
 <div class="big" id="jsum"></div>
@@ -350,14 +350,14 @@ body.simple #sync{display:none}
 
 <section class="band" id="check" data-tab="more" style="border-top:1px solid var(--line)"><div class="wrap">
 <h2>실제 지난 시즌으로 검증한 결과</h2>
-<p>이 계산기와 같은 모델을 2023-24 시즌으로 맞추고, 2024-25 시즌 EPL·라리가·세리에A·분데스리가 1,199경기에 처음 적용해 가장 높은 확률로 고른 결과의 적중률을 쟀습니다.</p>
+<p>2026-12-21에 유럽 19개 리그 지난 4시즌 22,792경기로 다시 시험했습니다. 앞 70%로 고르고 뒤 30%(6,838경기)로 확인했고, 배당은 경기 며칠 전 평균 배당입니다. 아래 위쪽 표가 새 결과입니다.</p>
 <div class="cols">
 <div><h3>가장 높은 확률 결과 적중률</h3><div class="bt" id="bt"></div>
 <p class="note">막대는 40~60% 구간을 확대한 것입니다. 오른쪽 숫자 옆 괄호는 로그 손실(낮을수록 확률이 정확).</p>
-<h3 style="margin-top:20px">리그별 (시장 / 조정 모델 단독)</h3><div class="bt" id="bt2"></div></div>
+<h3 style="margin-top:20px">이전 시험: 2024-25 4대 리그 1,199경기 (시장 / 모델 단독)</h3><div class="bt" id="bt2"></div></div>
 <div><h3>읽는 법</h3><ul class="tips">
-<li><b>시장 배당이 가장 정확합니다.</b> 마진만 빼면 53.7%를 맞혔고, 확률 60% 이상으로 본 336경기는 71.4%가 그대로 나왔습니다.</li>
-<li><b>이전 기본값(모델 50%)은 시장보다 나빴습니다</b>(51.6%). 그래서 기본 모델 비중을 20%로 낮췄고, 이때 54.0%로 시장을 조금 넘었습니다.</li>
+<li><b>배당만 쓸 때가 가장 정확합니다.</b> 22,792경기 시험에서 모델을 섞을수록 적중률이 내려가고 확률 오차도 커졌습니다. 그래서 해외 경기는 모델 0%로 바꿨습니다.</li>
+<li><b>이전 시험(1,199경기)에서는 모델 20%가 54.0%로 시장(53.7%)을 조금 넘었지만</b>, 경기 수를 20배 늘리니 그 차이는 우연이었습니다.</li>
 <li><b>모델 자체도 고쳤습니다.</b> 표본이 적은 팀 기록을 리그 평균 쪽으로 당기는 보정(6경기분), 0:0·1:1 무승부 보정을 넣고, 효과가 없던 휴식일 요인은 뺐습니다. 모델 단독 적중률 48.5% → 49.8%.</li>
 <li><b>기댓값 플러스만 골라 샀다면 −10% ~ −16%</b>였습니다(해외 배당 기준). 공개된 득실 기록만으로는 시장을 이길 수 없다는 뜻이고, 환급률이 더 낮은 배당에서는 손실이 더 커집니다.</li>
 </ul>
@@ -427,7 +427,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-21-6";
+const APPV="2026-12-21-8";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -693,7 +693,7 @@ function drawRec(){
   $('rtb').innerHTML=D.slice(0,200).map(m=>{const P=m.pred,t=argmax(P.fin),r=resIdx(m);return `<tr><td>${esc(dayLabel(m.date))}</td><td>${esc(m.hn)} vs ${esc(m.an2)}<br><span class="note">${esc(SP[m.sport].n)} ${esc(m.lg)}</span></td><td>${RN[t]} ${pc(P.fin[t],0)}</td><td>${esc(+m.hsc)}:${esc(+m.asc)}</td><td class="${t===r?'ok':'no'}">${t===r?'적중':'빗나감'}</td></tr>`}).join('');
 }
 
-const BT=[['시장 배당 (마진 제거)',53.7,'0.966'],['조정 후 기본값 · 모델 20%',54.0,'0.971',1],['이전 기본값 · 모델 50%',51.6,'0.994'],['조정 후 모델 단독',49.8,'1.016'],['이전 모델 단독',48.5,'1.074']];
+const BT=[['지금 기본값 · 배당만 (마진 보정)',51.1,'0.999',1],['모델 10%',50.9,'1.001'],['이전 기본값 · 모델 20%',50.8,'1.003'],['모델 30%',50.6,'1.005'],['모델 50%',49.9,'1.011']];
 const BT2=[['EPL (320경기)',54.1,50.6],['라리가 (314)',54.8,48.7],['세리에A (315)',54.9,54.3],['분데스리가 (250)',50.4,44.4]];
 const scl=v=>Math.max(0,Math.min(100,(v-40)/20*100)).toFixed(1);
 $('bt').innerHTML=BT.map(r=>`<div class="btr ${r[3]?'best':''}"><span>${r[0]}</span><span class="tr"><i style="width:${scl(r[1])}%"></i></span><b>${r[1]}% <span class="note">(${r[2]})</span></b></div>`).join('');
@@ -831,7 +831,7 @@ document.querySelector('.nav').addEventListener('click',e=>{const a=e.target.clo
 /* ---- 자동 모의 일지 ---- */
 let JR=null,JK='live',JN=50,jBusy=false;
 const jMatch=e=>{const st=feedSt(e.st),o=Array.isArray(e.o)?e.o:[],s=Array.isArray(e.s)?e.s:[];
-  const m={id:'j',sport:'soccer',oh:o[0],od:o[1],oa:o[2],ph:s[0]??'',pd:s[1]??'',pa:s[2]??'',hgf:1.55,hga:1.2,agf:1.2,aga:1.55,lh:1.55,la:1.2,gp:10,hform:'',aform:'',hinj:0,ainj:0,hcond:0,acond:0,hw:0,hd:0,hl:0,wm:20,hsc:'',asc:''};
+  const m={id:'j',sport:'soccer',oh:o[0],od:o[1],oa:o[2],ph:'',pd:'',pa:'',hgf:1.55,hga:1.2,agf:1.2,aga:1.55,lh:1.55,la:1.2,gp:10,hform:'',aform:'',hinj:0,ainj:0,hcond:0,acond:0,hw:0,hd:0,hl:0,wm:0,hsc:'',asc:''};
   if(st)Object.assign(m,st);else{m.raw=true;m.wm=0}return m};
 function jRows(){if(!JR)return [];const L=(JR[JK]||[]).filter(e=>e&&Array.isArray(e.o)&&e.o.length===3);const lg=$('jlg').value;
   return L.filter(e=>!lg||e.l===lg).map(e=>{const R=calc(jMatch(e)),p=argmax(R.fin),mp=argmax(R.mkt),evs=R.ev,vi=argmax(evs),r=Array.isArray(e.r)?e.r:null,res=r?(r[0]>r[1]?0:r[0]===r[1]?1:2):null;
@@ -1023,6 +1023,7 @@ const normT=t=>String(t||'').replace(/[\s.·\-]/g,'').toUpperCase();
 function sameTeam(a,b){const x=normT(a),y=normT(b);if(!x||!y)return false;if(x===y)return true;return Math.min(x.length,y.length)>=2&&(x.includes(y)||y.includes(x))}
 const NCB={};let nSeq=0;
 window.__totoCb=(id,code,body)=>{const f=NCB[id];if(f){delete NCB[id];f({code,body})}};
+const nGet2=async url=>{let r=await nGet(url);if(r.code!==200){await new Promise(z=>setTimeout(z,1200));r=await nGet(url)}return r};
 const nGet=url=>new Promise(res=>{const id='n'+(++nSeq);NCB[id]=res;try{window.TotoNative.get(id,url)}catch(e){delete NCB[id];res({code:0,body:''})}setTimeout(()=>{if(NCB[id]){delete NCB[id];res({code:0,body:''})}},30000)});
 // [후보(상위분류, 분류)들, 종목, 이름] — 네이버 분류 이름이 확실하지 않은 건 후보 여러 개를 차례로 시험
 const DOM=[[[['basketball','kbl'],['kbasketball','kbl'],['basketball','KBL']],'basketball','KBL'],[[['basketball','wkbl'],['kbasketball','wkbl']],'basketball','WKBL'],
@@ -1079,7 +1080,7 @@ async function luTest(){if(!window.TotoNative||!DLG.length)return;const day=kstD
   try{const o=JSON.parse(localStorage.getItem('totopub-lt3')||'null');if(o&&o.day===day){ltShow();return}}catch(x){}
   let C={};try{C=JSON.parse(localStorage.getItem('totopub-lu2')||'{}')||{}}catch(x){}const DG={};
   const todo=[];for(const L of DLG)if(LUEP[L.sport])for(const g of L.GG)if(g.fin&&!(g.id in C))todo.push([g.id,L.sport,L.lg]);
-  let k=0;for(const [id,sp,lg] of todo.slice(0,700)){const dg=DG[lg]=DG[lg]||{get:0,ok:0,bad:0};k++;if(k%10===1){e.hidden=false;e.textContent=`명단 시험: 끝난 경기 명단 받는 중 ${k}/${Math.min(700,todo.length)}…`}
+  let k=0;for(const [id,sp,lg] of todo.slice(0,200)){await new Promise(z=>setTimeout(z,150));const dg=DG[lg]=DG[lg]||{get:0,ok:0,bad:0};k++;if(k%10===1){e.hidden=false;e.textContent=`명단 시험: 끝난 경기 명단 받는 중 ${k}/${Math.min(200,todo.length)}…`}
     const r=await nGet(`https://api-gw.sports.naver.com/schedule/games/${encodeURIComponent(id.replace(/^nv-/,''))}${LUEP[sp]}`);if(r.code!==200){dg.err=(dg.err||0)+1;continue}dg.get++;const v=luParse(r.body,sp,dg);if(v)dg.ok++;else dg.bad++;C[id]=v||0}
   try{localStorage.setItem('totopub-lu2',JSON.stringify(C))}catch(x){}
   const res=[],pool={n:0,b:0,a:0,hb:0,ha:0};
@@ -1118,20 +1119,22 @@ async function loadDomestic(apply){
   if(!window.TotoNative||domBusy)return;domBusy=true;const info=$('dominfo');info.hidden=false;info.textContent='국내 경기 불러오는 중…';
   try{const now=Date.now(),day=864e5,chunks=[];for(let k=-120;k<8;k+=30)chunks.push([ds(new Date(now+k*day)),ds(new Date(now+Math.min(k+29,7)*day))]);
     let add=0,res=0,rec=0,newc=0,ok=0,first=null,ng=0,g1=null;const dbg=[];
-    const sum=[],dpast=[];let djc=0,tuned=0;
+    const sum=[],dpast=[];let djc=0,tuned=0,gone=0;
     for(const [cands,sport,lg] of DOM){const G=[];let up=null,cat=null;
-      for(const [u0,c0] of cands){const r=await nGet(`https://api-gw.sports.naver.com/schedule/games?fields=basic&upperCategoryId=${u0}&categoryId=${c0}&fromDate=${ds(new Date(now-60*day))}&toDate=${ds(new Date(now+7*day))}&size=500`);
-        let j=null;try{j=JSON.parse(r.body)}catch(e){}if(r.code===200&&j)ok++;if(nList(j).length){up=u0;cat=c0;break}
+      let lastc=0;for(const [u0,c0] of cands){const r=await nGet2(`https://api-gw.sports.naver.com/schedule/games?fields=basic&upperCategoryId=${u0}&categoryId=${c0}&fromDate=${ds(new Date(now-60*day))}&toDate=${ds(new Date(now+7*day))}&size=500`);
+        let j=null;try{j=JSON.parse(r.body)}catch(e){}lastc=r.code;if(r.code===200&&j)ok++;if(nList(j).length){up=u0;cat=c0;break}
         if(lg==='KBL'&&dbg.length<4)dbg.push(`${u0}/${c0}: ${r.code} ${String(r.body).replace(/\s+/g,' ').slice(0,120)}`)}
-      if(!up){sum.push(`${lg} 0`);continue}
-      for(const [f,t] of chunks){const r=await nGet(`https://api-gw.sports.naver.com/schedule/games?fields=basic&upperCategoryId=${up}&categoryId=${cat}&fromDate=${f}&toDate=${t}&size=500`);
-        if(r.code!==200||!r.body)continue;let j;try{j=JSON.parse(r.body)}catch(e){continue}
+      if(!up){sum.push(`${lg} 0${lastc!==200?`(연결 실패 ${lastc})`:''}`);continue}let cfail=0;
+      for(const [f,t] of chunks){const r=await nGet2(`https://api-gw.sports.naver.com/schedule/games?fields=basic&upperCategoryId=${up}&categoryId=${cat}&fromDate=${f}&toDate=${t}&size=500`);
+        if(r.code!==200||!r.body){cfail++;continue}let j;try{j=JSON.parse(r.body)}catch(e){cfail++;continue}
         const L=nList(j);ng+=L.length;if(!g1&&L.length)g1=L[L.length-1];
         for(const g of (Array.isArray(L)?L:[])){const d=kst(g.gameDateTime||((g.gameDate||'')+'T'+(g.gameTime||'00:00')));const hn=String(g.homeTeamName||'').slice(0,30),an=String(g.awayTeamName||'').slice(0,30);
           if(!d||!hn||!an||g.cancel===true||/CANCEL/i.test(g.statusCode||''))continue;
           const hs=parseInt(g.homeTeamScore),as=parseInt(g.awayTeamScore),fin=/RESULT|END/i.test(g.statusCode||'')||/종료/.test(g.statusInfo||'');
           G.push({id:'nv-'+String(g.gameId||(cat+d.getTime()+hn)).slice(0,50),d,h:hn,a:an,hs,as,fin:fin&&hs>=0&&as>=0})}}
       const seen=new Set();const GG=G.filter(g=>!seen.has(g.id)&&seen.add(g.id)).sort((a,b)=>a.d-b.d);sum.push(`${lg} ${GG.length}`);
+      // 네이버 일정에서 없어지거나 취소된 경기는 목록에서 지움(모든 기간을 받았을 때만)
+      if(!cfail&&GG.length){const n0=S.matches.length;S.matches=S.matches.filter(m=>!(m.src==='naver'&&m.lg===lg&&m.fid&&!done(m)&&m.date>=DAYS[0]&&!seen.has(m.fid)));gone+=n0-S.matches.length}
       if(!S.dtune)S.dtune={};if(!S.dtune[lg]||S.dtune[lg].day!==kstDT(new Date()).date){try{S.dtune[lg]=tuneLeague(GG,sport,lg);tuned++}catch(e){}}
       const RC=S.dtune[lg]&&S.dtune[lg].ok?S.dtune[lg].rec:0;
       {const F=GG.filter(g=>g.fin),U=GG.filter(g=>!g.fin&&g.d.getTime()>now);LTC.push({lg,f:F.length?F[F.length-1].id:null,u:U.length?U[0].id:null});DLG.push({lg,sport,GG,RC})}
@@ -1158,9 +1161,9 @@ async function loadDomestic(apply){
         S.matches.push(m);add++;first=first||m}}
     if(apply&&first&&!S.matches.some(m=>m.sport===S.sport&&m.date===S.date)){S.sport=first.sport;if(DAYS.includes(first.date))S.date=first.date}
     if(dpast.length){DPAST=dpast.sort((a,b)=>a.t.localeCompare(b.t))}if(S.djr.length>3000)S.djr=S.djr.slice(-3000);
-    if(add||res||rec||tuned){if(!cur())pickFirst();else fill(cur());all();save()}else if(djc)save();
+    if(add||res||rec||tuned||gone){if(!cur())pickFirst();else fill(cur());all();save()}else if(djc)save();
     if(JK==='dlive'||JK==='dpast')drawJournal();
-    info.textContent=`(받은 경기: ${sum.join(' · ')}) `+(dbg.length&&/KBL 0/.test(sum[0]||'')?'확인용 '+dbg.join(' | ')+' — ':'')+(!ok?'국내 경기를 받지 못했습니다(네이버 스포츠 연결 안 됨). 베트맨 붙여넣기로 넣어 주세요.':`국내 경기(네이버 스포츠): ${apply?`${add}경기 추가`:`새 경기 ${newc}개`}${res?`, 결과 ${res}경기 자동 입력`:''}${rec?`, ${rec}경기 팀 기록 채움`:''}. 배당은 베트맨 목록을 붙여넣으면 같은 경기에 들어갑니다. 국내 경기는 위 "국내" 칸에서 봅니다.`);
+    info.textContent=`(받은 경기: ${sum.join(' · ')}) `+(dbg.length&&/KBL 0/.test(sum[0]||'')?'확인용 '+dbg.join(' | ')+' — ':'')+(!ok?'국내 경기를 받지 못했습니다(네이버 스포츠 연결 안 됨). 베트맨 붙여넣기로 넣어 주세요.':`국내 경기(네이버 스포츠): ${apply?`${add}경기 추가`:`새 경기 ${newc}개`}${res?`, 결과 ${res}경기 자동 입력`:''}${rec?`, ${rec}경기 팀 기록 채움`:''}${gone?`, 네이버에 없는 경기 ${gone}개 지움`:''}. 배당은 베트맨 목록을 붙여넣으면 같은 경기에 들어갑니다. 국내 경기는 위 "국내" 칸에서 봅니다.`);
   }catch(e){info.textContent='국내 경기를 불러오지 못했습니다.'}
   domBusy=false}
 // 앱을 켜면(그리고 30분 넘게 지나 다시 열면) 해외·국내 경기를 저절로 불러옴

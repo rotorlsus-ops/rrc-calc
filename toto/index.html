@@ -265,7 +265,7 @@ body.simple #sync{display:none}
 <label>패<input id="hl" type="number" min="0" max="50" step="1" inputmode="numeric"></label></div></fieldset>
 <fieldset class="adv"><legend>최종 확률의 모델 비중</legend>
 <label><span>모델 <output id="wmv"></output> · 시장 배당 <output id="wmv2"></output></span><input id="wm" type="range" min="0" max="100" step="5"></label>
-<p class="note">실제 1,199경기 검증에서 20% 안팎이 가장 잘 맞았습니다.</p><p class="note" id="wmwarn" hidden style="color:var(--bad);opacity:1;font-weight:600"></p></fieldset>
+<p class="note">지난 4시즌 유럽 축구 22,792경기로 다시 시험해 보니 0%(배당만)가 가장 잘 맞았습니다. 모델을 섞을수록 확률 오차가 커지고 "가치" 경기 손익도 나빠졌습니다(20%: 뒤 1,045번 −23%). 그래서 해외 경기는 0%로 둡니다.</p><p class="note" id="wmwarn" hidden style="color:var(--bad);opacity:1;font-weight:600"></p></fieldset>
 <fieldset><legend>경기 결과 (끝난 뒤 입력)</legend><div class="g">
 <label>홈 점수<input id="hsc" type="number" min="0" max="300" step="1" inputmode="numeric"></label>
 <label>원정 점수<input id="asc" type="number" min="0" max="300" step="1" inputmode="numeric"></label></div>
@@ -420,7 +420,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-21-4";
+const APPV="2026-12-21-5";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -495,6 +495,8 @@ const dayLabel=k=>{const p=String(k).split('-').map(Number);if(p.length!==3||p.s
 const RN=['홈 승','무승부','원정 승'];
 const argmax=a=>a.indexOf(Math.max(...a));
 const done=m=>m.hsc!==''&&m.asc!==''&&m.hsc!=null&&m.asc!=null&&isFinite(+m.hsc)&&isFinite(+m.asc);
+// 2026-12-21 바꿈: 해외 경기는 배당만(모델 0%), 이른 베트페어 배당은 안 씀 — 지난 4시즌 시험 결과
+if(S.matches&&!S.mig1221){S.matches.forEach(m=>{if(m.src==='feed'&&!done(m)){if(m.auto&&+m.wm===20)m.wm=0;if(m.pinsrc!=='user'){m.ph=m.pd=m.pa=''}}});S.mig1221=true}
 
 /* ---- 모델 ---- */
 function dist(sp,sport,lH,lA){
@@ -515,6 +517,9 @@ function dist(sp,sport,lH,lA){
   const t=pH+pD+pA;return {p:[pH/t,pD/t,pA/t],mat,ov,line,bt,top};
 }
 var SPX=null;
+// 배당 → 확률: 마진을 고르게 나누지 않고 거듭제곱으로 뺌(인기 팀 쪽 쏠림 보정). 지난 4시즌 22,792경기 뒤 30%에서 비례 방식보다 오차가 작았음
+function pnorm(v){const t=v[0]+v[1]+v[2];if(!(t>0))return v.map(()=>0);let lo=0.3,hi=3;for(let i=0;i<50;i++){const k=(lo+hi)/2,q=v.reduce((a,x)=>a+(x>0?Math.pow(x,k):0),0);if(q>1)lo=k;else hi=k}
+  const k=(lo+hi)/2,u=v.map(x=>x>0?Math.pow(x,k):0),z=u[0]+u[1]+u[2];return u.map(x=>x/z)}
 function spOf(m){const b=SP[m.sport]||SP.soccer,t=S.dtune&&m&&isDom(m)&&S.dtune[m.lg];return t&&t.ok?{...b,sd:b.sd?t.sd:b.sd,K:t.K,k:t.k}:b}
 function calc(m){
   const sp=SPX||spOf(m),n=k=>{const x=parseFloat(m[k]);return isFinite(x)?x:0};
@@ -536,10 +541,10 @@ function calc(m){
   const recV=dist(sp,m.sport,bH,bA).p,flowV=dist(sp,m.sport,lh*fH,la*fA).p;
   const raw=[n('oh'),sp.draw?n('od'):0,n('oa')],badOdds=raw.some((x,i)=>(sp.draw||i!==1)&&!(x>=1.01&&x<=500));
   const o=raw.map((x,i)=>i===1&&!sp.draw?0:Math.min(500,Math.max(x,1.01)));
-  const inv=o.map(x=>x?1/x:0),s=inv[0]+inv[1]+inv[2];
+  const inv=o.map(x=>x?1/x:0),s=inv[0]+inv[1]+inv[2],ninv=pnorm(inv);
   const pr=[n('ph'),sp.draw?n('pd'):0,n('pa')],pin=pr.every((x,i)=>(!sp.draw&&i===1)||(x>=1.01&&x<=500));
-  const pinv=pr.map((x,i)=>i===1&&!sp.draw?0:(x>=1.01?1/x:0)),ps=pinv[0]+pinv[1]+pinv[2];
-  const mkt=pin?pinv.map(x=>x/ps):badOdds?mod.slice():inv.map(x=>x/s);
+  const pinv=pr.map((x,i)=>i===1&&!sp.draw?0:(x>=1.01?1/x:0)),ps=pinv[0]+pinv[1]+pinv[2],npinv=pnorm(pinv);
+  const mkt=pin?npinv:badOdds?mod.slice():ninv;
   const w=m.raw?0:Math.max(0,Math.min(100,n('wm')))/100,fin=mod.map((x,i)=>w*x+(1-w)*mkt[i]),ev=fin.map((p,i)=>o[i]&&!badOdds?p*o[i]-1:-Infinity);
   return {pin,badOdds,sp,bH,bA,lH:Math.max(lH,.05),lA:Math.max(lA,.05),fx,mod,mkt,fin,ev,o,ret:1/s,mat:D.mat,ov:D.ov,line:D.line,bt:D.bt,top:D.top,recV,flowV,n,w};
 }
@@ -991,10 +996,10 @@ const loadFeed=async apply=>{const b=$('feedbtn');
     if(!apply){feedNote();if(nres){all();save();$('feedinfo').textContent+=` · 결과 ${nres}경기 자동 입력`}return}
     let add=0,upd=0,rec=0,first=null;
     for(const x of FEED.items){const ex=findFeed(x);
-      if(ex){if(ex.src==='feed'&&!done(ex)){ex.oh=x.oh;ex.od=x.od;ex.oa=x.oa;ex.time=x.time;ex.date=x.date;upd++}if(x.pin&&!done(ex)&&ex.pinsrc!=='user'){[ex.ph,ex.pd,ex.pa]=x.pin}if(x.st&&!done(ex)&&(ex.raw||ex.auto)){if(ex.raw)ex.wm=20;Object.assign(ex,x.st);ex.raw=false;ex.auto=true;rec++}continue}
+      if(ex){if(ex.src==='feed'&&!done(ex)){ex.oh=x.oh;ex.od=x.od;ex.oa=x.oa;ex.time=x.time;ex.date=x.date;upd++}if(!done(ex)&&ex.src==='feed'&&ex.pinsrc!=='user'&&(ex.ph||ex.pa)){ex.ph=ex.pd=ex.pa=''}if(x.st&&!done(ex)&&(ex.raw||ex.auto)){if(ex.raw)ex.wm=0;Object.assign(ex,x.st);ex.raw=false;ex.auto=true;rec++}continue}
       if(S.matches.length>=3000)break;const sp=SP[x.sport];
       const m=mk(x.sport,0,[x.time,x.lg,x.hn,x.an2,x.oh,sp.draw?x.od:null,x.oa,sp.lh,sp.la,sp.la,sp.lh,'','',0,0,0,0,0,0,0,0,0]);
-      m.date=x.date;m.wm=0;m.gp=10;m.raw=true;m.src='feed';m.fid=x.fid;if(x.pin)[m.ph,m.pd,m.pa]=x.pin;if(x.st){Object.assign(m,x.st);m.raw=false;m.wm=20;m.auto=true;rec++}S.matches.push(m);add++;first=first||m}
+      m.date=x.date;m.wm=0;m.gp=10;m.raw=true;m.src='feed';m.fid=x.fid;if(x.st){Object.assign(m,x.st);m.raw=false;m.wm=0;m.auto=true;rec++}S.matches.push(m);add++;first=first||m}
     if(first&&!S.matches.some(m=>m.sport===S.sport&&m.date===S.date)){S.sport=first.sport;if(DAYS.includes(first.date))S.date=first.date}
     if(!cur())pickFirst();else fill(cur());
     all();save();feedNote();$('feedinfo').textContent+=` · 방금 ${add}경기 추가, ${upd}경기 배당 갱신${rec?`, ${rec}경기 팀 기록 채움`:''}${nres?`, 결과 ${nres}경기 자동 입력`:''}`;

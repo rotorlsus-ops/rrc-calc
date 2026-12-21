@@ -2009,7 +2009,9 @@ $('usePaste').addEventListener('click',()=>{const k0=parsePaste($('paste').value
 $('auto').addEventListener('change',()=>store.set('auto',$('auto').checked));
 setInterval(()=>{if($('auto').checked&&S.live&&S.mkt==='coin'&&!document.hidden)load(true)},30000);
 setInterval(()=>{if(!$('auto').checked||!S.live||S.mkt!=='stock'||document.hidden||S.loading||!usOpen())return;const now=Date.now(),gap=(S.tf==='1m'||S.tf==='5m')?6e4:12e4;if(now-(S.tdLast||0)<(tdDay().n>=700?6e5:gap-2000))return;load(true)},10000);
-{const kk=$('tdKey'),kFold=open=>{const has=!!tdKey();$('tdKeyBox').hidden=has&&!open;$('tdKeyOk').hidden=!has||!!open};kk.value=tdKey();kFold(false);$('tdKeyEdit').addEventListener('click',()=>{kFold(true);kk.focus()});kk.addEventListener('change',()=>{const v=kk.value.trim().replace(/[^A-Za-z0-9_-]/g,'');kk.value=v;store.set('tdKey',v);kFold(false);if(S.mkt==='stock'){reset();load()}});
+{const kk=$('tdKey'),kFold=open=>{const has=!!tdKey();$('tdKeyBox').hidden=has&&!open;$('tdKeyOk').hidden=!has||!!open};kk.value=tdKey();kFold(false);$('tdKeyEdit').addEventListener('click',()=>{kFold(true);kk.focus()});kk.addEventListener('change',()=>{const v=kk.value.trim().replace(/[^A-Za-z0-9_-]/g,'');kk.value=v;store.set('tdKey',v);kFold(false);try{NQ.err='';NQ.at=0}catch(e){}if(S.mkt==='stock'){reset();load()}});
+// 나스닥 칸: 지표 칸을 열거나 코인으로 돌아올 때 아직 못 받았으면 바로 받기 (키를 막 넣은 경우)
+{const nqKick=d=>{try{if(S.mkt==='coin'&&$('nqBox')&&(!NQ.day||NQ.err)&&!NQ.busy)setTimeout(()=>nqLoad(false),d)}catch(e){}};$('tabs').addEventListener('click',e=>{if(e.target.closest('button[data-tab="i"]'))nqKick(300)});$('mkt').addEventListener('click',e=>{if(e.target.closest('button'))nqKick(1500)})}
 const uq=$('usQ'),um=()=>{for(const b of uq.querySelectorAll('button'))b.setAttribute('aria-pressed',String(S.mkt==='stock'&&b.dataset.v===S.sym))};uq.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||S.mkt!=='stock'||S.loading&&b.dataset.v===S.sym)return;$('sym').value=b.dataset.v;$('load').click();um()});$('load').addEventListener('click',()=>setTimeout(um,0));$('mkt').addEventListener('click',()=>setTimeout(um,0));setTimeout(um,0)}
 {const v=store.get('in',null);if(v)for(const k in v)if($(k)&&typeof v[k]==='string')$(k).value=v[k];const sy=store.get('sym',null);if(typeof sy==='string'&&/^[A-Z0-9_.-]+$/.test(sy)){$('sym').value=sy;S.sym=sy}const tf=store.get('tf',null);if(['1m','5m','15m','1h','4h','1d','1w'].includes(tf)){S.tf=tf;setSeg('tf',tf)}$('auto').checked=store.get('auto',true)!==false}
 $('lrnGo').addEventListener('click',lrnStart);
@@ -2099,6 +2101,7 @@ try{styleShow()}catch(e){}
 setTimeout(()=>{bgPrefetch()},8000);setInterval(()=>{if(Date.now()-BGP.at>15*60000)bgPrefetch()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-BGP.at>15*60000)setTimeout(bgPrefetch,5000)});
 try{localStorage.removeItem('rrc:srRec');localStorage.removeItem('rrc:srLive')}catch(e){}
 }
+
 </script>
 </body>
 </html>

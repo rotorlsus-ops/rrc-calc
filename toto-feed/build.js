@@ -59,7 +59,8 @@ function stats(games, prev, hn, an, before) {
 const toGames = rows => rows.filter(g => num(g.FTHG) != null && num(g.FTAG) != null)
   .map(g => ({d: parseDate(g.Date, g.Time), h: g.HomeTeam, a: g.AwayTeam, hg: +g.FTHG, ag: +g.FTAG})).filter(g => g.d);
 
-(async () => {
+module.exports = {csv, get, num, odd, parseDate, stats, toGames, LG, BASE, code};
+if (require.main === module) (async () => {
   const now = new Date(), out = {updated: now.toISOString(), source: 'football-data.co.uk', items: [], results: [], note: ''};
   try {
     const fx = csv(await get(BASE + 'fixtures.csv'));

@@ -334,6 +334,11 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 </div></details>
 </section>
 
+<section class="adv" id="nqSec">
+<h2>나스닥과 같이 움직이나</h2>
+<div id="nqBox"><p class="note">나스닥 시세를 받는 중이에요.</p></div>
+</section>
+
 <section class="adv">
 <h2>과거에 승률 높았던 조합</h2>
 <div class="row" style="margin-bottom:10px"><div class="seg" id="side"><button data-v="L" aria-pressed="true">롱</button><button data-v="S" aria-pressed="false">숏</button></div><div class="seg" id="sort"><button data-v="wr" aria-pressed="true">승률순</button><button data-v="ev" aria-pressed="false">기대값순</button></div></div>
@@ -1501,7 +1506,7 @@ const K=raw.filter(x=>x.t+SR_TFMS[tf]<=Date.now()),liv=raw.length&&raw[raw.lengt
 const r=srRun(st,K,costF(),0.0001,liv);const rec=store.get('srRec2',{});rec[sym]=rec[sym]||{};rec[sym][st]={at:Date.now(),from:r.from,to:r.to,bh:r.bh,tr:r.trades.map(srPk),es:r.es||null,eq:r.eq||null};store.set('srRec2',rec);
 const lv=store.get('srLive2',{});lv[sym]=lv[sym]||{};const L=lv[sym][st]||(lv[sym][st]={start:Date.now(),tr:[]});const have=new Set(L.tr.map(a=>a[1]+'|'+a[0]));for(const x of r.trades)if(x.et>=L.start&&!have.has(x.et+'|'+x.d))L.tr.push(srPk(x));if(L.tr.length>1000)L.tr=L.tr.slice(-1000);store.set('srLive2',lv);
 let vars=null;const VR={sc:[['큰 추세 같은 쪽만',{trend:true}],['수수료가 큰 자리 빼기',{costMax:0.3}]],ob:[['큰 추세 같은 쪽만',{trend:true}],['수수료가 큰 자리 빼기',{costMax:0.3}],['거래량 많은 날만',{rvol:true}]],dt:[['큰 추세 같은 쪽만',{trend:true}],['거래량 많은 날만',{rvol:true}]],vb:[['큰 추세 같은 쪽만',{trend:true}]],sw:[['큰 추세 같은 쪽만',{trend:true}]],wk:[['큰 추세 같은 쪽만',{trend:true}]],wb:[['큰 추세 같은 쪽만',{trend:true}]],wm:[['큰 추세 같은 쪽만',{trend:true}]],sr:[['수수료가 큰 자리 빼기',{costMax:0.3}]],lf:[]}[st];
-if(VR&&K.length>60){const mid=K[Math.floor(K.length/2)].t,PM=!!SR[st].pct,f=T=>{const g=x=>srStats(x,PM),v=s=>s.n?(PM?s.avgP:s.avg):null,a=g(T),b=g(T.filter(x=>x.et<mid)),c=g(T.filter(x=>x.et>=mid));return{n:a.n,wr:a.wr,v:v(a),n1:b.n,v1:v(b),n2:c.n,v2:v(c)}};vars={mid,base:f(r.trades),list:[]};for(const[nm,o]of VR){try{vars.list.push({nm,...f(srRun(st,K,costF(),0.0001,null,o).trades)})}catch(e){}}}
+if(VR&&K.length>60){const mid=K[Math.floor(K.length/2)].t,PM=!!SR[st].pct,f=T=>{const g=x=>srStats(x,PM),v=s=>s.n?(PM?s.avgP:s.avg):null,a=g(T),b=g(T.filter(x=>x.et<mid)),c=g(T.filter(x=>x.et>=mid));return{n:a.n,wr:a.wr,v:v(a),n1:b.n,v1:v(b),n2:c.n,v2:v(c)}};vars={mid,base:f(r.trades),list:[],f};for(const[nm,o]of VR){try{vars.list.push({nm,...f(srRun(st,K,costF(),0.0001,null,o).trades)})}catch(e){}}try{nqAddRow(vars,r.trades)}catch(e){}}
 SRC.res[key]={at:Date.now(),r,vars,price:raw.length?raw[raw.length-1].c:null}}
 async function msigLoad(force){const box=$('mSig');if(!box)return;if(S.mkt!=='coin'){box.innerHTML='<p class="note">매매법은 코인 화면에서 보여요.</p>';return}const{st}=mSel();if(SRC.busy){SRC.pend=true;msigRender(true);return}SRC.busy=true;SRC.pend=false;SRC.err='';msigRender(true);
 try{await srCompute(st,force)}catch(e){SRC.err='시세를 못 받았어요. "새로 받기"를 눌러 주세요.'}msigRender();
@@ -1596,7 +1601,40 @@ function srJRender(box,T){const wr=A=>A.length?Math.round(A.filter(x=>(x.PM?x.pc
  const t1=el('div');t1.innerHTML=`<table class="mtab"><thead><tr><th>매매법</th><th>번</th><th>승률</th><th>평균·누적</th><th>★만</th></tr></thead><tbody>${Object.keys(by).map(st=>{const A=by[st],PM=!!SR[st].pct,B=A.filter(x=>x.star);return`<tr><td>${mEsc(srNm(st))}</td><td>${A.length}</td><td>${wr(A)}</td><td>${v(A,PM)}</td><td>${B.length?B.length+'번 '+v(B,PM):'-'}</td></tr>`}).join('')}</tbody></table>`;box.append(t1);
  const L=T.slice(0,50),t2=el('div');t2.innerHTML=`<div class="msub">최근 ${L.length}개</div><table class="mtab"><thead><tr><th>진입</th><th>매매법</th><th></th><th>결과</th><th>R·%</th></tr></thead><tbody>${L.map(x=>{const n=x.PM?x.pct:x.R;return`<tr><td>${tWhen(x.et)}</td><td>${x.star?'★ ':''}${mEsc(srNm(x.st))}</td><td class="${x.d===1?'mg':'mr'}">${x.d===1?'롱':'숏'}</td><td>${SR_HOW[x.how]||''}</td><td class="${n>0?'mg':'mr'}">${n==null?'-':(n>=0?'+':'')+n.toFixed(2)+(x.PM?'%':'')}</td></tr>`}).join('')}</tbody></table>`;box.append(t2);
  box.append(el('p','note',`${U} 매매법 칸이 15분마다 규칙대로 적은 모의 거래예요(실제 돈 아님). 앱을 꺼 둔 동안 나온 거래도 다음에 열면 채워요. 일지의 다른 성적과는 따로 세요. 장투 9개 묶음은 비중 방식이라 매매법 칸에서 봐요.`))}
-async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;SRC.busy=true;
+// 나스닥(QQQ) 커플링: 참고 표시 + 과거 시험. 판정·학습에는 안 씀. 시세는 사용자의 Twelve Data 키(계산기 미국 주식 칸)로 받음.
+// 일봉 30일 상관(BTC 일봉 종가 vs QQQ 종가 수익률). 시점 T에는 QQQ 종가(+21h)·BTC 일봉 종가(+24h)가 둘 다 나온 날까지만 씀 (미리 보기 없음).
+const NQ={busy:false,err:'',day:null,at:0,iat:0,intra:null,sym:''};const NQ_C=0.4,NQ_D=0.15,NQ_W=30;
+const nqYmd=t=>{const d=new Date(t);return`${d.getUTCFullYear()}.${d.getUTCMonth()+1}.${d.getUTCDate()}`};function nqPear(a,b){const n=a.length;if(n<5)return null;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i]}ma/=n;mb/=n;let sa=0,sb=0,sab=0;for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;sa+=x*x;sb+=y*y;sab+=x*y}return sa>0&&sb>0?sab/Math.sqrt(sa*sb):null}
+function nqBuild(Q,B){const bc=new Map(B.map(c=>[c.t,c.c])),R=[];for(let i=1;i<Q.length;i++){const b0=bc.get(Q[i-1].t),b1=bc.get(Q[i].t);if(!b0||!b1)continue;R.push({t:Q[i].t,av:Q[i].t+864e5,qr:Q[i].c/Q[i-1].c-1,br:b1/b0-1,nx:null})}
+ for(const r of R){const b1=bc.get(r.t),b2=bc.get(r.t+864e5);if(b1&&b2)r.nx=b2/b1-1}
+ for(let i=0;i<R.length;i++){if(i+1<NQ_W){R[i].co=null;continue}const S2=R.slice(i+1-NQ_W,i+1);if(S2[S2.length-1].t-S2[0].t>NQ_W*3*864e5){R[i].co=null;continue}R[i].co=nqPear(S2.map(x=>x.qr),S2.map(x=>x.br))}return R}
+function nqAt(R,T){let lo=0,hi=R.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>1;if(R[m].av<=T){k=m;lo=m+1}else hi=m-1}return k<0?null:R[k]}
+// 매매법 필터: 커플링(상관 0.4 이상)인데 직전 나스닥 하루 방향이 거래와 반대면 뺌. 나스닥 자료가 없는 기간 거래는 그대로 둠.
+function nqFilt(T){const R=NQ.day&&NQ.day.R;if(!R||!R.length)return null;return T.filter(x=>{const z=nqAt(R,x.et);if(!z||z.co==null||x.et-z.av>4*864e5)return true;return!(z.co>=NQ_C&&(x.d===1?z.qr<0:z.qr>0))})}
+const NQ_NM='나스닥 같이 움직일 때 반대 방향 빼기';function nqAddRow(V,T){if(!V||!V.f||V.list.some(x=>x.nm===NQ_NM))return;const NF=nqFilt(T);if(NF&&NF.length<T.length)V.list.push({nm:NQ_NM,...V.f(NF)})}
+function nqTest(R){const V=R.filter(r=>r.co!=null&&r.nx!=null);if(V.length<60)return null;const mid=V[Math.floor(V.length/2)].t;
+ const g=(A)=>{const n=A.length;if(!n)return{n:0};return{n,up:A.filter(r=>r.nx>0).length/n,fol:A.filter(r=>Math.sign(r.nx)===Math.sign(r.qr)).length/n,avg:A.reduce((a,r)=>a+r.nx,0)/n*100}};
+ const grp=(f)=>({a:g(V.filter(f)),h1:g(V.filter(r=>r.t<mid&&f(r))),h2:g(V.filter(r=>r.t>=mid&&f(r)))});
+ return{from:V[0].t,to:V[V.length-1].t,all:grp(()=>true),cu:grp(r=>r.co>=NQ_C&&r.qr>0),cd:grp(r=>r.co>=NQ_C&&r.qr<0),dc:grp(r=>r.co<NQ_D),cp:grp(r=>r.co>=NQ_C)}}
+async function nqLoad(force){const box=$('nqBox');if(!box||S.mkt!=='coin'||NQ.busy)return;if(!tdKey()){NQ.err='nokey';nqRender();return}const sym=/USDT$/.test(S.sym||'')?S.sym:'BTCUSDT';NQ.busy=true;
+ try{const now=Date.now();if(force||!NQ.day||NQ.sym!==sym||now-NQ.at>6*36e5){let Q=null;const c=store.get('nqQQQd',null);if(c&&c.at&&now-c.at<6*36e5&&Array.isArray(c.k))Q=c.k;else{const j=await tdFetch({symbol:'QQQ',interval:'1day',outputsize:'5000',_bg:true});Q=(j.values||[]).map(x=>({t:tdT(x.datetime),c:+x.close})).filter(x=>isFinite(x.t)&&x.c>0);store.set('nqQQQd',{at:now,k:Q})}
+   const B=await fetchLongWith(bfetch,sym,'1d',4,null,null);const Bd=B.filter(x=>x.t+864e5<=now);const R=nqBuild(Q,Bd);NQ.day={R,test:nqTest(R),Q,lastQ:Q[Q.length-1]};try{for(const k in SRC.res){const x=SRC.res[k];if(x&&x.vars&&x.r)nqAddRow(x.vars,x.r.trades)}if($('mSig')&&!SRC.busy)msigRender()}catch(e){}NQ.at=now;NQ.sym=sym;NQ.bLive=B[B.length-1]}
+  const dw=new Date(now).getUTCDay(),hm=new Date(now).getUTCHours()*60+new Date(now).getUTCMinutes(),open=dw>=1&&dw<=5&&hm>=13*60&&hm<=21*60+15;
+  if(open&&(force||now-NQ.iat>15*6e4)){try{const j=await tdFetch({symbol:'QQQ',interval:'15min',outputsize:'40',_bg:true});const v=(j.values||[]).map(x=>({t:tdT(x.datetime),c:+x.close})).filter(x=>x.c>0);const b=await fetchLongWith(bfetch,sym,'15m',1,null,null);NQ.intra={v,b};NQ.iat=now}catch(e){}}
+  NQ.err=''}catch(e){NQ.err=e&&e.busy?'':(e&&e.message)||'나스닥 시세를 못 받았어요.'}finally{NQ.busy=false}nqRender()}
+function nqRender(){const box=$('nqBox');if(!box)return;if(NQ.err==='nokey'){box.innerHTML='<p class="note">계산기의 미국 주식 칸에 Twelve Data 키가 있어야 보여요.</p>';return}
+ if(!NQ.day){box.innerHTML=`<p class="note">${NQ.err?mEsc(NQ.err):'나스닥 시세를 받는 중이에요.'}</p>`;return}
+ const R=NQ.day.R,z=R[R.length-1],U=(NQ.sym||'BTCUSDT').replace(/USDT$/,''),pc=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%',co=z&&z.co,cls=co==null?'':co>=NQ_C?'mg':co<NQ_D?'mr':'',lab=co==null?'-':co>=NQ_C?'커플링 (같이 움직여요)':co<NQ_D?'디커플링 (따로 움직여요)':'약하게 같이 움직여요';
+ let h=`<div class="mtiles"><div class="mtile"><div class="k">30일 상관</div><div class="v ${cls}">${co==null?'-':co.toFixed(2)}</div><div class="s">${lab}</div></div>`;
+ const lq=NQ.day.lastQ;h+=`<div class="mtile"><div class="k">나스닥 마지막 날</div><div class="v ${z.qr>=0?'mg':'mr'}">${pc(z.qr)}</div><div class="s">${nqYmd(lq.t)} 종가</div></div>`;
+ let it=null;const I=NQ.intra;if(I&&I.v.length&&Date.now()-I.v[I.v.length-1].t<2*36e5){const dayT=Date.UTC(new Date(I.v[I.v.length-1].t).getUTCFullYear(),new Date(I.v[I.v.length-1].t).getUTCMonth(),new Date(I.v[I.v.length-1].t).getUTCDate()),Qd=NQ.day.Q,pq=[...Qd].reverse().find(x=>x.t<dayT),first=I.v.find(x=>x.t>=dayT);if(pq&&first){const qn=I.v[I.v.length-1].c/pq.c-1,b0=I.b.find(x=>x.t>=first.t),bn=I.b[I.b.length-1];if(b0&&bn){const bq=bn.c/b0.o-1;it={qn,bq,same:Math.sign(qn)===Math.sign(bq),at:I.v[I.v.length-1].t+9e5}}}}
+ h+=it?`<div class="mtile"><div class="k">오늘 장중</div><div class="v ${it.same?'mg':'mr'}">${it.same?'같은 방향':'반대 방향'}</div><div class="s">나스닥 ${pc(it.qn)} · ${U} ${pc(it.bq)}</div></div></div>`:`<div class="mtile"><div class="k">오늘 장중</div><div class="v">휴장</div><div class="s">미국 장 열릴 때만</div></div></div>`;
+ const T=NQ.day.test;let tip='';if(co!=null&&co>=NQ_C&&T){const g=z.qr>0?T.cu:T.cd;tip=`<p>커플링 중이고 나스닥이 ${z.qr>0?'올랐어요':'내렸어요'}. 과거 이럴 때 다음 날 ${U}가 나스닥 방향을 따라간 비율 <b>${Math.round(g.a.fol*100)}%</b> (${g.a.n}번), 아무 날이나 따라간 비율 ${Math.round(T.all.a.fol*100)}%.</p>`}else if(co!=null)tip=`<p>지금은 ${co<NQ_D?'따로 움직여서':'같이 움직임이 약해서'} 나스닥 방향을 ${U} 판단에 쓰기 어려워요.</p>`;
+ h+=tip;
+ if(T){const row=(nm,G,ck)=>{const ok=ck&&G.h1.n>=20&&G.h2.n>=20&&G.h1.fol>T.all.h1.fol&&G.h2.fol>T.all.h2.fol;return`<tr><td>${nm}</td><td>${G.a.n}</td><td>${G.a.n?Math.round(G.a.fol*100)+'%':'-'}</td><td>${G.a.n?Math.round(G.a.up*100)+'%':'-'}</td><td>${ok?'✓':''}</td></tr>`};
+  h+=`<details class="more"><summary>과거 시험 보기 (${nqYmd(T.from)}~${nqYmd(T.to)})</summary><table class="mtab"><thead><tr><th>그날 상황</th><th>번</th><th>다음 날 따라감</th><th>다음 날 오름</th><th>앞·뒤</th></tr></thead><tbody>${row('아무 날',T.all)}${row('커플링 + 나스닥 오름',T.cu,1)}${row('커플링 + 나스닥 내림',T.cd,1)}${row('디커플링',T.dc)}</tbody></table><p class="note">따라감 = 다음 날 ${U}가 그날 나스닥과 같은 방향. ✓ = 기간을 앞·뒤 반으로 나눠도 둘 다 "아무 날"보다 잘 따라감 (커플링 줄만 봐요). 매매법 칸의 "더 맞게 거르기 시험"에도 나스닥 거르기 줄이 같이 나와요.</p></details>`}
+ h+=`<p class="note">나스닥은 QQQ(나스닥100 ETF) 시세로 봐요. Twelve Data 무료 시세라 몇 분 늦을 수 있고, 주말·휴장엔 마지막 값이에요. 참고용이라 롱·숏 판정과 학습에는 안 써요.</p>`;box.innerHTML=h}
+async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;try{await nqLoad(false)}catch(e){}SRC.busy=true;
 try{for(const st of['ob','dt','vb','sw','sr','lt','lf','sc','wk','wb','wm']){try{await srCompute(st,true)}catch(e){}await sleep(300)}}finally{SRC.busy=false}
 try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}BGP.at=Date.now();BGP.on=false}
 

@@ -323,11 +323,19 @@ let fitQ=0;function fitSoon(){if(fitQ)return;fitQ=1;requestAnimationFrame(()=>{f
 function refreshAll(){for(const e of document.querySelectorAll('[data-w]'))e.innerHTML=rb(e.dataset.w);for(const e of [...LIVE]){if(!e.isConnected){LIVE.delete(e);continue;}e.innerHTML=e._r();}refreshToggles();fitSoon();}
 
 /* ---------- 聲音 (全部用程式合成) ---------- */
-let AC=null,master=null,noiseBuf=null;
+let AC=null,master=null,noiseBuf=null,musicBus=null,iosKeep=null;
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+/* 아이폰: 옆면 무음 스위치가 켜져 있어도 게임 소리·음악이 나오게 (playback 모드) */
+function iosAudioMode(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback';}catch(e){}
+  if(!IOS||iosKeep||(navigator.audioSession))return;try{const sr=8000,n=sr/2,b=new ArrayBuffer(44+n),v=new DataView(b);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
+    w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128);
+    iosKeep=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));iosKeep.loop=true;iosKeep.setAttribute('playsinline','');iosKeep.volume=0.01;const p=iosKeep.play();if(p&&p.catch)p.catch(()=>{iosKeep=null;});}catch(e){iosKeep=null;}}
 function unlock(){
+  iosAudioMode();
   if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();master=AC.createGain();master.gain.value=D.sound?1:0;master.connect(AC.destination);
+    musicBus=AC.createGain();musicBus.gain.value=MUSICVOL;musicBus.connect(master);
     const len=AC.sampleRate;noiseBuf=AC.createBuffer(1,len,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;startMusic();}
-  if(AC.state==='suspended')AC.resume();
+  if(AC.state==='suspended'||AC.state==='interrupted')AC.resume();
 }
 ['pointerdown','pointerup','touchend','click'].forEach(t=>document.addEventListener(t,unlock,true));
 function tone(f,dur,type,vol,f2,delay){if(!AC)return;const t=AC.currentTime+(delay||0);const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.2,t+0.012);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.05);}
@@ -355,10 +363,25 @@ const sfx={
  sad(){tone(392,.25,'triangle',.1,370);tone(330,.4,'triangle',.1,300,.25)},
  no(){tone(330,.15,'triangle',.12,280);tone(262,.25,'triangle',.12,220,.15)}
 };
-let musicTimer=null;
-const MEL=[659,784,880,784,659,587,523,0,587,659,784,659,587,523,440,0,523,587,659,784,880,1047,880,784,659,587,659,784,659,0,0,0];
-const BASS=[131,175,196,131,110,175,196,131];
-function startMusic(){if(musicTimer||!AC)return;let i=0;musicTimer=setInterval(()=>{if(!D.music||!D.sound||document.hidden)return;const n=MEL[i%MEL.length];if(n)tone(n,.32,'triangle',.028);if(i%4===0)tone(BASS[(i>>2)%BASS.length],.9,'sine',.04);i++;},290);}
+/* 배경음악: 직접 만든 밝고 신나는 곡 (C-G-Am-F, 132 BPM). 정확한 박자로 미리 예약해서 끊기지 않게 */
+const MUSICVOL=.55;let musicTimer=null,mNext=0,mStep=0;const MSTEP=60/132/2;
+const mf=m=>440*Math.pow(2,(m-69)/12);
+const MMEL=[76,79,76,72,74,76,79,0, 74,71,74,79,77,76,74,0, 72,76,81,79,76,72,76,0, 77,76,74,72,69,72,74,0,
+            79,79,81,79,76,72,76,79, 81,81,84,81,77,81,79,0, 79,77,76,74,71,74,79,0, 76,74,72,67,72,0,72,0];
+const MCH=[[48,52,55],[43,47,50],[45,48,52],[41,45,48],[48,52,55],[41,45,48],[43,47,50],[48,52,55]];
+function mtone(f,dur,type,vol,t){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(musicBus);o.start(t);o.stop(t+dur+0.05);}
+function mnoise(dur,freq,vol,t){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=freq;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);s.connect(f);f.connect(g);g.connect(musicBus);s.start(t,Math.random()*.5);s.stop(t+dur+0.02);}
+function playStep(i,t){const bar=(i>>3)%8,st=i%8,ch=MCH[bar],m=MMEL[i%64];
+  if(m){mtone(mf(m),MSTEP*1.6,'triangle',.11,t);mtone(mf(m+12),MSTEP*.9,'sine',.025,t);}
+  if(st===0||st===4){mtone(mf(ch[0]-12),MSTEP*1.8,'triangle',.16,t);mtone(120,.12,'sine',.22,t);}   /* 베이스 + 쿵 */
+  if(st===6)mtone(mf(ch[2]-12),MSTEP*1.2,'triangle',.12,t);
+  if(st===2||st===6){for(const c of ch)mtone(mf(c+12),MSTEP*.7,'square',.012,t);mnoise(.09,1800,.05,t);}  /* 짝 */
+  if(st%2===1)mnoise(.04,7000,.035,t);}   /* 찰랑 */
+function schedMusic(){if(!AC||!musicBus)return;const now=AC.currentTime;if(!D.music||!D.sound||document.hidden||AC.state!=='running'){mNext=now+.1;return;}
+  if(mNext<now-.2)mNext=now+.05;while(mNext<now+.3){try{playStep(mStep,mNext);}catch(e){}mStep=(mStep+1)%64;mNext+=MSTEP;}}
+function startMusic(){if(musicTimer||!AC)return;mNext=AC.currentTime+.15;musicTimer=setInterval(schedMusic,50);}
+/* 말할 때는 음악을 작게 */
+let duckT=null;function duckMusic(ms){if(!musicBus||!AC)return;const n=AC.currentTime;musicBus.gain.cancelScheduledValues(n);musicBus.gain.setTargetAtTime(MUSICVOL*.35,n,.05);clearTimeout(duckT);duckT=setTimeout(()=>{if(musicBus)musicBus.gain.setTargetAtTime(MUSICVOL,AC.currentTime,.25);},ms||1600);}
 function setSound(v){D.sound=v;save();if(master)master.gain.value=v?1:0;if(!v)stopSpeak();refreshToggles();}
 function setMusic(v){D.music=v;save();refreshToggles();}
 
@@ -371,6 +394,9 @@ function scoreV(v,want){const n=v.name||'',lg=(v.lang||'').replace('_','-');let 
     if(/meijia|美佳|國語|国语|taiwan|臺灣|台灣|hsiaochen|hsiaoyu|yating|hanhan|tingting|婷婷|google/i.test(n))s+=20;}
   else{if(/^en-US/i.test(lg))s+=100;else if(/^en-(GB|AU|CA|IE|NZ)/i.test(lg))s+=70;else if(/^en/i.test(lg))s+=50;else return -1;
     if(/samantha|ava|allison|susan|nicky|google us english|aria|jenny|zira|karen|moira|serena/i.test(n))s+=20;}
+  /* 아이용: 밝은 여자 목소리를 먼저, 낮은 남자 목소리는 뒤로 */
+  if(/meijia|美佳|tingting|婷婷|hsiaochen|hsiaoyu|曉臻|曉雨|yating|hanhan|xiaoxiao|huihui|female|女|samantha|ava|allison|susan|nicky|zira|aria|jenny|karen|moira|serena|tessa|victoria|kate/i.test(n))s+=15;
+  if(/\bmale\b|男|alex|daniel|tom|aaron|arthur|gordon|lee|oliver|rishi|guy|david|mark|james|kangkang|zhiwei|yunjhe|yunxi|li-mu|sinji/i.test(n))s-=15;
   if(/enhanced|premium|高品質|natural|neural/i.test(n))s+=10;if(v.localService)s+=3;if(v.default)s+=2;return s;}
 function bestV(vs,want){let b=null,bs=-1;for(const v of vs){const s=scoreV(v,want);if(s>bs){bs=s;b=v;}}return bs>=0?b:null;}
 function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices()||[];if(!vs.length)return;vZh=bestV(vs,'zh');vEn=bestV(vs,'en');}
@@ -378,11 +404,11 @@ if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pick
 function bridgeOk(lg){try{const b=window.KMSTTS;if(!b)return false;if(b.okLang)return !!b.okLang(lg);return lg==='zh'&&!!b.ok();}catch(e){return false;}}
 function canSpeak(){const lg=D.lang;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:vZh);}
 function stopSpeak(){try{if(window.KMSTTS)window.KMSTTS.stop();}catch(e){}try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
-function say(text){if(!D.sound||!text)return;const lg=D.lang;
+function say(text){if(!D.sound||!text)return;const lg=D.lang;duckMusic(900+String(text).length*(lg==='en'?70:260));
   try{if(bridgeOk(lg)){const b=window.KMSTTS;if(b.speakLang)b.speakLang(text,lg);else b.speak(text);return;}}catch(e){}
   if(!('speechSynthesis' in window))return;if(!vZh||!vEn)pickVoice();const v=lg==='en'?vEn:vZh;
   try{const busy=speechSynthesis.speaking||speechSynthesis.pending;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
-    if(v){u.voice=v;u.lang=v.lang;}else u.lang=lg==='en'?'en-US':'zh-TW';u.rate=lg==='en'?.95:.9;u.pitch=1.05;
+    if(v){u.voice=v;u.lang=v.lang;}else u.lang=lg==='en'?'en-US':'zh-TW';u.rate=lg==='en'?1.02:.95;u.pitch=1.2;
     /* 바로 앞 말을 끊고 곧장 말하면 아이폰에서 첫소리가 씹히거나 안 나와서 잠깐 쉬었다 말한다 */
     if(busy)setTimeout(()=>{try{speechSynthesis.speak(u);}catch(e){}},80);else speechSynthesis.speak(u);}catch(e){}}
 function sayL(zh,en){say(L(zh,en));}
@@ -1445,7 +1471,7 @@ function fallbackPic(){if(sq.wrong>=2&&sq.mode!=='pic'){sq.mode='pic';live(sq.bb
 window.kmsBack=function(){if(OV.style.display==='block'){OV.style.display='none';openLevels(SES?SES.pl:'market');return true;}
   if(cur==='kitchen'){goStall();return true;}if(['stall','hosp','park','zoo','clk','scene','shp'].includes(cur)){openLevels(SES?SES.pl:'market');return true;}
   if(cur==='levels'||cur==='book'){openMap();return true;}if(cur==='map'){goTitle();return true;}return false;};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();else if(AC&&AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}});
 fit();show('title');refreshAll();
 try{const mo=new MutationObserver(fitSoon);mo.observe(APP,{childList:true,subtree:true,characterData:true});mo.observe(OV,{childList:true,subtree:true});}catch(e){}
 addEventListener('resize',()=>setTimeout(fitSoon,120));

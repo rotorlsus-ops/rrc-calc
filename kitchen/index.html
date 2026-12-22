@@ -364,16 +364,27 @@ function setMusic(v){D.music=v;save();refreshToggles();}
 
 /* ---------- 說話 (手機內建語音：中文 zh-TW / English) ---------- */
 let vZh=null,vEn=null;
-function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices();
-  vZh=vs.find(v=>/zh[-_]TW/i.test(v.lang))||vs.find(v=>/zh[-_](HK|Hant)/i.test(v.lang))||vs.find(v=>/^(zh|cmn)/i.test(v.lang))||null;
-  vEn=vs.find(v=>/^en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null;}
+/* 목소리 고르기: 아이폰의 장난감 목소리(Bubbles, Zarvox, Grandpa…)와 광둥어는 빼고, 자연스러운 대만 국어·미국 영어 목소리를 고른다 */
+const ODDV=/albert|bad ?news|bahh|bells|boing|bubbles|cellos|deranged|good ?news|hysterical|jester|junior|organ|pipe ?organ|ralph|superstar|trinoids|whisper|wobble|zarvox|fred|kathy|eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|novelty/i;
+function scoreV(v,want){const n=v.name||'',lg=(v.lang||'').replace('_','-');let s=0;if(ODDV.test(n))return -1;
+  if(want==='zh'){if(/^zh-TW|^cmn-.*TW|Hant-TW/i.test(lg))s+=100;else if(/^zh-CN|^cmn|^zh-Hans|^zh$/i.test(lg))s+=60;else if(/^zh-(HK|MO)|yue/i.test(lg))s+=5;else return -1;
+    if(/meijia|美佳|國語|国语|taiwan|臺灣|台灣|hsiaochen|hsiaoyu|yating|hanhan|tingting|婷婷|google/i.test(n))s+=20;}
+  else{if(/^en-US/i.test(lg))s+=100;else if(/^en-(GB|AU|CA|IE|NZ)/i.test(lg))s+=70;else if(/^en/i.test(lg))s+=50;else return -1;
+    if(/samantha|ava|allison|susan|nicky|google us english|aria|jenny|zira|karen|moira|serena/i.test(n))s+=20;}
+  if(/enhanced|premium|高品質|natural|neural/i.test(n))s+=10;if(v.localService)s+=3;if(v.default)s+=2;return s;}
+function bestV(vs,want){let b=null,bs=-1;for(const v of vs){const s=scoreV(v,want);if(s>bs){bs=s;b=v;}}return bs>=0?b:null;}
+function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices()||[];if(!vs.length)return;vZh=bestV(vs,'zh');vEn=bestV(vs,'en');}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
 function bridgeOk(lg){try{const b=window.KMSTTS;if(!b)return false;if(b.okLang)return !!b.okLang(lg);return lg==='zh'&&!!b.ok();}catch(e){return false;}}
-function canSpeak(){const lg=D.lang;return bridgeOk(lg)||!!(lg==='en'?vEn:vZh);}
+function canSpeak(){const lg=D.lang;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:vZh);}
 function stopSpeak(){try{if(window.KMSTTS)window.KMSTTS.stop();}catch(e){}try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
 function say(text){if(!D.sound||!text)return;const lg=D.lang;
   try{if(bridgeOk(lg)){const b=window.KMSTTS;if(b.speakLang)b.speakLang(text,lg);else b.speak(text);return;}}catch(e){}
-  const v=lg==='en'?vEn:vZh;if(!v)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=v.lang;u.voice=v;u.rate=lg==='en'?.95:.9;u.pitch=1.25;speechSynthesis.speak(u);}catch(e){}}
+  if(!('speechSynthesis' in window))return;if(!vZh||!vEn)pickVoice();const v=lg==='en'?vEn:vZh;
+  try{const busy=speechSynthesis.speaking||speechSynthesis.pending;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
+    if(v){u.voice=v;u.lang=v.lang;}else u.lang=lg==='en'?'en-US':'zh-TW';u.rate=lg==='en'?.95:.9;u.pitch=1.05;
+    /* 바로 앞 말을 끊고 곧장 말하면 아이폰에서 첫소리가 씹히거나 안 나와서 잠깐 쉬었다 말한다 */
+    if(busy)setTimeout(()=>{try{speechSynthesis.speak(u);}catch(e){}},80);else speechSynthesis.speak(u);}catch(e){}}
 function sayL(zh,en){say(L(zh,en));}
 function sayW(key){learn(key);say(wt(key));}
 

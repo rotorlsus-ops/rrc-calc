@@ -2,7 +2,7 @@ name: kitchen-apk
 on:
   push:
     branches: [main]
-    paths: ["kitchen/**", "android-kitchen/**", ".github/workflows/kitchen-apk.yml"]
+    paths: ["android-kitchen/**"]  # 게임 화면(kitchen/)만 바뀌면 APK를 다시 만들지 않음: 설치된 앱이 인터넷으로 최신 화면을 열기 때문
   workflow_dispatch:
 permissions:
   contents: write

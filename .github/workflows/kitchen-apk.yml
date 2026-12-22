@@ -1,0 +1,46 @@
+name: kitchen-apk
+on:
+  push:
+    branches: [main]
+    paths: ["kitchen/**", "android-kitchen/**", ".github/workflows/kitchen-apk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Copy web app into the Android app
+        run: |
+          mkdir -p android-kitchen/app/src/main/assets
+          cp kitchen/index.html kitchen/manifest.webmanifest kitchen/sw.js kitchen/icon-180.png kitchen/icon-192.png kitchen/icon-512.png android-kitchen/app/src/main/assets/
+      - name: Make a signing key for this build
+        run: |
+          KS_PASS=$(openssl rand -hex 16)
+          echo "::add-mask::$KS_PASS"
+          echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          echo "KS_FILE=$RUNNER_TEMP/ks.jks" >> "$GITHUB_ENV"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ks.jks" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+            -alias kitchen -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=KMS Night Kitchen"
+      - name: Build APK
+        working-directory: android-kitchen
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+      - name: Publish release (fixed tag, not marked latest so the other app links keep working)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android-kitchen/app/build/outputs/apk/release/app-release.apk kms-kitchen.apk
+          gh release delete kitchen-app --cleanup-tag --yes || true
+          gh release create kitchen-app kms-kitchen.apk \
+            --title "KMS 夜市小廚房 v1.${{ github.run_number }}" \
+            --notes "아이 요리 놀이 안드로이드 앱 (kms-kitchen.apk)" --latest=false

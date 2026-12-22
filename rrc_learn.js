@@ -730,7 +730,7 @@ const STW=!a['no-style']&&!a.offline&&!a.test&&typeof SR!=='undefined'?(()=>{con
 // 코인 뉴스: 무료 RSS(CoinDesk·Cointelegraph·블록미디어)를 10분마다 받아, 큰 뉴스(ETF·SEC·해킹·금리 등)는 휴대폰 알림, 모든 제목은 앱용 공개 뉴스 이름(NEWS_TOPIC)으로 조용히 보냄. 판정·학습엔 안 씀. 끄려면 --no-news.
 const NEWS_TOPIC='kms-rrc-news-7f3a91c2e8';
 const NW=!a['no-news']&&!a.offline&&!a.test?(()=>{const FEEDS=[['CoinDesk','https://www.coindesk.com/arc/outboundfeeds/rss/'],['Cointelegraph','https://cointelegraph.com/rss'],['블록미디어','https://www.blockmedia.co.kr/feed']];
- const BIG=/\b(ETF|SEC|CFTC|FOMC|Fed|Powell|rate (?:cut|hike)|interest rate|CPI|hack(?:ed|er)?|exploit|stolen|liquidat\w*|ban(?:s|ned)?|bankrupt\w*|lawsuit|delist\w*|Tether|USDT depeg|Mt\.? ?Gox|Strategy|MicroStrategy|BlackRock|tariff)\b|금리|연준|파월|해킹|탈취|청산|상장폐지|파산|소송|규제|승인|ETF|관세|테더|마운트곡스/i;
+ const BIG=/\b(ETF|SEC|CFTC|FOMC|Fed|Powell|rate (?:cut|hike)|interest rate|CPI|hack(?:ed|er)?|exploit|stolen|liquidat\w*|ban(?:s|ned)?|bankrupt\w*|lawsuit|delist\w*|Tether|USDT depeg|Mt\.? ?Gox|MicroStrategy|Saylor|BlackRock|tariff)\b|금리|연준|파월|해킹|탈취|청산|상장폐지|파산|소송|(?:가상자산|암호화폐|코인|디지털자산|스테이블코인) ?(?:규제|법)|(?:가상자산|암호화폐|코인|디지털자산|스테이블코인)\S{0,6} (?:규제|법안)|ETF ?승인|ETF|관세|테더|마운트곡스/i;
  const seen=new Set((cf.newsSeen||[]).slice(-600));let at=0;
  const dec=x=>String(x||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;|&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/\s+/g,' ').trim();
  const tag=(it,t)=>{const m=it.match(new RegExp('<'+t+'[^>]*>([\\s\\S]*?)</'+t+'>','i'));return m?dec(m[1]):''};

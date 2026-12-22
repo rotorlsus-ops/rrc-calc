@@ -267,7 +267,7 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 
 .xonly{display:none}body.clean .xonly{display:inline-block}
 body.clean #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}body.clean #tabs button{min-width:0;padding-left:2px;padding-right:2px;white-space:nowrap}
-body.clean #tabs button[data-tab="a"],body.clean #tabs button[data-tab="m"],body.clean #tabs button[data-tab="c"],body.clean #tabs button[data-tab="i"],body.clean #tabs button[data-tab="l"]{display:none!important}
+body.clean #tabs button[data-tab="a"],body.clean #tabs button[data-tab="m"],body.clean #tabs button[data-tab="c"],body.clean #tabs button[data-tab="w"],body.clean #tabs button[data-tab="l"]{display:none!important}body.clean #tabs button[data-tab="v"]{order:0}body.clean #tabs button[data-tab="i"]{order:1}body.clean #tabs button[data-tab="g"]{order:2}body.clean #tabs button[data-tab="j"]{order:3}body.clean #tabs button[data-tab="x"]{order:4}
 .xgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.xgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;border-radius:12px;border:1px solid var(--hair);background:transparent;color:inherit;font-size:18px;font-weight:800}.xgrid small{font-size:12px;font-weight:500;color:var(--mut)}body.simple .xgrid .xa,body.simple .xgrid .xm,body.simple .xgrid .xl{display:none}
 body.clean header h1{font-size:20px;margin:6px 0}body.clean #src{font-size:12px;opacity:.85}body.clean #autoTxt{font-size:13px}
 body.clean .verdict{text-align:center}body.clean .verdict .vt,body.clean .verdict .qt{font-size:40px;font-weight:900;line-height:1.25;margin:4px 0 6px}body.clean .verdict>p:not(.vt):not(.qt){font-size:15px;color:var(--ink);opacity:.9}body.clean .verdict .worst{font-size:13px}body.clean .verdict details{text-align:left}
@@ -283,6 +283,7 @@ body.clean .btn,body.clean .mplanbtn[data-act="j"]{background:var(--card);color:
 
 .almt{display:none}body.clean .almt{display:inline;font-size:13px;font-weight:600;color:var(--mut);margin-left:6px}body.clean .alc>b{cursor:pointer;display:block}body.clean .alc.min>p,body.clean .alc.min>button{display:none}body.clean .alc.min{padding-top:10px;padding-bottom:10px}
 body.clean #alNote{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}body.clean #alBox .chkl{font-size:13px}
+.xgrid button.on{border:2px solid #f0b90b;color:#f0b90b}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1682,7 +1683,7 @@ function sbRender(){const box=$('sbBox');if(!box)return;if(S.mkt!=='coin'){box.i
    if(x.d&&x.nw&&(x.nw.sig||x.nw.hold)&&x.rows&&x.rows.length&&!['dt','vb'].includes(x.st)){const e=x.nw.sig?x.nw.e:x.nw.pos.e,sl=x.nw.sig?x.nw.s:x.nw.pos.s,tg=x.nw.sig?x.nw.t:x.nw.pos.t;if(e&&sl)h+=mBtns({d:x.d===1?1:0,e,s:sl,t:tg||0,tf:x.tf,src:tl,n:x.n,wr:x.wr,ev:x.PM?0:x.v})}}if(Q0.length)h+=`<p class="note">신호 없음: ${Q0.map(x=>mEsc(srNm(x.st))).join(', ')}</p>`}
   h+='</div>'}else h+='<p class="note" style="text-align:center">칸을 누르면 자세히 보여요.</p>';
  h+='<p class="note" style="text-align:center">15분마다 자동 확인 · ★이어도 위험은 1%</p>';
- box.innerHTML=h;const at=$('sbAt');if(at)at.textContent=BGP.at?'· '+tWhen(BGP.at).split(' ').slice(-2).join(' ')+' 확인':'';const tb=document.querySelector('#tabs button[data-tab="w"]');if(tb)tb.textContent=tot?`승부 ★${tot}`:'승부'}
+ box.innerHTML=h;const at=$('sbAt');if(at)at.textContent=BGP.at?'· '+tWhen(BGP.at).split(' ').slice(-2).join(' ')+' 확인':'';const tb=document.querySelector('#tabs button[data-tab="w"]');if(tb)tb.textContent=tot?`승부 ★${tot}`:'승부';const xb=document.querySelector('#tabs button[data-tab="x"]');if(xb)xb.textContent=tot?`더보기 ★${tot}`:'더보기';const xg=$('xgW');if(xg)xg.classList.toggle('on',!!tot)}
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.sbtile');if(!b)return;SB.sel=SB.sel===b.dataset.k?'none':b.dataset.k;try{sbRender()}catch(e){}});
 async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;try{await nqLoad(false)}catch(e){}try{await fdLoad()}catch(e){}SRC.busy=true;
 try{for(const st of['ob','dt','vb','sw','sr','lt','lf','sc','wk','wb','wm']){try{await srCompute(st,true)}catch(e){}try{if(!$('sbBox').closest('.tabp').hidden)sbRender()}catch(e){}await sleep(300)}}finally{SRC.busy=false}
@@ -2077,7 +2078,7 @@ $('lrnClear').addEventListener('click',()=>{if(Date.now()-LR.clr>4000){LR.clr=Da
 $('qGo').addEventListener('click',async()=>{S.quickOn=true;const g=$('qGo');g.textContent='다시 비교하기';g.disabled=true;try{if(S.mkt==='coin'&&S.live)await load(true)}finally{g.disabled=false}renderQuick()});
 // tab buttons: show one part of the page at a time
 const TABS=['v','g','c','i','l','j'];
-function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));if(document.body.classList.contains('clean')&&['a','m','c','i','l'].includes(t)){const xb=$('tabs').querySelector('button[data-tab="x"]');if(xb)xb.setAttribute('aria-pressed','true')}store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
+function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));if(document.body.classList.contains('clean')&&['a','m','c','w','l'].includes(t)){const xb=$('tabs').querySelector('button[data-tab="x"]');if(xb)xb.setAttribute('aria-pressed','true')}store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
 function goTo(t,id,blk){showTab(t);const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);const n=$('tabs');if(n.getBoundingClientRect&&n.getBoundingClientRect().top<0&&n.scrollIntoView)n.scrollIntoView({block:'start'})});
 $('lrnPick').addEventListener('click',()=>{const d=$('lrnFile').closest('details');if(d)d.open=true;$('lrnFile').click()});

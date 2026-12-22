@@ -127,7 +127,10 @@ const $=id=>document.getElementById(id);
 const stage=$('stage'),APP=$('app'),fxL=$('fx'),OV=$('ov');
 /* 畫面比例自動調整: 手機、平板(iPad、Galaxy Tab)、折疊機都會填滿螢幕，遊戲區永遠在中間 */
 let S=1,EX=0,EY=0;const BLEED=[];
-function fit(){const iw=innerWidth||360,ih=innerHeight||640;S=Math.min(iw/360,ih/640);const W=iw/S,H=ih/S;EX=(W-360)/2;EY=(H-640)/2;
+/* 아이폰·아이패드 아래 홈 막대, 카메라 구멍 자리(safe area)를 피해서 놀이 화면을 놓는다 */
+let SAFE=null;function safeIns(){try{if(!SAFE){SAFE=document.createElement('div');SAFE.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';document.body.appendChild(SAFE);}
+  const c=getComputedStyle(SAFE),n=v=>Math.min(60,parseFloat(v)||0);return {lr:Math.max(n(c.paddingLeft),n(c.paddingRight)),tb:Math.max(n(c.paddingTop),n(c.paddingBottom))};}catch(e){return {lr:0,tb:0};}}
+function fit(){const iw=innerWidth||360,ih=innerHeight||640,ins=safeIns();S=Math.min((iw-2*ins.lr)/360,(ih-2*ins.tb)/640);if(!(S>0))S=Math.min(iw/360,ih/640);const W=iw/S,H=ih/S;EX=(W-360)/2;EY=(H-640)/2;
   stage.style.width=W+'px';stage.style.height=H+'px';stage.style.transform='scale('+S+')';APP.style.left=EX+'px';APP.style.top=EY+'px';
   const bg=$('bg');bg.style.width=W+'px';bg.style.height=H+'px';const sv=bg.firstChild;if(sv&&sv.setAttribute){sv.setAttribute('width',W);sv.setAttribute('height',H);if(typeof fitBg==='function')fitBg();}
   for(const b of BLEED)applyBleed(b);}
@@ -152,6 +155,9 @@ const SAVE_KEY='kmsKitchen1';
 let D={stars:0,served:{},words:{},sound:true,music:true,ruby:'zy',lang:'zh',lv:{},best:{}};
 try{Object.assign(D,JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'))}catch(e){}
 for(const k of ['served','words','lv','best'])if(!D[k]||typeof D[k]!=='object')D[k]={};
+for(const k of ['words','lv','best','mast','rev'])if(Array.isArray(D[k]))D[k]={};
+if(typeof D.stars!=='number'||!isFinite(D.stars))D.stars=0;if(D.lang!=='en')D.lang='zh';if(!['zy','py','none'].includes(D.ruby))D.ruby='zy';
+for(const k of ['mast','rev'])if(D[k]&&typeof D[k]==='object')for(const j in D[k])if(!Array.isArray(D[k][j]))D[k][j]=[];
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(D))}catch(e){}}
 const L=(zh,en)=>D.lang==='en'?en:zh;
 
@@ -311,7 +317,10 @@ function learn(key){if(WORDS[key]&&!D.words[key]){D.words[key]=1;save();}}
 /* 換語言或注音時，畫面上的字一起換 */
 const LIVE=new Set();
 function live(el,fn){el._r=fn;el.innerHTML=fn();LIVE.add(el);return el;}
-function refreshAll(){for(const e of document.querySelectorAll('[data-w]'))e.innerHTML=rb(e.dataset.w);for(const e of [...LIVE]){if(!e.isConnected){LIVE.delete(e);continue;}e.innerHTML=e._r();}refreshToggles();}
+/* 字太長(像 Strawberry)放不下時，自動把字縮小，不會跑出框外 */
+function fitWords(){const roots=[document.querySelector('.scr.on'),OV,fxL];for(const r of roots){if(!r)continue;for(const s of r.querySelectorAll('.w')){const c=s.parentElement&&(s.parentElement.closest('.wl,.a')||s.parentElement);if(!c||!c.clientWidth)continue;if(s._fs){s.style.fontSize='';s._fs=0;}if(c.scrollWidth<=c.clientWidth+1)continue;let f=parseFloat(getComputedStyle(s).fontSize)||16,n=0;while(c.scrollWidth>c.clientWidth+1&&f>9&&n++<24){f-=1;s.style.fontSize=f+'px';s._fs=1;}}}}
+let fitQ=0;function fitSoon(){if(fitQ)return;fitQ=1;requestAnimationFrame(()=>{fitQ=0;try{fitWords();}catch(e){}});}
+function refreshAll(){for(const e of document.querySelectorAll('[data-w]'))e.innerHTML=rb(e.dataset.w);for(const e of [...LIVE]){if(!e.isConnected){LIVE.delete(e);continue;}e.innerHTML=e._r();}refreshToggles();fitSoon();}
 
 /* ---------- 聲音 (全部用程式合成) ---------- */
 let AC=null,master=null,noiseBuf=null;
@@ -431,7 +440,7 @@ function bowlSVG(fill,dots){let o='<svg viewBox="0 0 120 100"><path d="M8 44 Q60
 function iceSVG(){return '<svg viewBox="0 0 90 80"><g transform="rotate(-10 30 45)"><rect x="8" y="22" width="40" height="40" rx="8" fill="#e3f7ff" stroke="#8fd4ff" stroke-width="3"/><rect x="15" y="29" width="12" height="8" rx="3" fill="#fff"/></g><g transform="rotate(12 62 40)"><rect x="44" y="16" width="36" height="36" rx="8" fill="#d2f0ff" stroke="#8fd4ff" stroke-width="3"/><rect x="50" y="22" width="10" height="7" rx="3" fill="#fff"/></g></svg>';}
 function strawSVG(){return '<svg viewBox="0 0 180 30"><rect x="4" y="6" width="172" height="18" rx="9" fill="#ff4f7b" stroke="#c22a55" stroke-width="2"/><rect x="10" y="10" width="160" height="4" rx="2" fill="#ffa3bd"/></svg>';}
 function machineSVG(){return '<svg viewBox="0 0 150 58"><rect x="4" y="0" width="142" height="44" rx="12" fill="#d63c4b" stroke="#7a1824" stroke-width="3"/><rect x="30" y="40" width="90" height="16" rx="4" fill="#5a1220"/><circle cx="22" cy="22" r="7" fill="#ffd84a"/><circle cx="128" cy="22" r="7" fill="#7fe36b"/><rect x="40" y="12" width="70" height="20" rx="6" fill="#7a1824"/><path d="M50 22 h50" stroke="#ffd84a" stroke-width="4" stroke-dasharray="4 6"/></svg>';}
-function redBtnSVG(){return '<svg viewBox="0 0 110 110"><circle cx="55" cy="62" r="46" fill="#5a1220"/><circle cx="55" cy="52" r="42" fill="#ff3b4e" stroke="#ffd2d7" stroke-width="3"/><ellipse cx="42" cy="36" rx="14" ry="8" fill="#fff" opacity=".45"/><text x="55" y="62" font-size="26" font-weight="900" text-anchor="middle" fill="#fff">按我</text></svg>';}
+function redBtnSVG(){return '<svg viewBox="0 0 110 110"><circle cx="55" cy="62" r="46" fill="#5a1220"/><circle cx="55" cy="52" r="42" fill="#ff3b4e" stroke="#ffd2d7" stroke-width="3"/><ellipse cx="42" cy="36" rx="14" ry="8" fill="#fff" opacity=".45"/><text x="55" y="62" font-size="'+L(26,22)+'" font-weight="900" text-anchor="middle" fill="#fff">'+L('按我','PUSH')+'</text></svg>';}
 const BLOB='M30 72 C24 36 70 20 100 28 C134 18 178 36 172 74 C180 110 140 130 100 122 C60 132 22 112 30 72Z';
 const CRUMB=[];(function(){let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;for(let i=0;i<42;i++)CRUMB.push([42+r()*116,40+r()*72,1.6+r()*2.6]);})();
 function chickenBody(s){const p=s.pound||0,w=.62+.076*p,h=1-.035*p;let col='#f7b3a6';if(s.coat)col=lerpC('f7b3a6','f2e0b0',s.coat);if(s.fry)col=lerpC('f2e0b0','dd8b2a',s.fry);
@@ -441,7 +450,7 @@ function chickenBody(s){const p=s.pound||0,w=.62+.076*p,h=1-.035*p;let col='#f7b
  o+='</g>';for(const d of (s.dots||[]))o+='<circle cx="'+d[0]+'" cy="'+d[1]+'" r="2.8" fill="'+d[2]+'"/>';return o;}
 function chickenSVG(s){return '<svg viewBox="0 0 200 150">'+chickenBody(s)+'</svg>';}
 function bagSVG(s,empty){let o='<svg viewBox="0 0 160 210">';if(!empty)o+='<g transform="translate(4 -6) scale(.76) rotate(-8 100 75)">'+chickenBody(s)+'</g>';
- o+='<path d="M16 76 L144 76 L134 206 L26 206 Z" fill="#d9a066" stroke="#a8723e" stroke-width="3"/><rect x="14" y="72" width="132" height="18" rx="4" fill="#c48a50"/><path d="M30 92 L38 200 M130 92 L122 200" stroke="#c48a50" stroke-width="3"/><circle cx="80" cy="146" r="32" fill="#e8483f" stroke="#ffd84a" stroke-width="4"/><text x="80" y="156" font-size="26" font-weight="900" text-anchor="middle" fill="#fff">雞排</text></svg>';return o;}
+ o+='<path d="M16 76 L144 76 L134 206 L26 206 Z" fill="#d9a066" stroke="#a8723e" stroke-width="3"/><rect x="14" y="72" width="132" height="18" rx="4" fill="#c48a50"/><path d="M30 92 L38 200 M130 92 L122 200" stroke="#c48a50" stroke-width="3"/><circle cx="80" cy="146" r="32" fill="#e8483f" stroke="#ffd84a" stroke-width="4"/><text x="80" y="156" font-size="'+L(26,19)+'" font-weight="900" text-anchor="middle" fill="#fff">'+L('雞排','CHICKEN')+'</text></svg>';return o;}
 function dumplingG(face){let o='<path d="M42 128 C30 92 66 52 100 40 C134 52 170 92 158 128 C130 142 70 142 42 128Z" fill="#fff0cf" stroke="#e1bd7f" stroke-width="4"/>';
  for(const t of [50,68,84,116,132,150])o+='<path d="M100 46 Q'+(100+(t-100)*.45)+' 70 '+t+' 104" fill="none" stroke="#e1bd7f" stroke-width="3.5" stroke-linecap="round"/>';
  o+='<circle cx="100" cy="42" r="8" fill="#fff0cf" stroke="#e1bd7f" stroke-width="3.5"/>';
@@ -464,15 +473,12 @@ function steamerSVG(s){let o='<svg viewBox="0 0 220 170"><path d="M12 60 L208 60
 function lidSVG(){return '<svg viewBox="0 0 220 90"><path d="M8 80 Q110 -14 212 80 Q110 104 8 80Z" fill="#e8bb70" stroke="#a8732e" stroke-width="4"/><path d="M40 60 Q110 16 180 60" fill="none" stroke="#c99545" stroke-width="4"/><ellipse cx="110" cy="32" rx="18" ry="9" fill="#c99545" stroke="#a8732e" stroke-width="3"/></svg>';}
 function fryerSVG(){let o='<svg viewBox="0 0 260 170"><rect x="0" y="56" width="22" height="14" rx="6" fill="#2c3140"/><rect x="238" y="56" width="22" height="14" rx="6" fill="#2c3140"/><path d="M14 42 L246 42 L232 164 L28 164 Z" fill="#4a5163" stroke="#2c3140" stroke-width="5"/><ellipse cx="130" cy="44" rx="116" ry="24" fill="#f2b233" stroke="#2c3140" stroke-width="5"/>';
  for(let i=0;i<14;i++)o+='<circle class="bub" style="animation-delay:'+(i*.13).toFixed(2)+'s" cx="'+(40+((i*37)%180))+'" cy="'+(36+((i*13)%18))+'" r="'+(3+(i%3)*2)+'" fill="#ffe08a"/>';return o+'</svg>';}
-function fryerFrontSVG(){return '<svg viewBox="0 0 260 170"><path d="M14 44 Q130 80 246 44 L232 164 L28 164 Z" fill="#4a5163" stroke="#2c3140" stroke-width="5"/><text x="130" y="128" font-size="26" font-weight="900" text-anchor="middle" fill="#ffd84a">油鍋</text></svg>';}
-function shakerSVG(col,txt){return '<svg viewBox="0 0 80 120"><rect x="14" y="30" width="52" height="84" rx="14" fill="'+col+'" stroke="#3a1d0c" stroke-width="3"/><path d="M18 30 Q40 2 62 30 Z" fill="#c9ced8" stroke="#6b7080" stroke-width="3"/><circle cx="32" cy="20" r="2.5" fill="#444"/><circle cx="40" cy="15" r="2.5" fill="#444"/><circle cx="48" cy="20" r="2.5" fill="#444"/><text x="40" y="80" font-size="22" font-weight="900" text-anchor="middle" fill="#fff">'+txt+'</text></svg>';}
+function fryerFrontSVG(){return '<svg viewBox="0 0 260 170"><path d="M14 44 Q130 80 246 44 L232 164 L28 164 Z" fill="#4a5163" stroke="#2c3140" stroke-width="5"/><text x="130" y="128" font-size="26" font-weight="900" text-anchor="middle" fill="#ffd84a">'+L('油鍋','FRYER')+'</text></svg>';}
+function shakerSVG(col,txt){return '<svg viewBox="0 0 80 120"><rect x="14" y="30" width="52" height="84" rx="14" fill="'+col+'" stroke="#3a1d0c" stroke-width="3"/><path d="M18 30 Q40 2 62 30 Z" fill="#c9ced8" stroke="#6b7080" stroke-width="3"/><circle cx="32" cy="20" r="2.5" fill="#444"/><circle cx="40" cy="15" r="2.5" fill="#444"/><circle cx="48" cy="20" r="2.5" fill="#444"/><text x="40" y="80" font-size="'+(/[a-z]/i.test(txt)?13:22)+'" font-weight="900" text-anchor="middle" fill="#fff">'+txt+'</text></svg>';}
 function malletSVG(){return '<svg viewBox="0 0 100 100"><rect x="44" y="30" width="14" height="70" rx="6" fill="#a8723e" transform="rotate(-35 51 65)"/><rect x="8" y="8" width="62" height="34" rx="8" fill="#c9ced8" stroke="#6b7080" stroke-width="3" transform="rotate(-35 39 25)"/></svg>';}
 function pinSVG(){return '<svg viewBox="0 0 180 36"><rect x="0" y="12" width="26" height="12" rx="6" fill="#a8723e"/><rect x="154" y="12" width="26" height="12" rx="6" fill="#a8723e"/><rect x="22" y="2" width="136" height="32" rx="14" fill="#e0aa6c" stroke="#a8723e" stroke-width="3"/><rect x="32" y="8" width="110" height="5" rx="3" fill="#fff" opacity=".35"/></svg>';}
 function raysSVG(){let o='<svg viewBox="-100 -100 200 200">';for(let i=0;i<12;i++)o+='<path d="M0 0 L'+(Math.cos(i*Math.PI/6-.13)*100)+' '+(Math.sin(i*Math.PI/6-.13)*100)+' L'+(Math.cos(i*Math.PI/6+.13)*100)+' '+(Math.sin(i*Math.PI/6+.13)*100)+'Z" fill="#ffd84a" opacity="'+(i%2?.18:.32)+'"/>';return o+'</svg>';}
 function speakerSVG(){return '<svg viewBox="0 0 100 80"><path d="M10 28 h18 l24 -20 v64 l-24 -20 h-18z" fill="#ff7a3d" stroke="#8a3b00" stroke-width="3" stroke-linejoin="round"/><path d="M62 26 Q72 40 62 54 M72 16 Q88 40 72 64" fill="none" stroke="#ff7a3d" stroke-width="6" stroke-linecap="round"/></svg>';}
-function dishSVG(kind,s){if(kind==='tea')return cupSVG(s||{flavor:'milk',pearls:3,tea:1,ice:2,seal:1,straw:1});
- if(kind==='chicken')return bagSVG(s||{pound:5,coat:1,fry:1,dots:[[80,60,'#5a3416'],[110,70,'#5a3416'],[95,50,'#e0261b'],[120,55,'#5a3416'],[70,75,'#e0261b']]});
- return steamerSVG(s||{inside:4});}
 
 
 /* ---------- 新圖案 ---------- */
@@ -561,7 +567,7 @@ function iceBowlSVG(s){let o='<svg viewBox="0 0 200 180">';const sn=s.snow||0;
  o+='<path d="M28 112 Q100 196 172 112Z" fill="#ff7a9a" stroke="#c94a6b" stroke-width="4"/><ellipse cx="100" cy="112" rx="72" ry="12" fill="#ff9fb6" stroke="#c94a6b" stroke-width="4"/><path d="M60 140 Q100 160 140 140" fill="none" stroke="#ffe27a" stroke-width="5"/>';
  return o+'</svg>';}
 function iceMachineSVG(){return SV('0 0 140 120','<rect x="20" y="8" width="100" height="70" rx="14" fill="#5ad1ff" stroke="#2a7fb0" stroke-width="4"/><rect x="40" y="22" width="60" height="30" rx="6" fill="#dff6ff"/><rect x="54" y="78" width="32" height="18" fill="#2a7fb0"/><path d="M120 30 L136 30 L136 60" fill="none" stroke="#2a7fb0" stroke-width="7" stroke-linecap="round"/><circle cx="136" cy="62" r="8" fill="#ff5d73"/><text x="70" y="44" font-size="18" font-weight="900" text-anchor="middle" fill="#2a7fb0">❄</text>');}
-function milkSVG(){return SV('0 0 80 120','<rect x="18" y="26" width="44" height="88" rx="12" fill="#fff3c4" stroke="#d1a94a" stroke-width="3"/><path d="M30 26 L36 6 L44 6 L50 26Z" fill="#d1a94a"/><rect x="18" y="56" width="44" height="28" fill="#5ad1ff"/><text x="40" y="76" font-size="16" font-weight="900" text-anchor="middle" fill="#fff">煉乳</text>');}
+function milkSVG(){return SV('0 0 80 120','<rect x="18" y="26" width="44" height="88" rx="12" fill="#fff3c4" stroke="#d1a94a" stroke-width="3"/><path d="M30 26 L36 6 L44 6 L50 26Z" fill="#d1a94a"/><rect x="18" y="56" width="44" height="28" fill="#5ad1ff"/><text x="40" y="76" font-size="'+L(16,13)+'" font-weight="900" text-anchor="middle" fill="#fff">'+L('煉乳','MILK')+'</text>');}
 function scoopSVG(){return SV('0 0 120 90','<rect x="56" y="40" width="60" height="12" rx="6" fill="#c9ced8" stroke="#6b7080" stroke-width="2"/><path d="M14 46 Q34 80 58 46Z" fill="#c9ced8" stroke="#6b7080" stroke-width="2"/><circle cx="36" cy="36" r="22" fill="#ffd56b" stroke="#e8a830" stroke-width="3"/>');}
 function grillSVG(){let o='<svg viewBox="0 0 260 120"><rect x="10" y="60" width="240" height="56" rx="10" fill="#4a5163" stroke="#2c3140" stroke-width="4"/><rect x="20" y="40" width="220" height="24" rx="4" fill="#ff7a2a"/>';for(let x=24;x<240;x+=16)o+='<rect x="'+x+'" y="34" width="6" height="34" fill="#2c3140"/>';for(let i=0;i<8;i++)o+='<circle class="bub" style="animation-delay:'+(i*.2)+'s" cx="'+(40+i*26)+'" cy="52" r="3" fill="#ffd84a"/>';return o+'</svg>';}
 function sausageSVG(s){const c=lerpC('ff8f8f','b8402a',s.cook||0);let o='<svg viewBox="0 0 220 100">';
@@ -579,14 +585,14 @@ function tanghuluSVG(s){let o='<svg viewBox="0 0 100 240"><rect x="46" y="20" wi
  for(let i=0;i<(s.fruit||0);i++){const y=50+i*42;o+=fruitG(s.ftype||'berry',50,y,22);}
  if(s.glaze)for(let i=0;i<(s.fruit||0);i++){const y=50+i*42;o+='<ellipse cx="50" cy="'+y+'" rx="25" ry="24" fill="#ffd56b" opacity="'+(.35*s.glaze)+'"/><ellipse cx="40" cy="'+(y-10)+'" rx="6" ry="4" fill="#fff" opacity="'+(.8*s.glaze)+'"/>';}
  return o+'</svg>';}
-function potSVG(){let o='<svg viewBox="0 0 200 120"><path d="M20 30 L180 30 L168 112 L32 112Z" fill="#b8763c" stroke="#7a4a24" stroke-width="4"/><ellipse cx="100" cy="32" rx="80" ry="16" fill="#e8a830" stroke="#7a4a24" stroke-width="4"/>';for(let i=0;i<6;i++)o+='<circle class="bub" style="animation-delay:'+(i*.25)+'s" cx="'+(50+i*20)+'" cy="30" r="4" fill="#ffd56b"/>';return o+'<text x="100" y="86" font-size="24" font-weight="900" text-anchor="middle" fill="#ffe27a">糖</text></svg>';}
+function potSVG(){let o='<svg viewBox="0 0 200 120"><path d="M20 30 L180 30 L168 112 L32 112Z" fill="#b8763c" stroke="#7a4a24" stroke-width="4"/><ellipse cx="100" cy="32" rx="80" ry="16" fill="#e8a830" stroke="#7a4a24" stroke-width="4"/>';for(let i=0;i<6;i++)o+='<circle class="bub" style="animation-delay:'+(i*.25)+'s" cx="'+(50+i*20)+'" cy="30" r="4" fill="#ffd56b"/>';return o+'<text x="100" y="86" font-size="'+L(24,18)+'" font-weight="900" text-anchor="middle" fill="#ffe27a">'+L('糖','SUGAR')+'</text></svg>';}
 function pancakeSVG(s){let o='<svg viewBox="0 0 200 160">';const ck=s.cook||0;const col=lerpC('fff0cf','e5a640',ck);
  if(s.placed){const r=26+54*(s.flat||0);o+='<ellipse cx="100" cy="82" rx="'+r+'" ry="'+(r*.72)+'" fill="'+col+'" stroke="#c99545" stroke-width="4"/>';
   if((s.flat||0)>.2)for(let i=1;i<4;i++)o+='<ellipse cx="100" cy="82" rx="'+(r*i/4)+'" ry="'+(r*.72*i/4)+'" fill="none" stroke="#d8ae6a" stroke-width="3" stroke-dasharray="10 8" opacity="'+(s.flat||0)+'"/>';
   if(s.egg)o+='<ellipse cx="100" cy="82" rx="'+(r*.75)+'" ry="'+(r*.5)+'" fill="#fff6e0" opacity=".85"/><circle cx="100" cy="80" r="15" fill="#ffc93c"/>';
   for(let i=0;i<(s.scal||0)*6;i++){const a=i*2.3,rr=10+(i*13)%40;o+='<rect x="'+(100+Math.cos(a)*rr-4)+'" y="'+(82+Math.sin(a)*rr*.7-3)+'" width="8" height="6" rx="2" fill="#5fbf4a"/>';}}
  return o+'</svg>';}
-function pancakeDishSVG(s){return SV('0 0 160 210','<g transform="translate(-12 -12) scale(.92)">'+pancakeSVG(s).replace(/<\/?svg[^>]*>/g,'')+'</g><path d="M14 100 L146 100 L132 206 L28 206 Z" fill="#7fd36b" stroke="#3f9a37" stroke-width="3"/><rect x="12" y="96" width="136" height="16" rx="4" fill="#5fbf4a"/><circle cx="80" cy="156" r="30" fill="#ffd84a" stroke="#c45f00" stroke-width="4"/><text x="80" y="165" font-size="24" font-weight="900" text-anchor="middle" fill="#8a3b00">餅</text>');}
+function pancakeDishSVG(s){return SV('0 0 160 210','<g transform="translate(-12 -12) scale(.92)">'+pancakeSVG(s).replace(/<\/?svg[^>]*>/g,'')+'</g><path d="M14 100 L146 100 L132 206 L28 206 Z" fill="#7fd36b" stroke="#3f9a37" stroke-width="3"/><rect x="12" y="96" width="136" height="16" rx="4" fill="#5fbf4a"/><circle cx="80" cy="156" r="30" fill="#ffd84a" stroke="#c45f00" stroke-width="4"/><text x="80" y="165" font-size="'+L(24,16)+'" font-weight="900" text-anchor="middle" fill="#8a3b00">'+L('餅','PANCAKE')+'</text>');}
 function griddleSVG(){return SV('0 0 260 150','<rect x="6" y="20" width="248" height="120" rx="18" fill="#3a3f4e" stroke="#22262f" stroke-width="5"/><rect x="20" y="32" width="220" height="96" rx="10" fill="#5a6070"/><path d="M40 50 L220 50" stroke="#727a8c" stroke-width="4" opacity=".6"/>');}
 function eggSVG(){return SV('0 0 80 90','<ellipse cx="40" cy="48" rx="28" ry="36" fill="#fff6e8" stroke="#d9c49a" stroke-width="3"/><ellipse cx="30" cy="34" rx="7" ry="10" fill="#fff" opacity=".8"/>');}
 function doughBallSVG(){return SV('0 0 100 80','<ellipse cx="50" cy="50" rx="40" ry="26" fill="#fff0cf" stroke="#e1bd7f" stroke-width="4"/><ellipse cx="38" cy="40" rx="12" ry="6" fill="#fff" opacity=".6"/>');}
@@ -941,7 +947,7 @@ function dishSVG(kind,s){
  return '';}
 const ST=$('stall');
 const stDots=topBar(ST,()=>openLevels('market'));
-box(ST,60,62,240,42,'<div style="font-size:22px;font-weight:900;color:#ffe27a;text-align:center;line-height:36px">KMS 夜市小吃</div>').style.cssText+=';background:#7a1f2b;border:3px solid #ffd84a;border-radius:12px';
+live(box(ST,60,62,240,42,''),()=>'<div style="font-size:22px;font-weight:900;color:#ffe27a;text-align:center;line-height:36px">'+L('KMS 夜市小吃','KMS Night Market')+'</div>').style.cssText+=';background:#7a1f2b;border:3px solid #ffd84a;border-radius:12px';
 (function(){let o='<svg viewBox="0 0 360 62">';for(let i=0;i<12;i++)o+='<rect x="'+i*30+'" y="0" width="30" height="44" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/><circle cx="'+(i*30+15)+'" cy="44" r="15" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/>';bleed(box(ST,0,108,360,62,o+'</svg>'),'');})();
 const custEl=box(ST,95,190,170,187,'');
 const bubble=box(ST,222,150,132,130,'','bubble');
@@ -954,7 +960,7 @@ tap(greetB,()=>{if(cust&&cust.st==='greet')doGreet();});
 const serveTxt=box(ST,20,500,320,80,'','panel');Object.assign(serveTxt.style,{display:'none',fontSize:'26px',fontWeight:'900',color:'#fff6c8',alignItems:'center',justifyContent:'center'});
 const dishWrap=box(ST,10,488,340,146,'');let dishBtns={};
 function buildDishBtns(){dishWrap.innerHTML='';dishBtns={};const m=SES.lv===1?['tea','chicken','xlb']:ALLFOOD;const n=m.length;const cols=n<=3?n:(n<=6?3:4),rows=Math.ceil(n/cols);const w=(340-(cols-1)*6)/cols,h=(146-(rows-1)*6)/rows;
-  m.forEach((k,i)=>{const b=box(dishWrap,(i%cols)*(w+6),Math.floor(i/cols)*(h+6),w,h,'<div class="ic">'+dishSVG(k)+'</div><div class="wl">'+wl(k)+'</div>','choice');if(rows>1)b.querySelector('.wl').style.fontSize='14px';dishBtns[k]=b;tap(b,()=>chooseDish(k));});}
+  m.forEach((k,i)=>{const b=box(dishWrap,(i%cols)*(w+6),Math.floor(i/cols)*(h+6),w,h,'<div class="ic">'+dishSVG(k)+'</div><div class="wl">'+wl(k)+'</div>','choice');if(rows>1)b.querySelector('.wl').style.fontSize='14px';dishBtns[k]=b;live(b.querySelector('.ic'),()=>dishSVG(k));tap(b,()=>chooseDish(k));});}
 let cust=null,ready=null,busy=false;
 function goStall(){show('stall');drawRoundDots(stDots);
   if(ready){showReady();return;}
@@ -1035,7 +1041,7 @@ const CUP=[115,168,130,227];
 const RECIPES={
  tea:[
   {t:()=>ks.order?L('客人要：','The customer wants: ')+rb(ks.order):L('選一個口味','Pick a flavor'),s:()=>ks.order?L('客人要'+WORDS[ks.order][0],'The customer wants '+WORDS[ks.order][3]):L('選一個口味','Pick a flavor'),run(A){const cup=prod(...CUP,()=>cupSVG(ks));
-    ['milk','green','mango','berry'].forEach((k,i)=>{const b=tmp(8+i*87,490,82,140,'<div class="ic" style="height:94px">'+cupSVG({flavor:k,tea:1,pearls:1})+'</div><div class="wl" style="font-size:17px">'+wl(k)+'</div>','panel');
+    ['milk','green','mango','berry'].forEach((k,i)=>{const b=tmp(8+i*87,490,82,140,'<div class="ic" style="height:94px">'+cupSVG({flavor:k,tea:1,pearls:1})+'</div><div class="wl" style="font-size:'+L(17,13)+'px">'+wl(k)+'</div>','panel');
       tap(b,()=>{if(!A.alive())return;if(ks.order&&k!==ks.order){wrongPick(b);return;}ks.flavor=k;cup.render();bounce(cup);bounce(b);popWord(k,180,150);A.next();});});
     setHint(()=>handTap(K.querySelector('.panel')));}},
   {t:()=>L('放進 ','Add ')+rb('pearl'),s:()=>L('放進珍珠','Add tapioca pearls'),run(A){const cup=prod(...CUP,()=>cupSVG(ks));ks.pearls=ks.pearls||0;
@@ -1073,7 +1079,7 @@ const RECIPES={
           ch.addEventListener('pointerdown',()=>{if(!A.alive())return;ch.classList.remove('pulse');ch.style.top='140px';sfx.pop(1.2);A.next();});setHint(()=>handTap(ch));return;}
         requestAnimationFrame(loop);};requestAnimationFrame(loop);setHint(null);return 'stay';}});setHint(()=>handDrag(ch,fr));}},
   {t:()=>ks.order?L('撒上 ','Sprinkle ')+rb(ks.order):L('撒上 ','Sprinkle ')+rb('pepper')+L(' 或 ',' or ')+rb('chili'),s:()=>ks.order?L('客人要'+WORDS[ks.order][0],'The customer wants '+WORDS[ks.order][3]):L('撒上胡椒或辣椒','Sprinkle pepper or chili'),run(A){const ch=prod(70,170,220,165,()=>chickenSVG(ks));ks.dots=[];setCount(0,5);
-    const sh=[[60,'#8c5a2b','胡椒','#4a2a10','pepper'],[200,'#d8342c','辣椒','#ff2a1a','chili']].map(([x,col,txt,dc,w])=>{const e=item(x,486,100,148,'<div style="width:100%;height:100%" class="tilt">'+shakerSVG(col,txt)+'</div>',w);e.dot=dc;e.w=w;return e;});
+    const sh=[[60,'#8c5a2b',L('胡椒','PEPPER'),'#4a2a10','pepper'],[200,'#d8342c',L('辣椒','CHILI'),'#ff2a1a','chili']].map(([x,col,txt,dc,w])=>{const e=item(x,486,100,148,'<div style="width:100%;height:100%" class="tilt">'+shakerSVG(col,txt)+'</div>',w);e.dot=dc;e.w=w;return e;});
     let act=null,lastT=0;
     sh.forEach(e=>drag(e,{word:e.w,targets:[ch],hy:.35,onOver:h=>{if(h&&ks.order&&e.w!==ks.order){act=null;wrongPick(e);return;}act=h?e:null;e.querySelector('.tilt').classList.toggle('wig',!!h);}}));
     const loop=t=>{if(!A.alive())return;if(act&&t-lastT>90){lastT=t;sfx.shake();const sx=rnd(52,148),sy=rnd(42,108);ks.dots.push([sx,sy,act.dot]);ch.render();
@@ -1290,7 +1296,7 @@ function openZoo(){show('zoo');drawRoundDots(zDots);zPlay.innerHTML='';
   const hk=curQ();const hungry=ZOOANI.find(x=>x.k===hk);const three=shuffle([hungry].concat(shuffle(ZOOANI.filter(x=>x!==hungry)).slice(0,2)));const mode=lvMode();zr={three,hungry,mode,st:'ask',wrong:0,els:{}};
   three.forEach((a,i)=>{const x=6+i*118;const pen=box(zPlay,x,150,112,250,'');pen.style.cssText+=';background:#6fbf5a;border-radius:16px;border:4px solid #3f9a37';
     const an=box(pen,0,60,104,114,animalSVG(a,a===hungry?'sad':'happy'),'bob');an.style.animationDelay=(i*.3)+'s';an.dataset.k=a.k;zr.els[a.k]=an;
-    box(pen,0,150,104,56,fenceSVG());box(pen,0,206,104,36,'<div class="wl" style="font-size:16px">'+wl(a.k)+'</div>');});
+    box(pen,0,150,104,56,fenceSVG());box(pen,4,206,96,36,'<div class="wl" style="font-size:16px;height:auto;background:#2a1c5c;border:2px solid #ffd84a;border-radius:12px;padding:1px 2px 3px">'+wl(a.k)+'</div>');});
   const foods=shuffle([hungry.food].concat(shuffle(ZOOANI.filter(a=>!three.includes(a)||a!==hungry).map(a=>a.food).filter(f=>f!==hungry.food)).slice(0,3)));
   foods.forEach((f,i)=>{const e=box(zPlay,8+i*88,418,82,140,'<div class="ic">'+foodSVG(f)+'</div><div class="wl" style="font-size:15px">'+wl(f)+'</div>');
     drag(e,{word:f,targets:Object.values(zr.els),onDrop:h=>{feed(f,h,e);return false;}});if(f===hungry.food&&mode==='pic')setHint(()=>handDrag(e,zr.els[hungry.k]));});
@@ -1411,7 +1417,7 @@ function openShapes(){show('shp');drawRoundDots(sDots);sPlay.innerHTML='';const 
   const ask=()=>{if(sq.mode==='pic')return '<div class="fill" style="width:56px;height:56px">'+blockSVG(k,col)+'</div><div class="bt">'+rb(k)+'</div>';
     if(sq.mode==='word')return '<div style="font-size:17px">'+rb(col)+'</div><div style="font-size:19px">'+rb(k)+'</div>';return askHTML('listen');};
   live(bb,ask);bb.style.display='flex';tap(bb,()=>speakShape());
-  const ins=box(sPlay,10,4,186,110,'','instr');ins.style.position='absolute';ins.style.fontSize='19px';live(ins,()=>L('把積木','Put the block ')+rb('putin'));
+  const ins=box(sPlay,10,4,186,110,'','instr');ins.style.position='absolute';ins.style.fontSize='19px';live(ins,()=>D.lang==='en'?'<span class="w en">Put the block in its hole</span>':'把積木'+rb('putin'));
   later(500,speakShape);if(sq.mode==='pic')setHint(()=>handDrag(sq.el,sq.holes[k]));}
 function speakShape(){learn(sq.k);learn(sq.col);learn('putin');if(SES.lv===1)sayL('把'+WORDS[sq.k][0]+'放進去','Put the '+WORDS[sq.k][3]+' in');else sayL('把'+WORDS[sq.col][0]+'的'+WORDS[sq.k][0]+'放進去','Put the '+WORDS[sq.col][3]+' '+WORDS[sq.k][3]+' in');}
 function dropBlock(e,h){if(!sq||sq.st!=='ask')return false;const k2=e.dataset.k,c2=e.dataset.c;
@@ -1430,8 +1436,8 @@ window.kmsBack=function(){if(OV.style.display==='block'){OV.style.display='none'
   if(cur==='levels'||cur==='book'){openMap();return true;}if(cur==='map'){goTitle();return true;}return false;};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();});
 fit();show('title');refreshAll();
+try{const mo=new MutationObserver(fitSoon);mo.observe(APP,{childList:true,subtree:true,characterData:true});mo.observe(OV,{childList:true,subtree:true});}catch(e){}
+addEventListener('resize',()=>setTimeout(fitSoon,120));
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 
-</script>
-</body>
-</html>
+</script></body></html>

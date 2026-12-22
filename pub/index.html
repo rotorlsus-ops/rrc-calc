@@ -1639,16 +1639,16 @@ function nqRender(){const box=$('nqBox');if(!box)return;if(NQ.err==='nokey'){box
  h+=`<p class="note">나스닥은 QQQ(나스닥100 ETF) 시세로 봐요. Twelve Data 무료 시세라 몇 분 늦을 수 있고, 주말·휴장엔 마지막 값이에요. 참고용이라 롱·숏 판정과 학습에는 안 써요.</p>`;box.innerHTML=h}
 // 승부 칸: 시간봉별로 ★ 자리만 모아 보여 줌 (매매법 11가지 + 지금 보는 봉의 판정). 표시만, 판정·학습엔 영향 없음. ★ 기준은 매매법 칸과 같음.
 const SB_TF=[['5m','5분봉'],['15m','15분봉'],['30m','30분봉'],['1h','1시간봉'],['4h','4시간봉'],['1d','1일봉'],['1w','주봉']],SB_ST=['sc','ob','dt','vb','sw','sr','lt','lf','wk','wb','wm'];
-function sbItem(st){const R0=SRC.res[S.sym+'|'+st];if(!R0||!R0.r)return{st,wait:true};const E=SR[st],PM=!!(E.pct||E.eq),nw=R0.r.now||{},TT=R0.r.trades,sA=srStats(TT,PM),sT=srStats(TT.filter(x=>x.tr),PM),pos=q=>PM?q.tot>0:q.avg>0,star=!!(nw.sig&&nw.tr&&sA.n>=30&&pos(sA)&&sT.n>=30&&pos(sT));
+function sbItem(st){const R0=SRC.res[S.sym+'|'+st];if(!R0||!R0.r)return{st,wait:true,tf:SR[st].tf,d:0,star:false,rows:[]};const E=SR[st],PM=!!(E.pct||E.eq),nw=R0.r.now||{},TT=R0.r.trades,sA=srStats(TT,PM),sT=srStats(TT.filter(x=>x.tr),PM),pos=q=>PM?q.tot>0:q.avg>0,star=!!(nw.sig&&nw.tr&&sA.n>=30&&pos(sA)&&sT.n>=30&&pos(sT));
  let st2='신호 없음',d=0,rows=[];if(E.eq){const ex=Math.round((nw.exp||0)*100);st2=ex>0?`보유 비중 ${ex}%`:'현금';d=ex>0?1:0}
  else if(nw.sig){d=nw.sig;st2=(d===1?'롱':'숏')+' 신호';if(st==='dt')rows=[['진입',tWhen(nw.at)],['정리',tWhen(nw.until)],['손절·목표','없음 (시간)']];else if(st==='vb')rows=[['매수가',fmt(nw.e)],['정리',tWhen(nw.until)+' 시가'],['손절·목표','없음 (하루)']];else rows=[['진입',fmt(nw.e)],['손절',nw.s!=null?fmt(nw.s):'없음'],['목표',nw.t!=null?fmt(nw.t):'손절선 따라 올림']]}
  else if(nw.hold&&nw.pos){d=nw.pos.d;st2=(d===1?'롱':'숏')+' 보유 중 (모의)';rows=[['진입',fmt(nw.pos.e)],['손절',nw.pos.s!=null?fmt(nw.pos.s):'없음'],['목표',nw.pos.t!=null?fmt(nw.pos.t):'손절선 따라 올림']]}
  return{st,star,d,st2,rows,nw,n:sA.n,wr:sA.wr,v:sA.n?(PM?sA.tot:sA.avg):null,PM,tf:E.tf,spot:!!E.spot||['lt','lf','wk','wb','wm','sr'].includes(st)}}
-function sbRender(){const box=$('sbBox');if(!box)return;if(S.mkt!=='coin'){box.innerHTML='<p class="note">승부 칸은 코인 화면에서 보여요.</p>';return}
+function sbRender(){const box=$('sbBox');if(!box)return;if(S.mkt!=='coin'){box.innerHTML='<p class="note">승부 칸은 코인 화면에서 보여요.</p>';return}if(!BGP.on&&!SB_ST.some(st=>SRC.res[S.sym+'|'+st])&&Date.now()-(BGP.kick||0)>60000){BGP.kick=Date.now();setTimeout(()=>{try{bgPrefetch()}catch(e){}},300)}
  const IT=SB_ST.filter(st=>SR[st]).map(sbItem),U=(S.sym||'').replace(/USDT$/,''),nStar=IT.filter(x=>x.star).length;
  const jd=S.verdict&&S.star&&S.verdict.kind==='win'&&S.verdict.side===S.star?S.star:null,tot=nStar+(jd?1:0);
- let h=`<div class="sbhead ${tot?'on':''}"><b>지금 ★ 자리</b><span>${tot?tot+'곳 있음':'없음'}</span></div>`;
- if(!tot)h+=`<p class="note">${U} ★ 자리가 지금은 없어요. 쉬는 것도 방법이에요. 생기면 여기에 노랗게 떠요.</p>`;
+ const wt=!tot&&IT.some(x=>x.wait);let h=`<div class="sbhead ${tot?'on':''}"><b>지금 ★ 자리</b><span>${tot?tot+'곳 있음':wt?'계산 중':'없음'}</span></div>`;
+ if(wt)h+=`<p class="note">매매법을 계산하는 중이에요. 1분쯤 걸려요.</p>`;else if(!tot)h+=`<p class="note">${U} ★ 자리가 지금은 없어요. 쉬는 것도 방법이에요. 생기면 여기에 노랗게 떠요.</p>`;
  h+='<div class="sblist">';
  for(const[tf,nm]of SB_TF){const G=IT.filter(x=>x.tf===tf),isJ=S.tf===tf&&TF_MS[tf];if(!G.length&&!isJ)continue;
   const Q=G.filter(x=>!x.d&&!x.star),A=G.filter(x=>x.d||x.star);if(Q.length)h+=`<div class="sbrow sbq"><div class="sbsum"><span class="sbtf">${nm}</span><span class="sbnm">☆ ${Q.map(x=>mEsc(srNm(x.st))).join(', ')}</span><span class="sbst">${Q.every(x=>x.wait)?'계산 전':'신호 없음'}</span></div></div>`;
@@ -1663,7 +1663,7 @@ function sbRender(){const box=$('sbBox');if(!box)return;if(S.mkt!=='coin'){box.i
  h+='</div><p class="note">매매법은 15분마다 새로 계산해요 (앱이 켜져 있을 때). 주문은 직접 하고, ★이어도 한 번 위험은 1%로.</p>';
  box.innerHTML=h;const at=$('sbAt');if(at)at.textContent=BGP.at?'· '+tWhen(BGP.at).split(' ').slice(-2).join(' ')+' 확인':'';const tb=document.querySelector('#tabs button[data-tab="w"]');if(tb)tb.textContent=tot?`승부 ★${tot}`:'승부'}
 async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;try{await nqLoad(false)}catch(e){}try{await fdLoad()}catch(e){}SRC.busy=true;
-try{for(const st of['ob','dt','vb','sw','sr','lt','lf','sc','wk','wb','wm']){try{await srCompute(st,true)}catch(e){}await sleep(300)}}finally{SRC.busy=false}
+try{for(const st of['ob','dt','vb','sw','sr','lt','lf','sc','wk','wb','wm']){try{await srCompute(st,true)}catch(e){}try{if(!$('sbBox').closest('.tabp').hidden)sbRender()}catch(e){}await sleep(300)}}finally{SRC.busy=false}
 try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}BGP.at=Date.now();BGP.on=false;try{sbRender()}catch(e){}}
 
 // ---- 매매법 (trading styles) : fixed, published rules, run as-is on past candles. Separate from the indicator learning and the verdict. ----

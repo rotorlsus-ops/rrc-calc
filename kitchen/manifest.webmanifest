@@ -1,11 +1,10 @@
 {
- "name": "KMS 夜市小廚房",
- "short_name": "夜市小廚房",
+ "name": "KMS 快樂小鎮",
+ "short_name": "快樂小鎮",
  "lang": "zh-Hant-TW",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "orientation": "portrait",
  "background_color": "#1b1f48",
  "theme_color": "#1b1f48",
  "icons": [

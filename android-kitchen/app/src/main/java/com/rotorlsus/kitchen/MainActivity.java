@@ -16,7 +16,7 @@ import android.webkit.WebViewClient;
 import java.util.Locale;
 
 /**
- * KMS 夜市小廚房
+ * KMS 快樂小鎮 (夜市·醫院·遊樂場·幼稚園·動物園·時鐘)
  * 인터넷이 되면 최신 게임(GitHub Pages)을 열고, 안 되면 저장본 → 앱 안에 든 게임을 연다.
  * 중국어 발음은 휴대폰에 깔린 TTS(대만 중국어)로 읽어 준다.
  */
@@ -27,11 +27,26 @@ public class MainActivity extends Activity {
     private int stage = 0;
     private TextToSpeech tts;
     private volatile boolean ttsOk = false;
+    private volatile boolean ttsReady = false;
 
     public class Voice {
         @JavascriptInterface public boolean ok() { return ttsOk; }
+        /** lang: "zh" = 대만 중국어, "en" = 영어 */
+        @JavascriptInterface public boolean okLang(String lang) {
+            if (tts == null || !ttsReady) return false;
+            Locale l = "en".equals(lang) ? Locale.US : Locale.TAIWAN;
+            int r = tts.isLanguageAvailable(l);
+            if (r < 0 && !"en".equals(lang)) r = tts.isLanguageAvailable(Locale.CHINESE);
+            return r >= 0;
+        }
         @JavascriptInterface public void speak(String text) {
             if (ttsOk && text != null) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kms");
+        }
+        @JavascriptInterface public void speakLang(String text, String lang) {
+            if (tts == null || !ttsReady || text == null) return;
+            if ("en".equals(lang)) tts.setLanguage(Locale.US);
+            else if (tts.setLanguage(Locale.TAIWAN) < 0 && tts.setLanguage(Locale.TRADITIONAL_CHINESE) < 0) tts.setLanguage(Locale.CHINESE);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kms");
         }
         @JavascriptInterface public void stop() { if (tts != null) tts.stop(); }
     }
@@ -44,6 +59,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.parseColor("#1b1f48"));
         tts = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) return;
+            ttsReady = true;
             int r = tts.setLanguage(Locale.TAIWAN);
             if (r < 0) r = tts.setLanguage(Locale.TRADITIONAL_CHINESE);
             if (r < 0) r = tts.setLanguage(Locale.CHINESE);

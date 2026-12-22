@@ -42,5 +42,5 @@ jobs:
           cp android-kitchen/app/build/outputs/apk/release/app-release.apk kms-kitchen.apk
           gh release delete kitchen-app --cleanup-tag --yes || true
           gh release create kitchen-app kms-kitchen.apk \
-            --title "KMS 夜市小廚房 v1.${{ github.run_number }}" \
-            --notes "아이 요리 놀이 안드로이드 앱 (kms-kitchen.apk)" --latest=false
+            --title "KMS 快樂小鎮 v1.${{ github.run_number }}" \
+            --notes "아이 놀이·중국어 학습 안드로이드 앱 (kms-kitchen.apk)" --latest=false

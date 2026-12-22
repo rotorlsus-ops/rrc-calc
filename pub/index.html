@@ -260,6 +260,10 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 .mpc .far.bad{background:rgba(240,62,62,.16);color:var(--dn)}
 .mtab .mts{font-size:11px;color:var(--mut);font-weight:600}
 .dodds .coinb{display:inline-block;font-size:15px;font-weight:900;color:#1a1200;background:#f0b90b;border-radius:8px;padding:3px 10px;margin-top:6px}
+
+.sbhead{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:12px;border:1px solid var(--hair);margin-bottom:10px;font-size:17px}.sbhead span{font-size:14px;font-weight:700;padding:3px 10px;border-radius:8px;background:color-mix(in srgb,var(--mut) 18%,transparent)}.sbhead.on{border:2px solid #f0b90b}.sbhead.on span{background:#f0b90b;color:#1a1300}
+.sbrow{border-bottom:1px solid var(--hair)}.sbrow summary{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:11px 2px;cursor:pointer;list-style:none;font-size:15px}.sbrow summary::-webkit-details-marker{display:none}.sbtf{font-size:13px;color:var(--mut)}.sbst{font-weight:700;text-align:right}.sbrow:not(.sbstar):not(.sbsig) summary{color:var(--mut)}.sbrow.sbstar summary{background:color-mix(in srgb,#f0b90b 16%,transparent);border-radius:8px}.sbrow.sbstar .sbnm{color:#f0b90b;font-weight:800}.sbbody{padding:4px 2px 12px}
+.sbq .sbsum{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:11px 2px;font-size:14px;color:var(--mut)}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1499,7 +1503,7 @@ const K=raw.filter(x=>x.t+SR_TFMS[tf]<=Date.now()),liv=raw.length&&raw[raw.lengt
 const r=srRun(st,K,costF(),0.0001,liv);const rec=store.get('srRec2',{});rec[sym]=rec[sym]||{};rec[sym][st]={at:Date.now(),from:r.from,to:r.to,bh:r.bh,tr:r.trades.map(srPk),es:r.es||null,eq:r.eq||null};store.set('srRec2',rec);
 const lv=store.get('srLive2',{});lv[sym]=lv[sym]||{};const L=lv[sym][st]||(lv[sym][st]={start:Date.now(),tr:[]});const have=new Set(L.tr.map(a=>a[1]+'|'+a[0]));for(const x of r.trades)if(x.et>=L.start&&!have.has(x.et+'|'+x.d))L.tr.push(srPk(x));if(L.tr.length>1000)L.tr=L.tr.slice(-1000);store.set('srLive2',lv);
 let vars=null;const VR={sc:[['큰 추세 같은 쪽만',{trend:true}],['수수료가 큰 자리 빼기',{costMax:0.3}]],ob:[['큰 추세 같은 쪽만',{trend:true}],['수수료가 큰 자리 빼기',{costMax:0.3}],['거래량 많은 날만',{rvol:true}]],dt:[['큰 추세 같은 쪽만',{trend:true}],['거래량 많은 날만',{rvol:true}]],vb:[['큰 추세 같은 쪽만',{trend:true}]],sw:[['큰 추세 같은 쪽만',{trend:true}]],wk:[['큰 추세 같은 쪽만',{trend:true}]],wb:[['큰 추세 같은 쪽만',{trend:true}]],wm:[['큰 추세 같은 쪽만',{trend:true}]],sr:[['수수료가 큰 자리 빼기',{costMax:0.3}]],lf:[]}[st];
-if(VR&&K.length>60){const mid=K[Math.floor(K.length/2)].t,PM=!!SR[st].pct,f=T=>{const g=x=>srStats(x,PM),v=s=>s.n?(PM?s.avgP:s.avg):null,a=g(T),b=g(T.filter(x=>x.et<mid)),c=g(T.filter(x=>x.et>=mid));return{n:a.n,wr:a.wr,v:v(a),n1:b.n,v1:v(b),n2:c.n,v2:v(c)}};vars={mid,base:f(r.trades),list:[],f};for(const[nm,o]of VR){try{vars.list.push({nm,...f(srRun(st,K,costF(),0.0001,null,o).trades)})}catch(e){}}try{nqAddRow(vars,r.trades)}catch(e){}}
+if(VR&&K.length>60){const mid=K[Math.floor(K.length/2)].t,PM=!!SR[st].pct,f=T=>{const g=x=>srStats(x,PM),v=s=>s.n?(PM?s.avgP:s.avg):null,a=g(T),b=g(T.filter(x=>x.et<mid)),c=g(T.filter(x=>x.et>=mid));return{n:a.n,wr:a.wr,v:v(a),n1:b.n,v1:v(b),n2:c.n,v2:v(c)}};vars={mid,base:f(r.trades),list:[],f};for(const[nm,o]of VR){try{vars.list.push({nm,...f(srRun(st,K,costF(),0.0001,null,o).trades)})}catch(e){}}try{nqAddRow(vars,r.trades)}catch(e){}try{if(FDH.sym===sym)fdAddRow(vars,r.trades)}catch(e){}}
 SRC.res[key]={at:Date.now(),r,vars,price:raw.length?raw[raw.length-1].c:null}}
 async function msigLoad(force){const box=$('mSig');if(!box)return;if(S.mkt!=='coin'){box.innerHTML='<p class="note">매매법은 코인 화면에서 보여요.</p>';return}const{st}=mSel();if(SRC.busy){SRC.pend=true;msigRender(true);return}SRC.busy=true;SRC.pend=false;SRC.err='';msigRender(true);
 try{await srCompute(st,force)}catch(e){SRC.err='시세를 못 받았어요. "새로 받기"를 눌러 주세요.'}msigRender();
@@ -1604,7 +1608,13 @@ function nqBuild(Q,B){const bc=new Map(B.map(c=>[c.t,c.c])),R=[];for(let i=1;i<Q
 function nqAt(R,T){let lo=0,hi=R.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>1;if(R[m].av<=T){k=m;lo=m+1}else hi=m-1}return k<0?null:R[k]}
 // 매매법 필터: 커플링(상관 0.4 이상)인데 직전 나스닥 하루 방향이 거래와 반대면 뺌. 나스닥 자료가 없는 기간 거래는 그대로 둠.
 function nqFilt(T){const R=NQ.day&&NQ.day.R;if(!R||!R.length)return null;return T.filter(x=>{const z=nqAt(R,x.et);if(!z||z.co==null||x.et-z.av>4*864e5)return true;return!(z.co>=NQ_C&&(x.d===1?z.qr<0:z.qr>0))})}
-const NQ_NM='나스닥 같이 움직일 때 반대 방향 빼기';function nqAddRow(V,T){if(!V||!V.f||V.list.some(x=>x.nm===NQ_NM))return;const NF=nqFilt(T);if(NF&&NF.length<T.length)V.list.push({nm:NQ_NM,...V.f(NF)})}
+const NQ_NM='나스닥 같이 움직일 때 반대 방향 빼기';
+// 펀딩비 쏠림 거르기 (시험 표에만): 진입 직전 펀딩비가 0.03%(8시간) 이상이면 롱 빼기(롱 과열), 0 아래면 숏 빼기(숏 과열). 펀딩 기록 전 거래는 그대로.
+const FDH={at:0,sym:'',v:null,busy:false},FD_NM='펀딩비 과열 쪽 빼기 (롱 0.03%↑·숏 0 아래)';
+function fdAt(t){const V=FDH.v;if(!V||!V.length||t<V[0][0])return null;let lo=0,hi=V.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>1;if(V[m][0]<=t){k=m;lo=m+1}else hi=m-1}return k<0||t-V[k][0]>9*36e5?null:V[k][1]}
+function fdAddRow(V,T){if(!V||!V.f||!FDH.v||V.list.some(x=>x.nm===FD_NM))return;const F=T.filter(x=>{const f=fdAt(x.et);return f==null||!(x.d===1?f>=0.0003:f<0)});if(F.length<T.length)V.list.push({nm:FD_NM,...V.f(F)})}
+async function fdLoad(){const sym=S.sym;if(FDH.busy||S.mkt!=='coin'||!/USDT$/.test(sym||'')||(FDH.v&&FDH.sym===sym&&Date.now()-FDH.at<6*36e5))return;FDH.busy=true;try{const v=await fetchFunding(bfetch,sym,Date.now()-1100*864e5);if(v&&v.length){FDH.v=v;FDH.sym=sym;FDH.at=Date.now();for(const k in SRC.res){const x=SRC.res[k];if(x&&x.vars&&x.r&&k.startsWith(sym+'|'))fdAddRow(x.vars,x.r.trades)}}}catch(e){}finally{FDH.busy=false}}
+function nqAddRow(V,T){if(!V||!V.f||V.list.some(x=>x.nm===NQ_NM))return;const NF=nqFilt(T);if(NF&&NF.length<T.length)V.list.push({nm:NQ_NM,...V.f(NF)})}
 function nqTest(R){const V=R.filter(r=>r.co!=null&&r.nx!=null);if(V.length<60)return null;const mid=V[Math.floor(V.length/2)].t;
  const g=(A)=>{const n=A.length;if(!n)return{n:0};return{n,up:A.filter(r=>r.nx>0).length/n,fol:A.filter(r=>Math.sign(r.nx)===Math.sign(r.qr)).length/n,avg:A.reduce((a,r)=>a+r.nx,0)/n*100}};
  const grp=(f)=>({a:g(V.filter(f)),h1:g(V.filter(r=>r.t<mid&&f(r))),h2:g(V.filter(r=>r.t>=mid&&f(r)))});
@@ -1627,9 +1637,34 @@ function nqRender(){const box=$('nqBox');if(!box)return;if(NQ.err==='nokey'){box
  if(T){const row=(nm,G,ck)=>{const ok=ck&&G.h1.n>=20&&G.h2.n>=20&&G.h1.fol>T.all.h1.fol&&G.h2.fol>T.all.h2.fol;return`<tr><td>${nm}</td><td>${G.a.n}</td><td>${G.a.n?Math.round(G.a.fol*100)+'%':'-'}</td><td>${G.a.n?Math.round(G.a.up*100)+'%':'-'}</td><td>${ok?'✓':''}</td></tr>`};
   h+=`<details class="more"><summary>과거 시험 보기 (${nqYmd(T.from)}~${nqYmd(T.to)})</summary><table class="mtab"><thead><tr><th>그날 상황</th><th>번</th><th>다음 날 따라감</th><th>다음 날 오름</th><th>앞·뒤</th></tr></thead><tbody>${row('아무 날',T.all)}${row('커플링 + 나스닥 오름',T.cu,1)}${row('커플링 + 나스닥 내림',T.cd,1)}${row('디커플링',T.dc)}</tbody></table><p class="note">따라감 = 다음 날 ${U}가 그날 나스닥과 같은 방향. ✓ = 기간을 앞·뒤 반으로 나눠도 둘 다 "아무 날"보다 잘 따라감 (커플링 줄만 봐요). 매매법 칸의 "더 맞게 거르기 시험"에도 나스닥 거르기 줄이 같이 나와요.</p></details>`}
  h+=`<p class="note">나스닥은 QQQ(나스닥100 ETF) 시세로 봐요. Twelve Data 무료 시세라 몇 분 늦을 수 있고, 주말·휴장엔 마지막 값이에요. 참고용이라 롱·숏 판정과 학습에는 안 써요.</p>`;box.innerHTML=h}
-async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;try{await nqLoad(false)}catch(e){}SRC.busy=true;
+// 승부 칸: 시간봉별로 ★ 자리만 모아 보여 줌 (매매법 11가지 + 지금 보는 봉의 판정). 표시만, 판정·학습엔 영향 없음. ★ 기준은 매매법 칸과 같음.
+const SB_TF=[['5m','5분봉'],['15m','15분봉'],['30m','30분봉'],['1h','1시간봉'],['4h','4시간봉'],['1d','1일봉'],['1w','주봉']],SB_ST=['sc','ob','dt','vb','sw','sr','lt','lf','wk','wb','wm'];
+function sbItem(st){const R0=SRC.res[S.sym+'|'+st];if(!R0||!R0.r)return{st,wait:true};const E=SR[st],PM=!!(E.pct||E.eq),nw=R0.r.now||{},TT=R0.r.trades,sA=srStats(TT,PM),sT=srStats(TT.filter(x=>x.tr),PM),pos=q=>PM?q.tot>0:q.avg>0,star=!!(nw.sig&&nw.tr&&sA.n>=30&&pos(sA)&&sT.n>=30&&pos(sT));
+ let st2='신호 없음',d=0,rows=[];if(E.eq){const ex=Math.round((nw.exp||0)*100);st2=ex>0?`보유 비중 ${ex}%`:'현금';d=ex>0?1:0}
+ else if(nw.sig){d=nw.sig;st2=(d===1?'롱':'숏')+' 신호';if(st==='dt')rows=[['진입',tWhen(nw.at)],['정리',tWhen(nw.until)],['손절·목표','없음 (시간)']];else if(st==='vb')rows=[['매수가',fmt(nw.e)],['정리',tWhen(nw.until)+' 시가'],['손절·목표','없음 (하루)']];else rows=[['진입',fmt(nw.e)],['손절',nw.s!=null?fmt(nw.s):'없음'],['목표',nw.t!=null?fmt(nw.t):'손절선 따라 올림']]}
+ else if(nw.hold&&nw.pos){d=nw.pos.d;st2=(d===1?'롱':'숏')+' 보유 중 (모의)';rows=[['진입',fmt(nw.pos.e)],['손절',nw.pos.s!=null?fmt(nw.pos.s):'없음'],['목표',nw.pos.t!=null?fmt(nw.pos.t):'손절선 따라 올림']]}
+ return{st,star,d,st2,rows,nw,n:sA.n,wr:sA.wr,v:sA.n?(PM?sA.tot:sA.avg):null,PM,tf:E.tf,spot:!!E.spot||['lt','lf','wk','wb','wm','sr'].includes(st)}}
+function sbRender(){const box=$('sbBox');if(!box)return;if(S.mkt!=='coin'){box.innerHTML='<p class="note">승부 칸은 코인 화면에서 보여요.</p>';return}
+ const IT=SB_ST.filter(st=>SR[st]).map(sbItem),U=(S.sym||'').replace(/USDT$/,''),nStar=IT.filter(x=>x.star).length;
+ const jd=S.verdict&&S.star&&S.verdict.kind==='win'&&S.verdict.side===S.star?S.star:null,tot=nStar+(jd?1:0);
+ let h=`<div class="sbhead ${tot?'on':''}"><b>지금 ★ 자리</b><span>${tot?tot+'곳 있음':'없음'}</span></div>`;
+ if(!tot)h+=`<p class="note">${U} ★ 자리가 지금은 없어요. 쉬는 것도 방법이에요. 생기면 여기에 노랗게 떠요.</p>`;
+ h+='<div class="sblist">';
+ for(const[tf,nm]of SB_TF){const G=IT.filter(x=>x.tf===tf),isJ=S.tf===tf&&TF_MS[tf];if(!G.length&&!isJ)continue;
+  const Q=G.filter(x=>!x.d&&!x.star),A=G.filter(x=>x.d||x.star);if(Q.length)h+=`<div class="sbrow sbq"><div class="sbsum"><span class="sbtf">${nm}</span><span class="sbnm">☆ ${Q.map(x=>mEsc(srNm(x.st))).join(', ')}</span><span class="sbst">${Q.every(x=>x.wait)?'계산 전':'신호 없음'}</span></div></div>`;
+  for(const x of A){const tl=srNm(x.st),cls=x.star?'sbstar':x.d?'sbsig':'';const pr=x.v==null?'':`과거 ${x.n}번 · 승률 ${Math.round(x.wr*100)}% · ${x.PM?(x.v>=0?'+':'')+x.v.toFixed(0)+'% 누적':(x.v>=0?'+':'')+x.v.toFixed(2)+'R 평균'}`;
+   const sd=x.d===1?'<span class="mg">롱</span>':x.d===-1?'<span class="mr">숏</span>':'';
+   h+=`<details class="sbrow ${cls}"><summary><span class="sbtf">${nm}</span><span class="sbnm">${x.star?'★':'☆'} ${mEsc(tl)}</span><span class="sbst">${x.wait?'계산 전':sd?sd+' '+mEsc(x.st2.replace(/^(롱|숏) /,'')):mEsc(x.st2)}</span></summary><div class="sbbody">`;
+   if(x.rows.length)h+=`<div class="mtiles">${x.rows.map(([k,v])=>`<div class="mtile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('')}</div>`;
+   h+=`<p class="note">${pr}${x.spot?' · 현물 롱 규칙':''}${x.star?' · ★ = 과거 근거가 겹친 자리 (보장은 아니에요)':x.nw&&x.nw.sig?' · ★ 아님 (과거 근거가 모자라거나 큰 추세와 반대)':''}</p>`;
+   if(x.d&&x.nw&&(x.nw.sig||x.nw.hold)&&x.rows.length&&!['dt','vb'].includes(x.st)){const e=x.nw.sig?x.nw.e:x.nw.pos.e,sl=x.nw.sig?x.nw.s:x.nw.pos.s,tg=x.nw.sig?x.nw.t:x.nw.pos.t;if(e&&sl)h+=mBtns({d:x.d===1?1:0,e,s:sl,t:tg||0,tf:x.tf,src:tl,n:x.n,wr:x.wr,ev:x.PM?0:x.v})}
+   h+='</div></details>'}
+  if(isJ){const v=S.verdict,on=!!jd;h+=`<details class="sbrow ${on?'sbstar':''}"><summary><span class="sbtf">${nm}</span><span class="sbnm">${on?'★':'☆'} 판정 (지금 보는 봉)</span><span class="sbst">${on?(jd==='L'?'<span class="mg">롱</span>':'<span class="mr">숏</span>'):v?mEsc(v.kind==='win'?(v.side==='L'?'롱 우세':'숏 우세'):'쉬기'):'계산 전'}</span></summary><div class="sbbody"><p class="note">${on?'판정 ★ 기준을 모두 넘었어요. 진입·손절·목표는 판정 칸에 있어요.':'판정 ★은 학습에서 통과한 조건이 있어야 떠요.'} 다른 봉의 판정 ★은 위에서 봉을 바꾸면 보여요.</p><button class="mplanbtn" onclick="showTab('v')">판정 칸 보기</button></div></details>`}}
+ h+='</div><p class="note">매매법은 15분마다 새로 계산해요 (앱이 켜져 있을 때). 주문은 직접 하고, ★이어도 한 번 위험은 1%로.</p>';
+ box.innerHTML=h;const at=$('sbAt');if(at)at.textContent=BGP.at?'· '+tWhen(BGP.at).split(' ').slice(-2).join(' ')+' 확인':'';const tb=document.querySelector('#tabs button[data-tab="w"]');if(tb)tb.textContent=tot?`승부 ★${tot}`:'승부'}
+async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;try{await nqLoad(false)}catch(e){}try{await fdLoad()}catch(e){}SRC.busy=true;
 try{for(const st of['ob','dt','vb','sw','sr','lt','lf','sc','wk','wb','wm']){try{await srCompute(st,true)}catch(e){}await sleep(300)}}finally{SRC.busy=false}
-try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}BGP.at=Date.now();BGP.on=false}
+try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}BGP.at=Date.now();BGP.on=false;try{sbRender()}catch(e){}}
 
 // ---- 매매법 (trading styles) : fixed, published rules, run as-is on past candles. Separate from the indicator learning and the verdict. ----
 // Nothing here is tuned to the data: the numbers are the textbook ones, so the whole history is an out-of-sample test.
@@ -2020,7 +2055,7 @@ $('lrnClear').addEventListener('click',()=>{if(Date.now()-LR.clr>4000){LR.clr=Da
 $('qGo').addEventListener('click',async()=>{S.quickOn=true;const g=$('qGo');g.textContent='다시 비교하기';g.disabled=true;try{if(S.mkt==='coin'&&S.live)await load(true)}finally{g.disabled=false}renderQuick()});
 // tab buttons: show one part of the page at a time
 const TABS=['v','g','c','i','l','j'];
-function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));store.set('tab',t);if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
+function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
 function goTo(t,id,blk){showTab(t);const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);const n=$('tabs');if(n.getBoundingClientRect&&n.getBoundingClientRect().top<0&&n.scrollIntoView)n.scrollIntoView({block:'start'})});
 $('lrnPick').addEventListener('click',()=>{const d=$('lrnFile').closest('details');if(d)d.open=true;$('lrnFile').click()});
@@ -2050,7 +2085,7 @@ const favHas=f=>favList().some(x=>x.m===f.m&&x.s===f.s);
 const favName=f=>f.m==='coin'?(f.s===GOLD?'금':f.s.replace(/USDT$/,'')):f.s;
 const favKind=f=>f.m==='stock'?'미국 주식':f.s===GOLD?'금 (PAXG)':'코인';
 function favSave(){try{if(!S.verdict||!S.sides||!S.sym)return;const v=S.verdict,X=S.sides,side=v.kind==='win'?v.side:null,b=side&&X[side]&&X[side].p&&X[side].p.best;const m=favMap();m[(S.mkt==='stock'?'stock:':'coin:')+S.sym]={side,wr:b&&b.te?b.te.wr:null,star:!!side&&S.star===side,tf:S.tf,ts:Date.now()};const ks=Object.keys(m);if(ks.length>40)for(const k of ks.sort((a,b)=>m[a].ts-m[b].ts).slice(0,ks.length-40))delete m[k];store.set('favV',m);favRender()}catch(e){}}
-{const _rv=renderVerdict;renderVerdict=function(){const r=_rv.apply(this,arguments);favSave();autoPaper();trialPaper();return r}}
+{const _rv=renderVerdict;renderVerdict=function(){const r=_rv.apply(this,arguments);favSave();autoPaper();trialPaper();try{sbRender()}catch(e){}return r}}
 function favMark(){const b=$('favStar'),on=!!S.sym&&favHas(favCur());b.setAttribute('aria-pressed',String(on));b.textContent=on?'★':'☆';b.setAttribute('aria-label',on?'즐겨찾기에서 빼기':'즐겨찾기에 넣기')}
 function favToggle(f){let a=favList();if(a.some(x=>x.m===f.m&&x.s===f.s))a=a.filter(x=>!(x.m===f.m&&x.s===f.s));else{if(a.length>=20){$('favNote').textContent='20개까지 넣을 수 있어요.';return}a.push(f)}store.set('favs',a);favMark();favRender();favTick(true)}
 function favOpen(f){if(S.loading&&f.s===S.sym)return;if(f.m==='stock'){if(S.mkt!=='stock'){setMkt('stock');setSeg('mkt','stock')}}else if(S.mkt!=='coin')setMkt('coin');$('sym').value=f.s;$('load').click();favMark();favRender();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}}

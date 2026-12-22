@@ -264,6 +264,18 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 .sbhead{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:12px;border:1px solid var(--hair);margin-bottom:10px;font-size:17px}.sbhead span{font-size:14px;font-weight:700;padding:3px 10px;border-radius:8px;background:color-mix(in srgb,var(--mut) 18%,transparent)}.sbhead.on{border:2px solid #f0b90b}.sbhead.on span{background:#f0b90b;color:#1a1300}
 .sbrow{border-bottom:1px solid var(--hair)}.sbrow summary{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:11px 2px;cursor:pointer;list-style:none;font-size:15px}.sbrow summary::-webkit-details-marker{display:none}.sbtf{font-size:13px;color:var(--mut)}.sbst{font-weight:700;text-align:right}.sbrow:not(.sbstar):not(.sbsig) summary{color:var(--mut)}.sbrow.sbstar summary{background:color-mix(in srgb,#f0b90b 16%,transparent);border-radius:8px}.sbrow.sbstar .sbnm{color:#f0b90b;font-weight:800}.sbbody{padding:4px 2px 12px}
 .sbq .sbsum{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:11px 2px;font-size:14px;color:var(--mut)}
+
+.xonly{display:none}body.clean .xonly{display:inline-block}
+body.clean #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}body.clean #tabs button{min-width:0;padding-left:2px;padding-right:2px;white-space:nowrap}
+body.clean #tabs button[data-tab="a"],body.clean #tabs button[data-tab="m"],body.clean #tabs button[data-tab="c"],body.clean #tabs button[data-tab="i"],body.clean #tabs button[data-tab="l"]{display:none!important}
+.xgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.xgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;border-radius:12px;border:1px solid var(--hair);background:transparent;color:inherit;font-size:18px;font-weight:800}.xgrid small{font-size:12px;font-weight:500;color:var(--mut)}body.simple .xgrid .xa,body.simple .xgrid .xm,body.simple .xgrid .xl{display:none}
+body.clean header h1{font-size:20px;margin:6px 0}body.clean #src{font-size:12px;opacity:.85}body.clean #autoTxt{font-size:13px}
+body.clean .verdict{text-align:center}body.clean .verdict .vt,body.clean .verdict .qt{font-size:32px;font-weight:900;line-height:1.25;margin:4px 0 6px}body.clean .verdict>p:not(.vt):not(.qt){font-size:14px;color:var(--mut)}body.clean .verdict .worst{font-size:13px}body.clean .verdict details{text-align:left}
+body.clean .verdict .order p{font-size:17px;font-weight:700}
+body.clean .star>p{display:none}body.clean .star b{font-size:15px}body.clean .pre>b{font-size:17px}
+.sbbig{text-align:center;padding:16px;border-radius:14px;border:1px solid var(--hair);margin-bottom:12px}.sbbig .k{font-size:13px;color:var(--mut)}.sbbig .v{font-size:30px;font-weight:900;margin:2px 0;color:var(--mut)}.sbbig .s{font-size:13px;color:var(--mut)}.sbbig.on{border:2px solid #f0b90b}.sbbig.on .v{color:#f0b90b}
+.sbgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sbtile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:12px;border:1px solid var(--hair);background:transparent;color:inherit}.sbtile .k{font-size:12px;color:var(--mut)}.sbtile .v{font-size:21px;font-weight:900}.sbtile .mn{color:var(--mut)}.sbtile .sbys{color:#f0b90b}.sbtile.on{border:2px solid #f0b90b}.sbtile.sel{outline:2px solid var(--ink);outline-offset:-2px}
+.sbdet{margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--hair)}.sbdh{font-size:16px;font-weight:800;margin:6px 0}.sbdh span{font-size:14px;margin-left:6px}.sbnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;margin:6px 0}.sbnums .k{font-size:12px;color:var(--mut)}.sbnums .v{font-size:17px;font-weight:800}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -307,9 +319,10 @@ body.simple .adv{display:none!important}body.simple #tabs button[data-tab="l"],b
 </section>
 
 <div class="stopday" id="guard" hidden></div>
-<nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="w" aria-pressed="false">승부</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="a" aria-pressed="false">분석</button><button data-tab="m" aria-pressed="false">매매법</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button></nav>
+<nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="w" aria-pressed="false">승부</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="a" aria-pressed="false">분석</button><button data-tab="m" aria-pressed="false">매매법</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button><button data-tab="x" aria-pressed="false" class="xonly">더보기</button></nav>
 <div class="tabp" data-tab="g" hidden><section><h2>차트</h2><p class="note" id="jChartNote" style="margin:6px 0 0"></p><div id="chartBox" style="margin-top:10px"><svg id="chart" width="100%" height="470" role="img" aria-label="캔들, 이동평균선, 볼린저 밴드, RSI, MACD 차트"></svg></div><details class="more" id="liqBox" hidden><summary id="liqSum">청산 몰림 보기 (추정)</summary><div class="liqreal" id="liqReal"></div><div id="liqLad"></div><p class="note" id="liqLine"></p></details><details class="more" id="srBox" hidden><summary id="srSum">지지·저항 보기</summary><div id="srLad"></div><p class="note" id="srNote"></p></details></section></div>
 <div class="tabp" data-tab="a" hidden><section><h2>차트분석</h2><div class="mtfs" id="caTf"></div><div id="caBox"><p class="note">분석 칸을 열면 과거 캔들을 받아서 계산해요.</p></div></section></div>
+<div class="tabp" data-tab="x" hidden><section><h2>더보기</h2><div class="xgrid"><button data-go="a" class="xa">분석<small>패턴·과거 확률</small></button><button data-go="m" class="xm">매매법<small>규칙 11가지</small></button><button data-go="c">계산기<small>수량·손익</small></button><button data-go="i">지표<small>조건·나스닥</small></button><button data-go="l" class="xl">학습<small>조건 찾기</small></button><button data-go="j">일지<small>기록·성적</small></button></div><p class="note">간단히 보기 켜기·끄기는 맨 위에 있어요.</p></section></div>
 <div class="tabp" data-tab="w" hidden><section><h2>승부 자리 <span class="note" id="sbAt"></span></h2><div id="sbBox"><p class="note">매매법 계산을 기다리는 중이에요.</p></div></section></div>
 <div class="tabp" data-tab="m" hidden><section><h2>매매법</h2><div class="mpick" id="mPick"></div><div id="mSig"></div><div id="mBox"></div></section></div>
 <div class="tabp" data-tab="v">
@@ -1651,24 +1664,27 @@ function sbItem(st){const R0=SRC.res[S.sym+'|'+st];if(!R0||!R0.r)return{st,wait:
  else if(nw.sig){d=nw.sig;st2=(d===1?'롱':'숏')+' 신호';if(st==='dt')rows=[['진입',tWhen(nw.at)],['정리',tWhen(nw.until)],['손절·목표','없음 (시간)']];else if(st==='vb')rows=[['매수가',fmt(nw.e)],['정리',tWhen(nw.until)+' 시가'],['손절·목표','없음 (하루)']];else rows=[['진입',fmt(nw.e)],['손절',nw.s!=null?fmt(nw.s):'없음'],['목표',nw.t!=null?fmt(nw.t):'손절선 따라 올림']]}
  else if(nw.hold&&nw.pos){d=nw.pos.d;st2=(d===1?'롱':'숏')+' 보유 중 (모의)';rows=[['진입',fmt(nw.pos.e)],['손절',nw.pos.s!=null?fmt(nw.pos.s):'없음'],['목표',nw.pos.t!=null?fmt(nw.pos.t):'손절선 따라 올림']]}
  return{st,star,d,st2,rows,nw,n:sA.n,wr:sA.wr,v:sA.n?(PM?sA.tot:sA.avg):null,PM,tf:E.tf,spot:!!E.spot||['lt','lf','wk','wb','wm','sr'].includes(st)}}
+const SB={sel:null};
 function sbRender(){const box=$('sbBox');if(!box)return;if(S.mkt!=='coin'){box.innerHTML='<p class="note">승부 칸은 코인 화면에서 보여요.</p>';return}if(!BGP.on&&!SB_ST.some(st=>SRC.res[S.sym+'|'+st])&&Date.now()-(BGP.kick||0)>60000){BGP.kick=Date.now();setTimeout(()=>{try{bgPrefetch()}catch(e){}},300)}
  const IT=SB_ST.filter(st=>SR[st]).map(sbItem),U=(S.sym||'').replace(/USDT$/,''),nStar=IT.filter(x=>x.star).length;
- const jd=S.verdict&&S.star&&S.verdict.kind==='win'&&S.verdict.side===S.star?S.star:null,tot=nStar+(jd?1:0);
- const wt=!tot&&IT.some(x=>x.wait);let h=`<div class="sbhead ${tot?'on':''}"><b>지금 ★ 자리</b><span>${tot?tot+'곳 있음':wt?'계산 중':'없음'}</span></div>`;
- if(wt)h+=`<p class="note">매매법을 계산하는 중이에요. 1분쯤 걸려요.</p>`;else if(!tot)h+=`<p class="note">${U} ★ 자리가 지금은 없어요. 쉬는 것도 방법이에요. 생기면 여기에 노랗게 떠요.</p>`;
- h+='<div class="sblist">';
- for(const[tf,nm]of SB_TF){const G=IT.filter(x=>x.tf===tf),isJ=S.tf===tf&&TF_MS[tf];if(!G.length&&!isJ)continue;
-  const Q=G.filter(x=>!x.d&&!x.star),A=G.filter(x=>x.d||x.star);if(Q.length)h+=`<div class="sbrow sbq"><div class="sbsum"><span class="sbtf">${nm}</span><span class="sbnm">☆ ${Q.map(x=>mEsc(srNm(x.st))).join(', ')}</span><span class="sbst">${Q.every(x=>x.wait)?'계산 전':'신호 없음'}</span></div></div>`;
-  for(const x of A){const tl=srNm(x.st),cls=x.star?'sbstar':x.d?'sbsig':'';const pr=x.v==null?'':`과거 ${x.n}번 · 승률 ${Math.round(x.wr*100)}% · ${x.PM?(x.v>=0?'+':'')+x.v.toFixed(0)+'% 누적':(x.v>=0?'+':'')+x.v.toFixed(2)+'R 평균'}`;
-   const sd=x.d===1?'<span class="mg">롱</span>':x.d===-1?'<span class="mr">숏</span>':'';
-   h+=`<details class="sbrow ${cls}"><summary><span class="sbtf">${nm}</span><span class="sbnm">${x.star?'★':'☆'} ${mEsc(tl)}</span><span class="sbst">${x.wait?'계산 전':sd?sd+' '+mEsc(x.st2.replace(/^(롱|숏) /,'')):mEsc(x.st2)}</span></summary><div class="sbbody">`;
-   if(x.rows.length)h+=`<div class="mtiles">${x.rows.map(([k,v])=>`<div class="mtile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('')}</div>`;
-   h+=`<p class="note">${pr}${x.spot?' · 현물 롱 규칙':''}${x.star?' · ★ = 과거 근거가 겹친 자리 (보장은 아니에요)':x.nw&&x.nw.sig?' · ★ 아님 (과거 근거가 모자라거나 큰 추세와 반대)':''}</p>`;
-   if(x.d&&x.nw&&(x.nw.sig||x.nw.hold)&&x.rows.length&&!['dt','vb'].includes(x.st)){const e=x.nw.sig?x.nw.e:x.nw.pos.e,sl=x.nw.sig?x.nw.s:x.nw.pos.s,tg=x.nw.sig?x.nw.t:x.nw.pos.t;if(e&&sl)h+=mBtns({d:x.d===1?1:0,e,s:sl,t:tg||0,tf:x.tf,src:tl,n:x.n,wr:x.wr,ev:x.PM?0:x.v})}
-   h+='</div></details>'}
-  if(isJ){const v=S.verdict,on=!!jd;h+=`<details class="sbrow ${on?'sbstar':''}"><summary><span class="sbtf">${nm}</span><span class="sbnm">${on?'★':'☆'} 판정 (지금 보는 봉)</span><span class="sbst">${on?(jd==='L'?'<span class="mg">롱</span>':'<span class="mr">숏</span>'):v?mEsc(v.kind==='win'?(v.side==='L'?'롱 우세':'숏 우세'):'쉬기'):'계산 전'}</span></summary><div class="sbbody"><p class="note">${on?'판정 ★ 기준을 모두 넘었어요. 진입·손절·목표는 판정 칸에 있어요.':'판정 ★은 학습에서 통과한 조건이 있어야 떠요.'} 다른 봉의 판정 ★은 위에서 봉을 바꾸면 보여요.</p><button class="mplanbtn" onclick="showTab('v')">판정 칸 보기</button></div></details>`}}
- h+='</div><p class="note">매매법은 15분마다 새로 계산해요 (앱이 켜져 있을 때). 주문은 직접 하고, ★이어도 한 번 위험은 1%로.</p>';
+ const v=S.verdict,jd=v&&S.star&&v.kind==='win'&&v.side===S.star?S.star:null,tot=nStar+(jd?1:0),wt=!tot&&IT.some(x=>x.wait);
+ const sideW=d=>d===1||d==='L'?'롱':'숏',sideC=d=>d===1||d==='L'?'mg':'mr';
+ // 시간봉 칸: 봉마다 가장 중요한 것 하나 (★ > 신호 > 보유 > 없음)
+ const tiles=[];for(const[tf,nm]of SB_TF){const G=IT.filter(x=>x.tf===tf);if(G.length){const pick=G.find(x=>x.star)||G.find(x=>x.nw&&x.nw.sig)||G.find(x=>x.d);let t,c='',st=false;if(G.every(x=>x.wait)){t='계산 중';c='mn'}else if(pick){st=pick.star;t=(st?'★ ':'')+sideW(pick.d)+(pick.nw&&pick.nw.sig?'':' 보유');c=st?'sbys':sideC(pick.d)}else{t='없음';c='mn'}tiles.push({k:tf,nm,t,c,st,G})}
+  if(S.tf===tf&&TF_MS[tf]){const on=!!jd;tiles.push({k:'J',nm:`판정 (${nm})`,t:on?'★ '+sideW(jd):v?(v.kind==='win'?sideW(v.side)+' 우세':'쉬기'):'계산 전',c:on?'sbys':v&&v.kind==='win'?sideC(v.side):'mn',st:on,J:true})}}
+ if(SB.sel!=='none'&&!tiles.some(x=>x.k===SB.sel))SB.sel=null;const def=tiles.find(x=>x.st)||null;const sel=SB.sel==='none'?null:(tiles.find(x=>x.k===SB.sel)||def);
+ let h;if(tot){const f=tiles.find(x=>x.st),G0=f&&f.G?f.G.find(x=>x.star):null;h=`<div class="sbbig on"><div class="k">지금 ★ 자리</div><div class="v">★ ${f?mEsc(f.J?f.nm:f.nm)+' '+mEsc(f.t.replace('★ ','')):''}</div><div class="s">${G0?mEsc(srNm(G0.st)):f&&f.J?'판정 ★ 기준 통과':''}${tot>1?` · 모두 ${tot}곳`:''}</div></div>`}
+ else h=`<div class="sbbig"><div class="k">지금 ★ 자리</div><div class="v">${wt?'계산 중':'없음'}</div><div class="s">${wt?'1분쯤 걸려요':'쉬는 것도 방법이에요'}</div></div>`;
+ h+=`<div class="sbgrid">${tiles.map(x=>`<button class="sbtile${x.st?' on':''}${sel&&sel.k===x.k?' sel':''}" data-k="${x.k}"><span class="k">${mEsc(x.nm)}</span><span class="v ${x.c}">${mEsc(x.t)}</span></button>`).join('')}</div>`;
+ if(sel){h+='<div class="sbdet">';if(sel.J){h+=`<div class="sbdh">${mEsc(sel.nm)}</div><p class="note">${jd?'판정 ★ 기준을 모두 넘었어요.':'판정 ★은 학습에서 통과한 조건이 있어야 떠요.'} 진입·손절·목표는 판정 칸에 있어요.</p><button class="mplanbtn" onclick="showTab('v')">판정 칸 보기</button>`}
+  else{const Q0=sel.G.filter(x=>!x.d&&!x.star);for(const x of sel.G.filter(x=>x.d||x.star)){const tl=srNm(x.st);h+=`<div class="sbdh">${x.star?'★ ':''}${mEsc(tl)} <span class="${x.d?sideC(x.d):'mn'}">${x.wait?'계산 중':x.d?mEsc(x.st2):'신호 없음'}</span></div>`;
+   if(x.rows&&x.rows.length)h+=`<div class="sbnums">${x.rows.map(([k,vv],i)=>`<div><div class="k">${k}</div><div class="v${i===1?' mr':i===2?' mg':''}">${vv}</div></div>`).join('')}</div>`;
+   if(x.v!=null&&x.d)h+=`<p class="note">과거 ${x.n}번 · 승률 ${Math.round(x.wr*100)}% · ${x.PM?(x.v>=0?'+':'')+x.v.toFixed(0)+'% 누적':(x.v>=0?'+':'')+x.v.toFixed(2)+'R 평균'}${x.spot?' · 현물 롱':''}${x.nw&&x.nw.sig&&!x.star?' · ★ 아님':''}</p>`;
+   if(x.d&&x.nw&&(x.nw.sig||x.nw.hold)&&x.rows&&x.rows.length&&!['dt','vb'].includes(x.st)){const e=x.nw.sig?x.nw.e:x.nw.pos.e,sl=x.nw.sig?x.nw.s:x.nw.pos.s,tg=x.nw.sig?x.nw.t:x.nw.pos.t;if(e&&sl)h+=mBtns({d:x.d===1?1:0,e,s:sl,t:tg||0,tf:x.tf,src:tl,n:x.n,wr:x.wr,ev:x.PM?0:x.v})}}if(Q0.length)h+=`<p class="note">신호 없음: ${Q0.map(x=>mEsc(srNm(x.st))).join(', ')}</p>`}
+  h+='</div>'}else h+='<p class="note" style="text-align:center">칸을 누르면 자세히 보여요.</p>';
+ h+='<p class="note" style="text-align:center">15분마다 자동 확인 · ★이어도 위험은 1%</p>';
  box.innerHTML=h;const at=$('sbAt');if(at)at.textContent=BGP.at?'· '+tWhen(BGP.at).split(' ').slice(-2).join(' ')+' 확인':'';const tb=document.querySelector('#tabs button[data-tab="w"]');if(tb)tb.textContent=tot?`승부 ★${tot}`:'승부'}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.sbtile');if(!b)return;SB.sel=SB.sel===b.dataset.k?'none':b.dataset.k;try{sbRender()}catch(e){}});
 async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;try{await nqLoad(false)}catch(e){}try{await fdLoad()}catch(e){}SRC.busy=true;
 try{for(const st of['ob','dt','vb','sw','sr','lt','lf','sc','wk','wb','wm']){try{await srCompute(st,true)}catch(e){}try{if(!$('sbBox').closest('.tabp').hidden)sbRender()}catch(e){}await sleep(300)}}finally{SRC.busy=false}
 try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}BGP.at=Date.now();BGP.on=false;try{sbRender()}catch(e){}}
@@ -2061,8 +2077,8 @@ $('lrnLoad').addEventListener('click',()=>{const t=$('lrnPaste').value.trim();if
 $('lrnClear').addEventListener('click',()=>{if(Date.now()-LR.clr>4000){LR.clr=Date.now();$('lrnClear').textContent='한 번 더 누르면 지워요';setTimeout(()=>{$('lrnClear').textContent='학습 결과 지우기'},4000);return}LR.map={};lrnPersist();$('lrnClear').textContent='학습 결과 지우기';$('lrnIo').textContent='이 기기의 학습 결과를 지웠어요.';if(S.A)renderVerdict();else renderLearn()});
 $('qGo').addEventListener('click',async()=>{S.quickOn=true;const g=$('qGo');g.textContent='다시 비교하기';g.disabled=true;try{if(S.mkt==='coin'&&S.live)await load(true)}finally{g.disabled=false}renderQuick()});
 // tab buttons: show one part of the page at a time
-const TABS=['v','w','g','a','m','c','i','l','j'];
-function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
+const TABS=['v','w','g','a','m','c','i','l','j','x'];
+function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));if(document.body.classList.contains('clean')&&['a','m','c','i','l'].includes(t)){const xb=$('tabs').querySelector('button[data-tab="x"]');if(xb)xb.setAttribute('aria-pressed','true')}store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
 function goTo(t,id,blk){showTab(t);const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);const n=$('tabs');if(n.getBoundingClientRect&&n.getBoundingClientRect().top<0&&n.scrollIntoView)n.scrollIntoView({block:'start'})});
 $('lrnPick').addEventListener('click',()=>{const d=$('lrnFile').closest('details');if(d)d.open=true;$('lrnFile').click()});
@@ -2135,8 +2151,9 @@ if($('caTf')&&$('caBox')){$('caTf').addEventListener('click',ev=>{const b=ev.tar
 try{styleShow()}catch(e){}
 setTimeout(()=>{bgPrefetch()},8000);setInterval(()=>{if(Date.now()-BGP.at>15*60000)bgPrefetch()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-BGP.at>15*60000)setTimeout(bgPrefetch,5000)});
 try{localStorage.removeItem('rrc:srRec');localStorage.removeItem('rrc:srLive')}catch(e){}
+// 본인 앱 정리 화면 (배포용에선 build.py가 이 줄을 지움): 탭 5개(판정·승부·차트·일지·더보기), 큰 판정 글씨. 표시만 바뀜.
+document.body.classList.add('clean');document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.xgrid button[data-go]');if(b){showTab(b.dataset.go);window.scrollTo&&window.scrollTo(0,0)}});
 }
-
 </script>
 </body>
 </html>

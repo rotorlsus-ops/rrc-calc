@@ -575,6 +575,68 @@ function srStats(T,lt){const n=T.length;if(!n)return{n:0};const w=T.filter(x=>(l
  return{n,wr:w/n,avg:Rs.length?cum/Rs.length:0,sum:cum,dd,ls}}
 //={SR,srRun,srStats,srEma,srAtr,srSma};
 
+// ---- 차트분석: classic chart patterns with fixed textbook definitions, scored on this coin's own past candles. Display only; separate from the verdict. ----
+const CP={
+ engulf:{nm:'장악형 캔들',ds:['상승 장악형','하락 장악형'],tip:'앞 캔들 몸통을 반대 색 캔들이 통째로 덮음 (하락·상승 뒤)'},
+ hammer:{nm:'망치형·유성형',ds:['망치형','유성형'],tip:'아래(위) 꼬리가 몸통의 2배 이상 (하락·상승 뒤)'},
+ dbl:{nm:'쌍바닥·쌍봉',ds:['쌍바닥 돌파','쌍봉 이탈'],tip:'비슷한 높이의 저점(고점) 두 번, 그 사이 고점(저점)을 종가로 넘김'},
+ brk:{nm:'50봉 돌파',ds:['50봉 고점 돌파','50봉 저점 이탈'],tip:'직전 50봉 최고가(최저가)를 종가로 처음 넘김'},
+ tri:{nm:'삼각수렴 돌파',ds:['삼각수렴 위로 돌파','삼각수렴 아래로 이탈'],tip:'20봉 동안 고점은 낮아지고 저점은 높아지다가 종가로 빠져나감'},
+ flag:{nm:'깃발형',ds:['상승 깃발','하락 깃발'],tip:'5봉에 평균 흔들림 3배 이상 급하게 움직인 뒤 좁게 쉬다가 같은 방향으로 돌파'},
+ cross:{nm:'골든·데드크로스',ds:['골든크로스','데드크로스'],tip:'50봉 이동평균이 200봉 이동평균을 위(아래)로 뚫음'}
+};
+function cpSlope(a){const n=a.length;let sx=0,sy=0,sxy=0,sxx=0;for(let i=0;i<n;i++){sx+=i;sy+=a[i];sxy+=i*a[i];sxx+=i*i}return(n*sxy-sx*sy)/(n*sxx-sx*sx)}
+// returns [{p,d,i}] for every completed pattern at candle i (uses only candles <= i)
+function cpScan(K){const n=K.length,out=[],A=srAtr(K,14),C=K.map(x=>x.c),M50=srSma(C,50),M200=srSma(C,200),last={};const add=(p,d,i)=>{const k=p+d;if(last[k]!=null&&i-last[k]<4)return;last[k]=i;out.push({p,d,i})};
+const PV=3,pl=[],ph=[];
+for(let i=12;i<n;i++){const a=A[i];if(!a)continue;const k=K[i],q=K[i-1],body=Math.abs(k.c-k.o),rg=k.h-k.l;
+ // swing points confirmed PV bars later
+ const j=i-PV;if(j>=PV){let lo=true,hi=true;for(let x=j-PV;x<=j+PV;x++){if(x===j)continue;if(K[x].l<=K[j].l)lo=false;if(K[x].h>=K[j].h)hi=false}if(lo)pl.push(j);if(hi)ph.push(j)}
+ if(q.c<q.o&&k.c>k.o&&k.o<=q.c&&k.c>=q.o&&body>=Math.abs(q.c-q.o)&&q.c<K[i-4].c)add('engulf',1,i);
+ if(q.c>q.o&&k.c<k.o&&k.o>=q.c&&k.c<=q.o&&body>=Math.abs(q.c-q.o)&&q.c>K[i-4].c)add('engulf',-1,i);
+ if(rg>0){const lw=Math.min(k.o,k.c)-k.l,uw=k.h-Math.max(k.o,k.c),b=Math.max(body,0.1*rg);if(lw>=2*b&&uw<=0.25*rg&&k.c<K[i-5].c)add('hammer',1,i);if(uw>=2*b&&lw<=0.25*rg&&k.c>K[i-5].c)add('hammer',-1,i)}
+ if(pl.length>=2){const p2=pl[pl.length-1],p1=pl[pl.length-2];if(p2-p1>=5&&p2-p1<=60&&i>p2&&i-p2<=20&&Math.abs(K[p1].l-K[p2].l)<=0.5*(A[p2]||a)){let nk=-Infinity;for(let x=p1;x<=p2;x++)nk=Math.max(nk,K[x].h);if(k.c>nk&&q.c<=nk)add('dbl',1,i)}}
+ if(ph.length>=2){const p2=ph[ph.length-1],p1=ph[ph.length-2];if(p2-p1>=5&&p2-p1<=60&&i>p2&&i-p2<=20&&Math.abs(K[p1].h-K[p2].h)<=0.5*(A[p2]||a)){let nk=Infinity;for(let x=p1;x<=p2;x++)nk=Math.min(nk,K[x].l);if(k.c<nk&&q.c>=nk)add('dbl',-1,i)}}
+ if(i>=51){let hh=-Infinity,ll=Infinity;for(let x=i-50;x<i;x++){hh=Math.max(hh,K[x].h);ll=Math.min(ll,K[x].l)}let ph2=-Infinity,pl2=Infinity;for(let x=i-51;x<i-1;x++){ph2=Math.max(ph2,K[x].h);pl2=Math.min(pl2,K[x].l)}if(k.c>hh&&q.c<=ph2)add('brk',1,i);if(k.c<ll&&q.c>=pl2)add('brk',-1,i)}
+ if(i>=21){const W=K.slice(i-20,i),sh=cpSlope(W.map(x=>x.h)),sl=cpSlope(W.map(x=>x.l));let hh=-Infinity,ll=Infinity;for(const x of W){hh=Math.max(hh,x.h);ll=Math.min(ll,x.l)}if(sh<0&&sl>0&&hh-ll<=4*a){if(k.c>hh&&q.c<=hh)add('tri',1,i);if(k.c<ll&&q.c>=ll)add('tri',-1,i)}}
+ if(i>=12){const mv=K[i-6].c-K[i-11].c;let hh=-Infinity,ll=Infinity;for(let x=i-6;x<i;x++){hh=Math.max(hh,K[x].h);ll=Math.min(ll,K[x].l)}if(hh-ll<=1.5*a){if(mv>=3*a&&k.c>hh)add('flag',1,i);if(mv<=-3*a&&k.c<ll)add('flag',-1,i)}}
+ if(M50[i]!=null&&M200[i]!=null&&M50[i-1]!=null&&M200[i-1]!=null){if(M50[i]>M200[i]&&M50[i-1]<=M200[i-1])add('cross',1,i);if(M50[i]<M200[i]&&M50[i-1]>=M200[i-1])add('cross',-1,i)}}
+return{hits:out,A,M200}}
+// outcome after a pattern at i: enter next open, stop 1 ATR, target 2 ATR, at most H bars. ok = +1 ATR reached before -1 ATR.
+function cpOut(K,A,i,d,cost,H){const n=K.length;if(i+1>=n||!A[i])return null;const a=A[i],e=K[i+1].o,s=e-d*a,t=e+d*2*a,one=e+d*a;let ok=null,x=null;
+ for(let j=i+1;j<n&&j<=i+H;j++){const c=K[j];const hs=d===1?c.l<=s:c.h>=s,h1=d===1?c.h>=one:c.l<=one,ht=d===1?c.h>=t:c.l<=t;if(ok==null){if(hs&&!h1)ok=false;else if(h1&&!hs)ok=true;else if(hs&&h1)ok=false}if(hs){x=s;break}if(ht){x=t;break}}
+ if(x==null){if(i+H>=n)return{open:true};x=K[i+H].c}if(ok==null)ok=d*(x-e)>0;return{ok,R:(d*(x-e)-cost*(e+x))/a}}
+function cpStats(K,cost,H){const sc=cpScan(K),S={},n=K.length;for(const h of sc.hits){if(h.i>=n-1)continue;const o=cpOut(K,sc.A,h.i,h.d,cost,H);if(!o||o.open)continue;const tr=sc.M200[h.i]==null?null:(h.d===1?K[h.i].c>sc.M200[h.i]:K[h.i].c<sc.M200[h.i]);
+ for(const key of [h.p+'|'+h.d,...(tr?[h.p+'|'+h.d+'|t']:[])]){const g=S[key]||(S[key]={n:0,ok:0,R:0});g.n++;if(o.ok)g.ok++;g.R+=o.R}}
+ const now=sc.hits.filter(h=>h.i>=n-3);const a=sc.A[n-1],m2=sc.M200[n-1];return{S,now,atr:a,m200:m2,last:K[n-1],n,from:K[0].t,to:K[n-1].t}}
+//={CP,cpScan,cpOut,cpStats};
+
+// ---- 계산기 속 작은 AI의 계산 부분 (앱과 Termux가 같이 씀). 시간봉·방향마다 로지스틱 회귀 하나. 판정·★·알림 계산에는 안 씀. ----
+// 입력: 지표 조건(켜짐 1/꺼짐 0), 추세장 여부, RSI·ADX·펀딩비 위치, 분석 칸 차트 모양(최근 3봉 안), 상수 1.
+// 정답: 그 캔들 종가에 들어가서 손절 ATR 1배, 목표 ATR 2배일 때 목표가 먼저 닿았나 (48봉 안, 비용 뺀 R도 같이).
+// 앞 70%로 배우고 뒤 30%(배울 때 안 쓴 기간)로 시험: 확률 상위 20% 자리가 20번 이상, 평균 플러스, 전체보다 0.05R 이상 낫고, 우연일 확률 20% 이하면 통과.
+const AIM_H=48,AIM_TR=2,AIM_TOP=0.2;let AIM_PK_=null;const aimPKs=()=>AIM_PK_||(AIM_PK_=Object.keys(CP).flatMap(p=>[p+'L',p+'S']));
+function aimPat(K){const n=K.length,o={};try{const sc=cpScan(K);for(const h of sc.hits){const key=h.p+(h.d>0?'L':'S');const a=o[key]||(o[key]=new Uint8Array(n));for(let j=h.i;j<Math.min(n,h.i+3);j++)a[j]=1}}catch(e){}return o}
+function aimRow(A,i,pat,ids){const ix=[],vx=[];ids.forEach((id,j)=>{if(A.F[id]&&A.F[id][i]){ix.push(j);vx.push(1)}});let j=ids.length;const rg=A.reg&&A.reg[i];if(rg==='trend'){ix.push(j);vx.push(1)}j++;
+ const r=A.r&&A.r[i];if(isFinite(r)){ix.push(j);vx.push((r-50)/50)}j++;const ad=A.adx&&A.adx[i];if(isFinite(ad)){ix.push(j);vx.push(Math.min(ad,60)/60)}j++;const fp=A.fundP&&A.fundP[i];if(fp!=null&&isFinite(fp)){ix.push(j);vx.push(fp-0.5)}j++;
+ for(const k of aimPKs()){if(pat[k]&&pat[k][i]){ix.push(j);vx.push(1)}j++}ix.push(j);vx.push(1);return{ix,vx}}
+const aimDim=ids=>ids.length+4+aimPKs().length+1;
+function aimLab(K,atr,i,d,cost){const n=K.length,a=atr[i];if(i+1>=n||!(a>0))return null;const e=K[i].c,s=e-d*a,t=e+d*AIM_TR*a;for(let j=i+1;j<n&&j<=i+AIM_H;j++){const c=K[j];if(d===1?c.l<=s:c.h>=s)return{y:0,R:(-a-cost*(e+s))/a};if(d===1?c.h>=t:c.l<=t)return{y:1,R:(AIM_TR*a-cost*(e+t))/a}}if(i+AIM_H>=n)return null;const x=K[i+AIM_H].c;return{y:0,R:(d*(x-e)-cost*(e+x))/a}}
+const aimP=(w,r)=>{let z=0;for(let k=0;k<r.ix.length;k++)z+=(w[r.ix[k]]||0)*r.vx[k];return 1/(1+Math.exp(-Math.max(-30,Math.min(30,z))))};
+async function aimFit(rows,Y,m,w0,it,yieldFn){const w=w0&&w0.length===m?Float64Array.from(w0):new Float64Array(m),g=new Float64Array(m),n=rows.length,lr=0.8,l2=2e-3;
+ for(let k=0;k<it;k++){g.fill(0);for(let q=0;q<n;q++){const r=rows[q],e=aimP(w,r)-Y[q];for(let t=0;t<r.ix.length;t++)g[r.ix[t]]+=e*r.vx[t]}for(let j=0;j<m;j++)w[j]-=lr*(g[j]/n+l2*w[j]);if(yieldFn&&k%30===29)await yieldFn()}return Array.from(w,x=>+x.toFixed(5))}
+// train one model on closed candles K (with its analysis A) for side d ('L'/'S'); null when there is too little data
+async function aimTrain(K,A,ids,pat,d,cost,yieldFn){const n=K.length,atr=A.atr,sg2=d==='L'?1:-1,I=[],Y=[],RR=[];for(let j=250;j<n;j++){const l=aimLab(K,atr,j,sg2,cost);if(!l)continue;I.push(j);Y.push(l.y);RR.push(l.R)}if(I.length<300)return null;
+ const rows=I.map(j=>aimRow(A,j,pat,ids)),m=aimDim(ids),cut=Math.floor(I.length*0.7),trN=I.findIndex(j=>j>=I[cut]-AIM_H),tr=trN>0?trN:cut;
+ const wT=await aimFit(rows.slice(0,tr),Y.slice(0,tr),m,null,150,yieldFn);const ps=rows.slice(cut).map(r=>aimP(wT,r)),tR=RR.slice(cut),tY=Y.slice(cut);
+ const ord=ps.map((p,q)=>q).sort((a,b)=>ps[b]-ps[a]),top=ord.slice(0,Math.max(1,Math.round(ord.length*AIM_TOP))),thr=ps[top[top.length-1]],thr5=ps[ord[Math.max(0,Math.round(ord.length*0.05)-1)]],tm=top.reduce((s,q)=>s+tR[q],0)/top.length,all=tR.reduce((s,x)=>s+x,0)/tR.length;
+ const sd=Math.sqrt(top.reduce((s,q)=>s+(tR[q]-tm)**2,0)/Math.max(1,top.length-1)),z=sd>0?tm/(sd/Math.sqrt(top.length)):0,pv=z>0?Math.min(0.5,0.5*Math.exp(-0.717*z-0.416*z*z)):0.5,wr=top.filter(q=>tY[q]===1).length/top.length,base=Y.reduce((s,x)=>s+x,0)/Y.length;
+ const ok=top.length>=20&&tm>0&&tm>=all+0.05&&pv<=0.2,w=await aimFit(rows,Y,m,wT,60,yieldFn);
+ return{at:Date.now(),f:ids,w,thr,thr5,base,test:{n:top.length,m:tm,all,wr,p:pv,from:K[I[cut]].t,to:K[I[I.length-1]].t,N:ps.length},ok,bars:n}}
+// a model as received from elsewhere (Termux through ntfy): check every field before use
+function aimValid(M){if(!M||typeof M!=='object'||!Array.isArray(M.f)||!Array.isArray(M.w)||M.f.length>400||!M.f.every(x=>typeof x==='string'&&/^[A-Za-z0-9]{1,24}$/.test(x))||M.w.length!==aimDim(M.f)||!M.w.every(x=>typeof x==='number'&&isFinite(x)&&Math.abs(x)<100))return false;
+ for(const k of['thr','base','at'])if(typeof M[k]!=='number'||!isFinite(M[k]))return false;const T=M.test;if(!T||!['n','m','all','wr','p'].every(k=>typeof T[k]==='number'&&isFinite(T[k])))return false;return M.thr>=0&&M.thr<=1&&M.base>=0&&M.base<=1}
+
 // ---- computer script: node rrc_learn.js --sym BTCUSDT,ETHUSDT --tf 15m,1h,4h,1d ----
 const fs=require('fs'),path=require('path');
 function argv(){const a={},v=process.argv.slice(2);for(let i=0;i<v.length;i++){const m=v[i].match(/^--([a-z-]+)(?:=(.*))?$/);if(!m)continue;if(m[2]!=null)a[m[1]]=m[2];else if(v[i+1]&&!v[i+1].startsWith('--'))a[m[1]]=v[++i];else a[m[1]]=true}return a}
@@ -742,6 +804,25 @@ const NW=!a['no-news']&&!a.offline&&!a.test?(()=>{const FEEDS=[['CoinDesk','http
     const big=BIG.test(title);nNew++;await pub({topic:NEWS_TOPIC,title:src,message:title,click:link,tags:big?['big']:['news'],priority:1});
     if(big&&!first&&nBig<3){nBig++;console.log(`  ${hm()} >>> [큰 뉴스] ${src}: ${title}`);(cf.newsLog||(cf.newsLog=[])).push({t:Date.now(),src,title:title.slice(0,120)});cf.newsLog=cf.newsLog.filter(x=>Date.now()-x.t<14*864e5);await push(`[큰 뉴스] ${src}`,title+'\n뉴스로 크게 움직일 수 있어요. 손절 꼭 걸고, 새로 들어가는 건 조심하세요.',4,['newspaper'])}await wait(200)}}
   first=false;cf.newsSeen=[...seen].slice(-600);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}if(nNew)console.log(`  ${hm()} 코인 뉴스 ${nNew}개 받음${nBig?` (큰 뉴스 ${nBig}개 알림)`:''}`)}}})():null;
+// 계산기 속 작은 AI (Termux): 화면이 꺼져도 돌아요. 시간봉마다 더 긴 과거(5분·15분 6천, 1시간·4시간 1만, 1일 전부)로 1시간마다(1일·4시간은 그 봉마다) 다시 배우고,
+// 배울 때 안 쓴 최근 30%로 시험. 배운 모델은 앱으로 보내고(AI_TOPIC, ntfy, 앱이 더 새 것만 씀), 통과한 모델이 시험 상위 5% 확률을 내면 알림. 판정·★엔 안 씀. 끄려면 --no-ai.
+const AI_TOPIC='kms-rrc-ai-3c7e19d4b2';
+const AIW=!a['no-ai']&&!a.offline&&!a.test?(()=>{const TFS=[['5m','스캘핑',6],['15m','단타',6],['1h','단타',10],['4h','스윙',10],['1d','장투',4]],TN={'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'1일봉'},sym=WS[0]||'BTCUSDT',M={},K={},FU={at:0,v:null},sent=new Set((cf.aiSent||[]).slice(-300)),last={};let at=0;
+ const get=async(tf,pg)=>{const c=K[tf],TF=TF_MS[tf];if(c&&c.length>500){try{const nw=await fetchLongWith(fetchFn,sym,tf,1,null,null,hosts);if(nw.length&&nw[0].t<=c[c.length-1].t+TF){K[tf]=c.filter(x=>x.t<nw[0].t).concat(nw).slice(-pg*1000);return K[tf]}}catch(e){}}K[tf]=await fetchLongWith(fetchFn,sym,tf,pg,null,null,hosts);return K[tf]};
+ const pub=async o=>{try{await fetch(base+'/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o),signal:AbortSignal.timeout(15000)})}catch(e){}};
+ const f=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:4)},sg=v=>(v>=0?'+':'')+v.toFixed(2);
+ return{async tick(force){if(!force&&Date.now()-at<15*60000)return;at=Date.now();const U=sym.replace(/USDT$/,'');let nT=0;
+  if(!FU.v||Date.now()-FU.at>36e5){try{FU.v=await fetchFunding(fetchFn,sym,Date.now()-4000*864e5,fhosts);FU.at=Date.now()}catch(e){}}
+  for(const[tf,stn,pg]of TFS){try{const TF=TF_MS[tf],raw=await get(tf,pg),now=Date.now(),Kc=raw.filter(x=>x.t+TF<=now);if(Kc.length<600)continue;let htf=null;const ht=HTF[tf];
+    if(ht){try{htf={tf:ht,k:await get(ht,Math.min(10,Math.ceil(pg*TF/TF_MS[ht])+1))}}catch(e){}}const k=Kc.slice();if(FU.v)k.fund=FU.v;const A=analyze(k,htf,tf),ids=Object.keys(A.F).sort(),pat=aimPat(k),i=k.length-1;
+    for(const d of['L','S']){if(tf==='1d'&&d==='S')continue;const key=tf+d;let m=M[key];if(!m||Date.now()-m.at>Math.max(TF,36e5)||m.f.join()!==ids.join()){const nm=await aimTrain(k,A,ids,pat,d,fee,()=>wait(0));if(nm){m=M[key]=nm;nT++;
+      await pub({topic:AI_TOPIC,title:'ai',priority:1,tags:['ai'],message:JSON.stringify({v:1,sym,tf,d,at:nm.at,f:ids.join(','),w:nm.w,thr:+nm.thr.toFixed(5),thr5:+nm.thr5.toFixed(5),base:+nm.base.toFixed(5),test:{n:nm.test.n,m:+nm.test.m.toFixed(4),all:+nm.test.all.toFixed(4),wr:+nm.test.wr.toFixed(4),p:+nm.test.p.toFixed(4),N:nm.test.N},ok:nm.ok,bars:nm.bars})})}}
+     if(!m)continue;const p=aimP(m.w,aimRow(A,i,pat,m.f)),ak=key+'|'+k[i].t;if(!m.ok||!(p>=m.thr5)||sent.has(ak)||(last[key]&&k[i].t-last[key]<4*TF))continue;sent.add(ak);last[key]=k[i].t;
+     const a2=A.atr[i];if(!(a2>0))continue;const sd=d==='L'?1:-1,e=k[i].c,title=`[AI] ${U} ${TN[tf]} ${d==='L'?'롱':'숏'} 확률 ${Math.round(p*100)}%`;
+     const lines=[`목표가 손절보다 먼저 닿을 확률 ${Math.round(p*100)}% (보통 ${Math.round(m.base*100)}%)`,`진입 약 ${f(e)} · 손절 ${f(e-sd*a2)} · 목표 ${f(e+sd*AIM_TR*a2)}`,`배울 때 안 쓴 최근 기간: 확률 상위 ${m.test.n}번 평균 ${sg(m.test.m)}R (전체 ${sg(m.test.all)}R)`,tf==='1d'?'현물 롱으로 보세요.':'',`계산기 속 작은 AI예요. 판정과는 따로고, 주문은 직접 하세요.`].filter(Boolean);
+     console.log(`  ${hm()} >>> ${title}\n      `+lines.join('\n      '));cf.aiSent=[...sent].slice(-300);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}await push(title,lines.join('\n'),3,['robot'])}}catch(e){console.log(`  작은 AI ${tf} 오류: ${e&&e.message||e}`)}await wait(300)}
+  if(nT)console.log(`  ${hm()} 작은 AI ${nT}개 다시 배움 (앱에도 보냄): `+Object.entries(M).map(([k,m])=>`${k} ${m.ok?'통과':'아직'}`).join(', '))}}})():null;
+if(AIW)console.log('계산기 속 작은 AI도 15분마다 확인하고 1시간마다 다시 배워요. 배운 건 앱으로 보내고, 확률이 아주 높은 자리만 알려요. 끄려면 --no-ai.');
 if(NW)console.log('코인 뉴스도 10분마다 받아요 (CoinDesk·Cointelegraph·블록미디어). 큰 뉴스는 알림, 나머지는 앱 지표 칸에 보여요. 끄려면 --no-news.');
 if(STW)console.log('\n매매법도 15분마다 확인해요 (15분 돌파·첫 30분·변동성 돌파·스윙 2가지·200일선·주봉 3가지). 새 신호가 나오면 한 번 알려 드려요. 끄려면 --no-style.');
 const COL=!a['no-collect']&&!a.offline&&!a.test?collectMake(WS,{once:!!a.once}):null;if(COL)try{await COL.init()}catch(e){console.log('  시장 데이터 모으기 시작 오류: '+(e&&e.message))}
@@ -794,7 +875,7 @@ if(side&&prev!==side){cnt++;process.stdout.write('\x07');const title=`${name} ${
 catch(e){fails++;console.log(`  ${hm()} ${it.sym} ${it.tf} 시세를 못 받았어요 (${e&&e.message||e}). 1분 뒤 다시 해요.`)}
 await wait(400)}
 if(COL)try{await COL.tick()}catch(e){console.log('  시장 데이터 저장 오류: '+(e&&e.message))}
-if(STW)try{await STW.tick()}catch(e){console.log('  매매법 확인 오류: '+(e&&e.message))}if(NW)try{await NW.tick()}catch(e){console.log('  뉴스 확인 오류: '+(e&&e.message))}
+if(STW)try{await STW.tick()}catch(e){console.log('  매매법 확인 오류: '+(e&&e.message))}if(NW)try{await NW.tick()}catch(e){console.log('  뉴스 확인 오류: '+(e&&e.message))}if(AIW)try{await AIW.tick()}catch(e){console.log('  작은 AI 오류: '+(e&&e.message))}
 try{const wn=!!a['weekly-now'];a['weekly-now']=false;await weekSend(wn)}catch(e){console.log('  주간 성적 오류: '+(e&&e.message))}
 const dt=new Date();const day=dt.toDateString();if(dt.getHours()>=9&&hb!==day){if(hb!==null)await push('손익비 계산기 감시 중',`어제부터 신호 ${cnt}번. 계속 지켜보고 있어요.${PAPER&&paperStats()?'\n'+paperStats():''}`,1,['eyes']);hb=day;cnt=0}
 if(a.once)return;if(rlOn&&Date.now()-rlAt>6*3600e3){rlAt=Date.now();{const its=readItems(inF);if(stale(its)){if(await relearn(why0(its)))relaunch()}}}if(autoUpd&&Date.now()-updAt>2*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}

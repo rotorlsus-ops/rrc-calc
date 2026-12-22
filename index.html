@@ -284,6 +284,8 @@ body.clean .btn,body.clean .mplanbtn[data-act="j"]{background:var(--card);color:
 .almt{display:none}body.clean .almt{display:inline;font-size:13px;font-weight:600;color:var(--mut);margin-left:6px}body.clean .alc>b{cursor:pointer;display:block}body.clean .alc.min>p,body.clean .alc.min>button{display:none}body.clean .alc.min{padding-top:10px;padding-bottom:10px}
 body.clean #alNote{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}body.clean #alBox .chkl{font-size:13px}
 .xgrid button.on{border:2px solid #f0b90b;color:#f0b90b}
+.prbox{margin:12px 0;padding:12px 14px;border-radius:14px;border:1px dashed #f0b90b}.prh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.prh b{font-size:17px}.prh small{font-size:12px;color:var(--mut);font-weight:500}.prh span{font-size:13px;font-weight:700;padding:3px 10px;border-radius:8px;border:1px solid var(--hair)}.prh span.on{border-color:#f0b90b;color:#f0b90b}
+.prrow{display:grid;grid-template-columns:78px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--hair);font-size:14px;line-height:1.5}.prrow>b{font-size:16px}.prrow small{color:var(--mut)}.prrow.on{background:color-mix(in srgb,#f0b90b 10%,transparent);border-radius:8px}.prres{padding:8px 0;border-top:1px solid var(--hair);font-size:15px}.prres small{color:var(--mut);font-size:12px}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -338,7 +340,7 @@ body.clean #alNote{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:v
 <section>
 <h2>최종 판정 <span class="note" id="vNote"></span></h2>
 <p class="feed" id="feedLine" hidden></p><div class="verdict" id="verdict"><p class="note">시세를 받으면 롱과 숏을 비교해요.</p></div>
-<div id="pre"></div>
+<div id="pre"></div><div id="prBox"></div>
 <div id="star"></div><details class="more" id="shBox"><summary id="shSum">과거 ★ 기록 보기 (학습에 안 쓴 기간)</summary><div id="starHist"></div></details>
 <p class="note mtfl" id="mtfLine" hidden></p><p class="note mtfl" id="srLine" hidden></p><p class="note mtfl" id="obLine" hidden></p>
 <details class="more"><summary>롱·숏 가격과 숫자 보기</summary><div class="sides" id="sides"></div></details>
@@ -1459,6 +1461,29 @@ const op=pageOrder(S.k,S.A,i,b,d,S.tf,S.sym);if(!op||op.skip||!isFinite(op.t)||!
 const tr={auto:true,trial:true,style:st0,paper:true,star:false,id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),sym:S.sym,mkt:S.mkt,tf:S.tf,unit:unit(),dir:d,lev:1,e,s:op.s,t:op.t,qty:op.qty||1,cap:num('cap')||0,risk:num('riskp')||0,fee:(num('fee')||0)/100,rr:Math.abs(op.t-e)/risk,minrr:num('minrr')||2,liq:null,maxLev:null,margin:0,verdict:{t:'시험용',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:b.te&&b.te.n?{wr:b.te.wr,ev:b.te.ev,n:b.te.n,src:'길게 학습'}:null,why:{entry:`시험용 모의 (${STY[st0].tfs.map(t=>STF[t]).join('·')+'봉'}): 기준을 못 넘었지만 이 스타일에서 본전에 가장 가까웠던 ${SN[d]} 조건이 맞아서 저절로 적었어요. 판정과는 상관없어요. 지정가 ${fmt(e)}에 닿으면 체결로 봐요.`,stop:`${fmt(op.s)}`,tp:`${fmt(op.t)}`},flags:[],status:'open',memo:'',filled:false,fillBy:Math.max(op.until||0,Date.now()+15*60000),autoKey:key};
 jSave(tr);add++}if(add)renderJ()}catch(e){console.error(e)}}
 
+// 연습 자리를 다른 시간봉 화면에서도 쌓기: 15분마다 후보 시간봉 캔들을 따로 받아 조건이 맞으면 trialPaper와 같은 규칙으로 일지 [시험용]에 모의 진입. 판정·학습엔 영향 없음.
+async function trialBg(){try{if(store.get('autoPaper',true)===false||S.mkt!=='coin'||!S.sym||typeof LR==='undefined'||!LR.map)return;const sym=S.sym,need={};
+ for(const st of['sc','dt','sw','lt'])for(const d of['L','S']){if(st==='lt'&&d==='S')continue;const t=trialSelP(sym,d,STY[st].tfs);if(!t||t.tf===S.tf)continue;const q=(need[t.tf]=need[t.tf]||[]);if(!q.includes(d))q.push(d)}
+ for(const tf of Object.keys(need)){const TF=TF_MS[tf];const k=await fetchLongWith(bfetch,sym,tf,3,null,null);if(!k||k.length<320)continue;let htf=null;const ht=HTF[tf];if(ht){try{htf={tf:ht,k:await fetchLongWith(bfetch,sym,ht,2,null,null)}}catch(e){}}
+  try{const f=await fundRecent(sym);if(f)k.fund=f}catch(e){}await sleep(20);const A=analyze(k,htf,tf),n=k.length-1,i=k[n].t+TF>Date.now()?n-1:n,st0=styOf(tf);
+  for(const d of need[tf]){const it=LR.map[lKey(sym,tf)];const b=it&&trialPick(it.sides[d],A,i);if(!b)continue;const key=`T|${sym}|${tf}|${d}|${k[i].t}`;if(J.list.some(x=>x.autoKey===key||(x.trial&&!x.past&&x.status==='open'&&x.sym===sym&&x.tf===tf&&x.dir===d)))continue;
+   const op=pageOrder(k,A,i,b,d,tf,sym);if(!op||op.skip||!isFinite(op.t)||!isFinite(op.s))continue;const e=op.lp??op.e,risk=Math.abs(e-op.s);if(!(risk>0))continue;
+   jSave({auto:true,trial:true,style:st0,paper:true,star:false,id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),sym,mkt:'coin',tf,unit:sym.replace(/USDT$/,''),dir:d,lev:1,e,s:op.s,t:op.t,qty:op.qty||1,cap:num('cap')||0,risk:num('riskp')||0,fee:(num('fee')||0)/100,rr:Math.abs(op.t-e)/risk,minrr:num('minrr')||2,liq:null,maxLev:null,margin:0,verdict:{t:'시험용',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:b.te&&b.te.n?{wr:b.te.wr,ev:b.te.ev,n:b.te.n,src:'길게 학습'}:null,why:{entry:`연습 자리 (${TFN[tf]}봉, 다른 화면에서 자동): 기준은 못 넘었지만 본전에 가장 가까웠던 ${SN[d]} 조건이 맞아서 저절로 적었어요. 판정과는 상관없어요. 지정가 ${fmt(e)}에 닿으면 체결로 봐요.`,stop:`${fmt(op.s)}`,tp:`${fmt(op.t)}`},flags:[],status:'open',memo:'',filled:false,fillBy:Math.max(op.until||0,Date.now()+15*60000),autoKey:key});renderJ()}}
+ try{prRender()}catch(e){}}catch(e){console.error(e)}}
+// 연습 자리 (본인 앱 판정 칸): 기준을 못 넘었지만 본전에 가장 가까운 조건(시험용 모의와 같은 후보)을 보여 주고, 조건이 맞으면 trialPaper가 모의로 저절로 들어감. 판정·★·알림과 상관없음.
+function prRender(){const box=$('prBox');if(!box)return;if(S.mkt!=='coin'||!S.A||!S.k||S.k.length<3||typeof LR==='undefined'||!LR.map){box.innerHTML='';return}
+ const i=evalIdx(),st0=styOf(S.tf),U=S.sym.replace(/USDT$/,'');let rows='',live=0;
+ const none=[];for(const st of['sc','dt','sw','lt'])for(const d of['L','S']){if(st==='lt'&&d==='S')continue;const nm=STY[st].nm+' '+(d==='L'?'롱':'숏');let t=null;try{t=trialSelP(S.sym,d,STY[st].tfs)}catch(e){}
+  if(!t){none.push(nm);continue}const info=`${TFN[t.tf]}봉 · 최근 시험 ${t.n}번 · 평균 ${(t.ev>=0?'+':'')+t.ev.toFixed(2)}R`;
+  const o=J.list.find(x=>x.trial&&!x.past&&x.status==='open'&&x.sym===S.sym&&x.tf===t.tf&&x.dir===d);let nowOk=false;if(!o&&t.tf===S.tf){try{nowOk=!!trialPick(LR.map[lKey(S.sym,S.tf)].sides[d],S.A,i)}catch(e){}}
+  if(o){live++;rows+=`<div class="prrow on"><b class="${d==='L'?'mg':'mr'}">${mEsc(nm)}</b><span>${info}<br><b>모의 진입 중</b> · 진입 ${fmt(o.e)} · 손절 <span class="mr">${fmt(o.s)}</span> · 목표 <span class="mg">${fmt(o.t)}</span>${o.filled===false?' (체결 기다림)':''}</span></div>`}
+  else rows+=`<div class="prrow"><b class="${d==='L'?'mg':'mr'}">${mEsc(nm)}</b><span>${info}<br><small>${nowOk?'지금 조건 맞음 · 곧 모의로 들어가요':'조건이 맞을 때까지 기다리는 중 (15분마다 확인)'}</small></span></div>`}
+ if(none.length)rows+=`<div class="prrow"><b></b><span><small>후보 없음: ${none.map(mEsc).join(', ')}</small></span></div>`;
+ const C=J.list.filter(x=>x.trial&&!x.past&&x.status==='closed'&&isFinite(x.R)),n=C.length,w=C.filter(x=>x.R>0).length,av=n?C.reduce((a,x)=>a+x.R,0)/n:0;
+ const P=J.list.filter(x=>x.trial&&x.past&&x.status==='closed'&&isFinite(x.R)),pn=P.length,pw=P.filter(x=>x.R>0).length,pav=pn?P.reduce((a,x)=>a+x.R,0)/pn:0;
+ const res=n?`<b>${n}번 끝남</b> · 승률 ${Math.round(w/n*100)}% · 평균 <span class="${av>0?'mg':'mr'}">${(av>=0?'+':'')+av.toFixed(2)}R</span>`:'아직 끝난 연습이 없어요';
+ const verdictTxt=n>=30?(av>0?'30번 넘게 플러스예요. 그래도 실전은 1% 위험부터.':'30번 넘게 해 봤는데 마이너스예요. 이 후보는 실전에 쓰지 마세요.'):`판단까지 ${30-n}번 남았어요`;
+ box.innerHTML=`<div class="prbox"><div class="prh"><b>연습 자리 <small>(모의만, 실제 돈 아님)</small></b><span class="${live?'on':''}">${live?'진입 중':'기다림'}</span></div>${rows}<div class="prres">${res}<br><small>${verdictTxt}${pn?` · 지난 기간 다시 돌려 본 것 ${pn}번 · 승률 ${Math.round(pw/pn*100)}% · ${(pav>=0?'+':'')+pav.toFixed(2)}R`:''}</small></div><p class="note">판정이 "쉬기"여도 본전에 가장 가까웠던 ${U} 조건이 맞으면 저절로 모의로 들어가요. 기록은 일지의 [시험용]에 쌓여요.</p></div>`}
 // fill the trial record from the past: replay the trial long/short conditions over the period the learning did not use (from the hold-out start to now),
 // with the same limit-entry, stop and target rules as the live trial trades, and log each one as "과거 시험". Display/journal only, never used by verdicts.
 async function trialBackfill(){const say=t=>{const n=$('trialFillNote');if(n)n.textContent=t};const bt=$('trialFill');
@@ -1696,7 +1721,7 @@ function sbRender(){const box=$('sbBox');if(!box)return;if(S.mkt!=='coin'){box.i
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.sbtile');if(!b)return;SB.sel=SB.sel===b.dataset.k?'none':b.dataset.k;try{sbRender()}catch(e){}});
 async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||document.hidden)return;if(SRC.busy)return;BGP.on=true;try{await nqLoad(false)}catch(e){}try{await fdLoad()}catch(e){}SRC.busy=true;
 try{for(const st of['ob','dt','vb','sw','sr','lt','lf','sc','wk','wb','wm']){try{await srCompute(st,true)}catch(e){}try{if(!$('sbBox').closest('.tabp').hidden)sbRender()}catch(e){}await sleep(300)}}finally{SRC.busy=false}
-try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}BGP.at=Date.now();BGP.on=false;try{sbRender()}catch(e){}}
+try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}try{await trialBg()}catch(e){}BGP.at=Date.now();BGP.on=false;try{sbRender()}catch(e){}}
 
 // ---- 매매법 (trading styles) : fixed, published rules, run as-is on past candles. Separate from the indicator learning and the verdict. ----
 // Nothing here is tuned to the data: the numbers are the textbook ones, so the whole history is an out-of-sample test.
@@ -2117,7 +2142,7 @@ const favHas=f=>favList().some(x=>x.m===f.m&&x.s===f.s);
 const favName=f=>f.m==='coin'?(f.s===GOLD?'금':f.s.replace(/USDT$/,'')):f.s;
 const favKind=f=>f.m==='stock'?'미국 주식':f.s===GOLD?'금 (PAXG)':'코인';
 function favSave(){try{if(!S.verdict||!S.sides||!S.sym)return;const v=S.verdict,X=S.sides,side=v.kind==='win'?v.side:null,b=side&&X[side]&&X[side].p&&X[side].p.best;const m=favMap();m[(S.mkt==='stock'?'stock:':'coin:')+S.sym]={side,wr:b&&b.te?b.te.wr:null,star:!!side&&S.star===side,tf:S.tf,ts:Date.now()};const ks=Object.keys(m);if(ks.length>40)for(const k of ks.sort((a,b)=>m[a].ts-m[b].ts).slice(0,ks.length-40))delete m[k];store.set('favV',m);favRender()}catch(e){}}
-{const _rv=renderVerdict;renderVerdict=function(){const r=_rv.apply(this,arguments);favSave();autoPaper();trialPaper();try{sbRender()}catch(e){}try{const ab=$('caBox');if(ab&&!ab.closest('.tabp').hidden&&!CA.busy)caRender()}catch(e){}return r}}
+{const _rv=renderVerdict;renderVerdict=function(){const r=_rv.apply(this,arguments);favSave();autoPaper();trialPaper();try{sbRender()}catch(e){}try{prRender()}catch(e){}try{const ab=$('caBox');if(ab&&!ab.closest('.tabp').hidden&&!CA.busy)caRender()}catch(e){}return r}}
 function favMark(){const b=$('favStar'),on=!!S.sym&&favHas(favCur());b.setAttribute('aria-pressed',String(on));b.textContent=on?'★':'☆';b.setAttribute('aria-label',on?'즐겨찾기에서 빼기':'즐겨찾기에 넣기')}
 function favToggle(f){let a=favList();if(a.some(x=>x.m===f.m&&x.s===f.s))a=a.filter(x=>!(x.m===f.m&&x.s===f.s));else{if(a.length>=20){$('favNote').textContent='20개까지 넣을 수 있어요.';return}a.push(f)}store.set('favs',a);favMark();favRender();favTick(true)}
 function favOpen(f){if(S.loading&&f.s===S.sym)return;if(f.m==='stock'){if(S.mkt!=='stock'){setMkt('stock');setSeg('mkt','stock')}}else if(S.mkt!=='coin')setMkt('coin');$('sym').value=f.s;$('load').click();favMark();favRender();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}}

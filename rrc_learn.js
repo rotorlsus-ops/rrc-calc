@@ -727,6 +727,22 @@ const STW=!a['no-style']&&!a.offline&&!a.test&&typeof SR!=='undefined'?(()=>{con
    lines.push(`과거 ${sA.n}번 · 맞을 확률 ${sA.n?Math.round(sA.wr*100)+'%':'-'} · ${av(sA)}`,star?'★ 과거 근거가 겹친 자리예요. 그래도 한 번 위험은 1%로.':'★ 아님 (과거 근거가 부족하거나 큰 추세와 반대)');if(spot(s))lines.push('현물 롱 규칙이에요. 펀딩비·레버리지 없이 보세요.');else if(!L)lines.push('숏은 선물에서만 할 수 있어요.');lines.push('매매법 칸 규칙 그대로예요. 판정과는 따로고, 주문은 직접 하세요.');
    const title=`[매매법] ${U} ${nm(s)} ${L?'롱':'숏'}${star?' ★':''}`;console.log(`  ${hm()} >>> ${title}\n      `+lines.join('\n      '));(cf.stLog||(cf.stLog=[])).push({t:Date.now(),s,d:nw.sig,star});cf.stLog=cf.stLog.filter(x=>Date.now()-x.t<14*864e5);cf.stSent=[...sent].slice(-300);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}
    await push(title,lines.join('\n'),star?5:3,[L?'chart_with_upwards_trend':'chart_with_downwards_trend'])}catch(e){console.log(`  매매법 ${s} 확인 오류: ${e&&e.message||e}`)}await wait(300)}}}})():null;
+// 코인 뉴스: 무료 RSS(CoinDesk·Cointelegraph·블록미디어)를 10분마다 받아, 큰 뉴스(ETF·SEC·해킹·금리 등)는 휴대폰 알림, 모든 제목은 앱용 공개 뉴스 이름(NEWS_TOPIC)으로 조용히 보냄. 판정·학습엔 안 씀. 끄려면 --no-news.
+const NEWS_TOPIC='kms-rrc-news-7f3a91c2e8';
+const NW=!a['no-news']&&!a.offline&&!a.test?(()=>{const FEEDS=[['CoinDesk','https://www.coindesk.com/arc/outboundfeeds/rss/'],['Cointelegraph','https://cointelegraph.com/rss'],['블록미디어','https://www.blockmedia.co.kr/feed']];
+ const BIG=/\b(ETF|SEC|CFTC|FOMC|Fed|Powell|rate (?:cut|hike)|interest rate|CPI|hack(?:ed|er)?|exploit|stolen|liquidat\w*|ban(?:s|ned)?|bankrupt\w*|lawsuit|delist\w*|Tether|USDT depeg|Mt\.? ?Gox|Strategy|MicroStrategy|BlackRock|tariff)\b|금리|연준|파월|해킹|탈취|청산|상장폐지|파산|소송|규제|승인|ETF|관세|테더|마운트곡스/i;
+ const seen=new Set((cf.newsSeen||[]).slice(-600));let at=0;
+ const dec=x=>String(x||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;|&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/\s+/g,' ').trim();
+ const tag=(it,t)=>{const m=it.match(new RegExp('<'+t+'[^>]*>([\\s\\S]*?)</'+t+'>','i'));return m?dec(m[1]):''};
+ const okLink=u=>/^https:\/\/(www\.)?(coindesk\.com|cointelegraph\.com|blockmedia\.co\.kr)\//.test(u);
+ const pub=async(o)=>{try{await fetch(base+'/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o),signal:AbortSignal.timeout(15000)})}catch(e){}};
+ let first=!(cf.newsSeen&&cf.newsSeen.length);return{async tick(force){if(!force&&Date.now()-at<10*60000)return;at=Date.now();let nNew=0,nBig=0;
+  for(const[src,url]of FEEDS){let xml='';try{const r=await fetch(url,{headers:{'User-Agent':'Mozilla/5.0 (rrc-news)','Accept':'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(20000)});if(!r.ok)continue;xml=(await r.text()).slice(0,800000)}catch(e){continue}
+   const items=xml.split(/<item[\s>]/i).slice(1,31);for(const it of items.reverse()){const title=tag(it,'title').slice(0,200),link=tag(it,'link'),pd=Date.parse(tag(it,'pubDate'))||Date.now();if(!title||!okLink(link)||seen.has(link))continue;seen.add(link);if(Date.now()-pd>6*36e5)continue;
+    const big=BIG.test(title);nNew++;await pub({topic:NEWS_TOPIC,title:src,message:title,click:link,tags:big?['big']:['news'],priority:1});
+    if(big&&!first&&nBig<3){nBig++;console.log(`  ${hm()} >>> [큰 뉴스] ${src}: ${title}`);(cf.newsLog||(cf.newsLog=[])).push({t:Date.now(),src,title:title.slice(0,120)});cf.newsLog=cf.newsLog.filter(x=>Date.now()-x.t<14*864e5);await push(`[큰 뉴스] ${src}`,title+'\n뉴스로 크게 움직일 수 있어요. 손절 꼭 걸고, 새로 들어가는 건 조심하세요.',4,['newspaper'])}await wait(200)}}
+  first=false;cf.newsSeen=[...seen].slice(-600);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}if(nNew)console.log(`  ${hm()} 코인 뉴스 ${nNew}개 받음${nBig?` (큰 뉴스 ${nBig}개 알림)`:''}`)}}})():null;
+if(NW)console.log('코인 뉴스도 10분마다 받아요 (CoinDesk·Cointelegraph·블록미디어). 큰 뉴스는 알림, 나머지는 앱 지표 칸에 보여요. 끄려면 --no-news.');
 if(STW)console.log('\n매매법도 15분마다 확인해요 (15분 돌파·첫 30분·변동성 돌파·스윙 2가지·200일선·주봉 3가지). 새 신호가 나오면 한 번 알려 드려요. 끄려면 --no-style.');
 const COL=!a['no-collect']&&!a.offline&&!a.test?collectMake(WS,{once:!!a.once}):null;if(COL)try{await COL.init()}catch(e){console.log('  시장 데이터 모으기 시작 오류: '+(e&&e.message))}
 const paperLoad=()=>{try{const v=JSON.parse(fs.readFileSync(PF,'utf8'));return Array.isArray(v)?v:[]}catch(e){return[]}};const paperSave=L=>{try{fs.writeFileSync(PF+'.tmp',JSON.stringify(L));fs.renameSync(PF+'.tmp',PF)}catch(e){console.log('  자동 모의 파일을 못 썼어요: '+(e&&e.message))}};
@@ -750,7 +766,7 @@ if(A.length){const w=A.filter(x=>x.R>0).length,av=A.reduce((q,x)=>q+x.R,0)/A.len
 if(exp)line.push(A.length>=30?(A.reduce((q,x)=>q+x.R,0)/A.length>0?'30번 넘음: 비용 빼고 플러스예요. 그래도 실전은 작게.':'30번 넘음: 마이너스예요. 실제 돈은 쉬세요.'):`판단까지 ${30-A.length}번 더 필요해요.`);o.push(line.join('\n'))}
 const op=L.filter(x=>x.status==='open').length;if(op)o.push(`아직 안 끝난 모의 ${op}개`);
 if(COL)for(const sym of WS){const st=COL.state[sym];if(st)o.push(`시장 데이터 ${st.have.size}시간치 모임 (약 ${Math.floor(st.have.size/24)}일)`)}
-{const SL=(cf.stLog||[]).filter(x=>x.t>=wk);if(SL.length&&typeof SR!=='undefined'){const g={};for(const x of SL){const k=SR[x.s].nm+(SR[x.s].sub?' '+SR[x.s].sub:'');g[k]=g[k]||{n:0,st:0};g[k].n++;if(x.star)g[k].st++}o.push('이번 주 매매법 신호: '+Object.entries(g).map(([k,v])=>`${k} ${v.n}번${v.st?` (★${v.st})`:''}`).join(', '))}}
+{const NL=(cf.newsLog||[]).filter(x=>x.t>=wk);if(NL.length)o.push(`이번 주 큰 뉴스: ${NL.length}개 (마지막: ${NL[NL.length-1].src} ${NL[NL.length-1].title.slice(0,40)})`)}{const SL=(cf.stLog||[]).filter(x=>x.t>=wk);if(SL.length&&typeof SR!=='undefined'){const g={};for(const x of SL){const k=SR[x.s].nm+(SR[x.s].sub?' '+SR[x.s].sub:'');g[k]=g[k]||{n:0,st:0};g[k].n++;if(x.star)g[k].st++}o.push('이번 주 매매법 신호: '+Object.entries(g).map(([k,v])=>`${k} ${v.n}번${v.st?` (★${v.st})`:''}`).join(', '))}}
 o.push('돈·주문과 상관없는 기록이에요.');return o.join('\n\n')};
 const weekKey=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short',hour:'numeric',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.weekday==='Sun'&&+p.hour>=21?`${p.year}-${p.month}-${p.day}`:null};
 const weekSend=async force=>{const k=weekKey();if(!force&&(!k||cf.weekSent===k))return;const ok=await push('손익비 계산기 주간 성적',weekText(),2,['bar_chart']);if(ok&&!force){cf.weekSent=k;try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}}if(force)console.log('\n[주간 성적 미리 보기]\n'+weekText())};
@@ -778,7 +794,7 @@ if(side&&prev!==side){cnt++;process.stdout.write('\x07');const title=`${name} ${
 catch(e){fails++;console.log(`  ${hm()} ${it.sym} ${it.tf} 시세를 못 받았어요 (${e&&e.message||e}). 1분 뒤 다시 해요.`)}
 await wait(400)}
 if(COL)try{await COL.tick()}catch(e){console.log('  시장 데이터 저장 오류: '+(e&&e.message))}
-if(STW)try{await STW.tick()}catch(e){console.log('  매매법 확인 오류: '+(e&&e.message))}
+if(STW)try{await STW.tick()}catch(e){console.log('  매매법 확인 오류: '+(e&&e.message))}if(NW)try{await NW.tick()}catch(e){console.log('  뉴스 확인 오류: '+(e&&e.message))}
 try{const wn=!!a['weekly-now'];a['weekly-now']=false;await weekSend(wn)}catch(e){console.log('  주간 성적 오류: '+(e&&e.message))}
 const dt=new Date();const day=dt.toDateString();if(dt.getHours()>=9&&hb!==day){if(hb!==null)await push('손익비 계산기 감시 중',`어제부터 신호 ${cnt}번. 계속 지켜보고 있어요.${PAPER&&paperStats()?'\n'+paperStats():''}`,1,['eyes']);hb=day;cnt=0}
 if(a.once)return;if(rlOn&&Date.now()-rlAt>6*3600e3){rlAt=Date.now();{const its=readItems(inF);if(stale(its)){if(await relearn(why0(its)))relaunch()}}}if(autoUpd&&Date.now()-updAt>2*3600e3){updAt=Date.now();if(await selfUpdate(a,true)){await push('손익비 계산기 새 버전','새 버전을 받아서 감시를 다시 켰어요.',2,['arrows_counterclockwise']);relaunch()}}await wait(60000-Date.now()%60000+500)}}

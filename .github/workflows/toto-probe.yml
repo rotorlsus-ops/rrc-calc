@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir -p probe-out && node toto-feed/pastprobe.js probe-out/past4.json
+      - run: mkdir -p probe-out && node toto-feed/fixprobe.js
       - name: Save results to a side branch
         run: |
           git config user.name "toto-feed bot"

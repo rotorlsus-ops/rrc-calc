@@ -366,14 +366,15 @@ body.simple #pgLine .pg.pgEmpty{display:none}
 </section>
 
 <div class="stopday" id="guard" hidden></div>
-<nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button></nav>
+<nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button><button data-tab="x" aria-pressed="false" class="xonly">더보기</button></nav>
 <div class="tabp" data-tab="g" hidden><section><h2>차트</h2><p class="note" id="jChartNote" style="margin:6px 0 0"></p><div id="chartBox" style="margin-top:10px"><svg id="chart" width="100%" height="470" role="img" aria-label="캔들, 이동평균선, 볼린저 밴드, RSI, MACD 차트"></svg></div><details class="more" id="liqBox" hidden><summary id="liqSum">청산 몰림 보기 (추정)</summary><div class="liqreal" id="liqReal"></div><div id="liqLad"></div><p class="note" id="liqLine"></p></details><details class="more" id="srBox" hidden><summary id="srSum">지지·저항 보기</summary><div id="srLad"></div><p class="note" id="srNote"></p></details></section></div>
+<div class="tabp" data-tab="x" hidden><section><h2>더보기</h2><div class="xgrid"><button data-go="c">계산기<small>수량·손익</small></button><button data-go="l" class="xl">학습<small>조건 찾기</small></button><button data-go="j">일지<small>기록·성적</small></button></div><p class="note">간단히 보기 켜기·끄기는 맨 위에 있어요.</p></section></div>
 <div class="tabp" data-tab="v">
 
 <section>
 <h2>최종 판정 <span class="note" id="vNote"></span></h2>
 <p class="feed" id="feedLine" hidden></p><div class="verdict" id="verdict"><p class="note">시세를 받으면 롱과 숏을 비교해요.</p></div>
-<div id="pre"></div>
+<div id="pre"></div><div id="todoLine"></div><div id="spkLine"></div><div id="pgLine"></div>
 <div id="star"></div><details class="more" id="shBox"><summary id="shSum">과거 ★ 기록 보기 (학습에 안 쓴 기간)</summary><div id="starHist"></div></details>
 <p class="note mtfl" id="mtfLine" hidden></p><p class="note mtfl" id="srLine" hidden></p><p class="note mtfl" id="obLine" hidden></p>
 <details class="more"><summary>롱·숏 가격과 숫자 보기</summary><div class="sides" id="sides"></div></details>
@@ -480,6 +481,17 @@ body.simple #pgLine .pg.pgEmpty{display:none}
 <section class="adv">
 <details class="more big"><summary>내 가격으로 과거 시험 보기</summary>
 <div id="bt"><p class="note">시세와 진입·손절·목표가가 있으면 계산해요.</p></div></details>
+</section>
+<section id="xcalc">
+<h2>다른 계산기</h2>
+<details class="more big"><summary>물타기 평균단가·본전가</summary>
+<div class="seg" id="avgDir" style="margin:8px 0"><button data-v="L" aria-pressed="true">롱</button><button data-v="S" aria-pressed="false">숏</button></div>
+<div class="grid"><div><label for="avP1">1번 가격</label><input id="avP1" inputmode="decimal"></div><div><label for="avQ1">1번 수량</label><input id="avQ1" inputmode="decimal"></div><div><label for="avP2">2번 가격</label><input id="avP2" inputmode="decimal"></div><div><label for="avQ2">2번 수량</label><input id="avQ2" inputmode="decimal"></div><div><label for="avP3">3번 가격</label><input id="avP3" inputmode="decimal"></div><div><label for="avQ3">3번 수량</label><input id="avQ3" inputmode="decimal"></div><div><label for="avP4">4번 가격</label><input id="avP4" inputmode="decimal"></div><div><label for="avQ4">4번 수량</label><input id="avQ4" inputmode="decimal"></div><div><label for="avgFee">수수료 % (한 번)</label><input id="avgFee" inputmode="decimal" placeholder="수수료 칸 값"></div><div><label for="avgStop">손절가 (있으면)</label><input id="avgStop" inputmode="decimal"></div></div>
+<div id="avgOut"><p class="note">가격과 수량을 넣으면 평균단가와 본전가를 보여 줘요.</p></div></details>
+<details class="more big"><summary>펀딩비 차익 (현물 사고 같은 양 선물 숏)</summary>
+<div class="grid" style="margin-top:8px"><div><label for="faAmt">한쪽 금액 (USDT)</label><input id="faAmt" inputmode="decimal" value="100"></div><div><label for="faRate">펀딩비 % (8시간)</label><input id="faRate" inputmode="decimal"></div><div><label for="faDays">들고 있을 날</label><input id="faDays" inputmode="numeric" value="30"></div><div><label for="faLev">선물 숏 레버리지</label><input id="faLev" inputmode="decimal" value="1"></div><div><label for="faFs">현물 수수료 %</label><input id="faFs" inputmode="decimal" value="0.1"></div><div><label for="faFf">선물 수수료 %</label><input id="faFf" inputmode="decimal" value="0.05"></div></div>
+<div class="row" style="margin-top:6px"><button class="btn ghost" id="faNow">지금 펀딩비 넣기</button></div><p class="note" id="faNowNote"></p>
+<div id="faOut"><p class="note">금액·펀딩비·날짜를 넣어 주세요.</p></div></details>
 </section>
 </div>
 </div>
@@ -2039,13 +2051,14 @@ function aiSelfRender(){const box=$('prBox');if(!box||!/^BTC/.test(S.sym||'')||S
 prRender=(f=>function(){const r=f.apply(this,arguments);try{aiSelfRender()}catch(e){}return r})(prRender);
 
 // 지금 할 일 (스킬 체이닝): 쉬기 경고 → 포지션 지킴이 → 급등락 → 급등락 매매법 → 판정 → AI 확률을 차례로 보고 결론 한 줄. 본인 앱만, 주문 없음.
+const PUBV=true; // 배포용에선 build.py가 true로 바꿔요 (매매법·AI가 없으니 그 단계는 빼요)
 function todoRender(){const el2=$('todoLine');if(!el2)return;el2.innerHTML='';const steps=[];let C=null;const set=(c)=>{if(!C)C=c};
  try{const D=pgDisc();steps.push({nm:'쉬기 경고',hit:!!D.length,tx:D.length?D[0]:'없음'});if(D.length)set({lv:'bad',tx:'오늘은 새로 들어가지 마세요',sub:D[0]})}catch(e){}
  try{const O=J.list.filter(x=>x.status==='open'&&!x.paper&&!x.auto&&!x.past&&x.filled!==false),L0=pgLearn();let act=null;for(const tr of O){const r=pgEval(tr,L0);const a=r&&r.acts.find(q=>q.u===2);if(a){act={tr,a};break}}steps.push({nm:'내 포지션',hit:!!act,tx:O.length?(act?act.a.t:`${O.length}개, 할 일 없음`):'없음'});if(act)set({lv:'act',tx:`${act.tr.dir==='L'?'롱':'숏'} 포지션: ${act.a.t}`})}catch(e){}
  let plan=null;try{const R=SPKA.now,p=store.get('spkLast',null);const on=R&&R.top;steps.push({nm:'급등락',hit:!!on,tx:on?`${R.d==='L'?'급등':'급락'} ${R.top.nm} ${spkSg(R.top.pct)}%`:'없음'});if(on&&p&&p.trade&&p.trade.ok)plan={...p.trade,src:'급등락 '+p.trade.nm}}catch(e){}
- let sig=null;try{const rec=(store.get('srRec2',{})||{})['BTCUSDT']||{},lv2=(store.get('srLive2',{})||{})['BTCUSDT']||{},G=spkSigs().filter(x=>x.pl&&!/모의 진행 중/.test(x.head)).map(x=>{const st=(SPK_ST.find(q=>q[1]===x.nm)||[])[0],V=st&&rec[st]&&rec[st].tr?spkStatV(rec[st].tr.map(srUn),lv2[st]&&lv2[st].tr?lv2[st].tr.map(srUn).filter(y=>y.R!=null):[]):null,q=V&&V[x.pl.d>0?'L':'S'];return{...x,stage:q?q.stage:0,q}}).sort((a,b)=>b.stage-a.stage);sig=G[0]||null;steps.push({nm:'급등락 매매법',hit:!!sig,tx:sig?`${sig.head} · ${VL_NM[sig.stage]}`:'신호 없음'})}catch(e){}
+ let sig=null;if(!PUBV)try{const rec=(store.get('srRec2',{})||{})['BTCUSDT']||{},lv2=(store.get('srLive2',{})||{})['BTCUSDT']||{},G=spkSigs().filter(x=>x.pl&&!/모의 진행 중/.test(x.head)).map(x=>{const st=(SPK_ST.find(q=>q[1]===x.nm)||[])[0],V=st&&rec[st]&&rec[st].tr?spkStatV(rec[st].tr.map(srUn),lv2[st]&&lv2[st].tr?lv2[st].tr.map(srUn).filter(y=>y.R!=null):[]):null,q=V&&V[x.pl.d>0?'L':'S'];return{...x,stage:q?q.stage:0,q}}).sort((a,b)=>b.stage-a.stage);sig=G[0]||null;steps.push({nm:'급등락 매매법',hit:!!sig,tx:sig?`${sig.head} · ${VL_NM[sig.stage]}`:'신호 없음'})}catch(e){}
  try{const v=S.verdict,btc=S.sym==='BTCUSDT';const win=btc&&v&&v.kind==='win';steps.push({nm:'판정',hit:!!win,tx:!btc?'BTC 차트에서 봐요':v?(win?`${TFN[S.tf]||S.tf}봉 ${v.side==='L'?'롱':'숏'} 우세`:'쉬기'):'계산 중'});if(win){const P=S.plan,ok=P&&P.dir===v.side&&isFinite(P.e)&&isFinite(P.s);set({lv:'go',tx:`판정 ${v.side==='L'?'롱':'숏'} 우세 (${TFN[S.tf]||S.tf}봉)`,sub:ok?null:'계산기 칸에서 방향을 판정과 같게 맞추면 가격이 나와요.',pl:ok?{d:v.side==='L'?1:-1,e:P.e,s:P.s,t:P.t,src:'판정',tf:S.tf}:null})}}catch(e){}
- try{const tf=S.tf,A2=[['L',AIM.m[tf+'L']],['S',AIM.m[tf+'S']]].filter(([d,M])=>M&&M.ok&&!M.rest&&M.pNow>=M.thr);steps.push({nm:'AI 확률',hit:!!A2.length,tx:A2.length?A2.map(([d,M])=>`${d==='L'?'롱':'숏'} ${Math.round(M.pNow*100)}% ↑ 자리`).join(' · '):'↑ 자리 없음'})}catch(e){}
+ if(!PUBV)try{const tf=S.tf,A2=[['L',AIM.m[tf+'L']],['S',AIM.m[tf+'S']]].filter(([d,M])=>M&&M.ok&&!M.rest&&M.pNow>=M.thr);steps.push({nm:'AI 확률',hit:!!A2.length,tx:A2.length?A2.map(([d,M])=>`${d==='L'?'롱':'숏'} ${Math.round(M.pNow*100)}% ↑ 자리`).join(' · '):'↑ 자리 없음'})}catch(e){}
  if(plan)set({lv:'act',tx:`${plan.d===1?'롱':'숏'} 계획 (${plan.nm})`,pl:plan});
  if(sig&&sig.stage>=1)set({lv:'act',tx:sig.head+` (${VL_NM[sig.stage]})`,pl:{...sig.pl,src:'급등락 '+sig.nm},cond:sig.cond});
  if(sig&&!C)set({lv:'wait',tx:sig.head+' (아직 검증 전이라 작게만)',pl:{...sig.pl,src:'급등락 '+sig.nm},cond:sig.cond});
@@ -2622,7 +2635,7 @@ $('lrnLoad').addEventListener('click',()=>{const t=$('lrnPaste').value.trim();if
 $('lrnClear').addEventListener('click',()=>{if(Date.now()-LR.clr>4000){LR.clr=Date.now();$('lrnClear').textContent='한 번 더 누르면 지워요';setTimeout(()=>{$('lrnClear').textContent='학습 결과 지우기'},4000);return}LR.map={};lrnPersist();$('lrnClear').textContent='학습 결과 지우기';$('lrnIo').textContent='이 기기의 학습 결과를 지웠어요.';if(S.A)renderVerdict();else renderLearn()});
 $('qGo').addEventListener('click',async()=>{S.quickOn=true;const g=$('qGo');g.textContent='다시 비교하기';g.disabled=true;try{if(S.mkt==='coin'&&S.live)await load(true)}finally{g.disabled=false}renderQuick()});
 // tab buttons: show one part of the page at a time
-const TABS=['v','g','c','i','l','j'];
+const TABS=['v','g','c','i','l','j','x'];
 function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));if(document.body.classList.contains('clean')&&['a','m','c','w','l','p'].includes(t)){const xb=$('tabs').querySelector('button[data-tab="x"]');if(xb)xb.setAttribute('aria-pressed','true')}store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='p')try{prRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
 function goTo(t,id,blk){showTab(t);const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);const n=$('tabs');if(n.getBoundingClientRect&&n.getBoundingClientRect().top<0&&n.scrollIntoView)n.scrollIntoView({block:'start'})});
@@ -2696,8 +2709,8 @@ if($('caTf')&&$('caBox')){$('caTf').addEventListener('click',ev=>{const b=ev.tar
 try{styleShow()}catch(e){}
 setTimeout(()=>{bgPrefetch()},8000);setInterval(()=>{if(Date.now()-BGP.at>15*60000)bgPrefetch()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-BGP.at>15*60000)setTimeout(bgPrefetch,5000)});
 try{localStorage.removeItem('rrc:srRec');localStorage.removeItem('rrc:srLive')}catch(e){}
-// 본인 앱 정리 화면 (배포용에선 build.py가 이 줄을 지움): 탭 5개(판정·승부·차트·일지·더보기), 큰 판정 글씨. 표시만 바뀜.
-document.addEventListener('click',ev=>{if(ev.target&&ev.target.id==='aiUseBtn'){store.set('aiUse',!store.get('aiUse',false));try{prRender();aiLineRender()}catch(e){}}});document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.xgrid button[data-go]');if(b){showTab(b.dataset.go);window.scrollTo&&window.scrollTo(0,0)}});
+// 정리 화면 (본인 앱·배포용 둘 다): 탭 5개(판정·승부·차트·일지·더보기), 큰 판정 글씨. 표시만 바뀜.
+document.body.classList.add('clean');document.addEventListener('click',ev=>{if(ev.target&&ev.target.id==='aiUseBtn'){store.set('aiUse',!store.get('aiUse',false));try{prRender();aiLineRender()}catch(e){}}});document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.xgrid button[data-go]');if(b){showTab(b.dataset.go);window.scrollTo&&window.scrollTo(0,0)}});
 {const pk=$('bnPick'),f=$('bnFile');if(pk&&f){pk.addEventListener('click',()=>f.click());f.addEventListener('change',async()=>{const x=f.files&&f.files[0];await bnImport(x);f.value=''})}}
 if($('avgOut')){for(let i=1;i<=4;i++)for(const k of['avP','avQ'])$(k+i).addEventListener('input',avgCalc);$('avgFee').addEventListener('input',avgCalc);$('avgStop').addEventListener('input',avgCalc);$('avgDir').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('avgDir').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));avgCalc()})}
 if($('faOut')){for(const id of['faAmt','faRate','faDays','faLev','faFs','faFf'])$(id).addEventListener('input',faCalc);$('faNow').addEventListener('click',faNow)}

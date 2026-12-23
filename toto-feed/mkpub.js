@@ -6,6 +6,7 @@ let s = fs.readFileSync(SRC, 'utf8');
 const rep = (a, b) => { if (!s.includes(a)) throw new Error('없음: ' + a.slice(0, 60)); s = s.split(a).join(b); };
 rep("fetch('feed.json?", "fetch('../feed.json?");
 rep("fetch('journal.json?", "fetch('../journal.json?");
+rep("fetch('check.json?", "fetch('../check.json?");
 s = s.replace(/localStorage\.(getItem|setItem|removeItem)\('toto-/g, "localStorage.$1('totopub-");
 rep('</style>', '#ltinfo{display:none!important}\n.pubnote{border:1px solid rgba(255,210,63,.55);background:rgba(255,210,63,.08);border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:13px;line-height:1.55}\n</style>');
 const h1 = s.match(/<div class="top"><h1>[^<]*<\/h1>/);

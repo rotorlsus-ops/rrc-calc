@@ -95,6 +95,27 @@ if (require.main === module) (async () => {
       if (st) it.st = st;
       out.items.push(it);
     }
+    // 추가 리그(일본·미국·북유럽 등): 같은 사이트의 new_league_fixtures.csv, 결과는 new/나라.csv
+    try {
+      const KO = {Japan:'일본', USA:'미국', Denmark:'덴마크', Switzerland:'스위스', Austria:'오스트리아', Brazil:'브라질', Argentina:'아르헨티나', China:'중국', Finland:'핀란드', Ireland:'아일랜드', Mexico:'멕시코', Norway:'노르웨이', Poland:'폴란드', Romania:'루마니아', Russia:'러시아', Sweden:'스웨덴'};
+      const CODE = {Japan:'JPN', USA:'USA', Denmark:'DNK', Switzerland:'SWZ', Austria:'AUT', Brazil:'BRA', Argentina:'ARG', China:'CHN', Finland:'FIN', Ireland:'IRL', Mexico:'MEX', Norway:'NOR', Poland:'POL', Romania:'ROU', Russia:'RUS', Sweden:'SWE'};
+      const lgName = (c, l) => (KO[c] || c) + ' ' + String(l || '').replace(/^Super League$|^Superliga$|^Superligaen$|^Eliteserien$|^Allsvenskan$|^Ekstraklasa$|^Liga I$/, '1부').slice(0, 14);
+      const nid = (c, d, h, a) => `fdn-${CODE[c] || c}-${d.toISOString().slice(0, 10)}-${h}-${a}`.replace(/\s+/g, '_').slice(0, 60);
+      const nf = csv(await get(BASE + 'new_league_fixtures.csv')); let nadd = 0;
+      for (const r of nf) {
+        const d = parseDate(r.Date, r.Time); if (!d || !KO[r.Country] || d.getTime() <= now.getTime() - 3 * 36e5 || d.getTime() >= lim) continue;
+        const oh = odd(r.AvgH) || odd(r.B365H), od = odd(r.AvgD) || odd(r.B365D), oa = odd(r.AvgA) || odd(r.B365A); if (!oh || !od || !oa) continue;
+        out.items.push({id: nid(r.Country, d, r.Home, r.Away), sport: 'soccer', lg: lgName(r.Country, r.League), t: d.toISOString(), hn: String(r.Home).slice(0, 30), an2: String(r.Away).slice(0, 30), oh, od, oa}); nadd++;
+      }
+      // 최근 10일 결과
+      const seen = new Set(nf.map(r => r.Country).filter(c => CODE[c]));
+      for (const c of Object.keys(CODE)) { if (!seen.has(c) && !['USA', 'Japan', 'Brazil', 'Sweden', 'Norway', 'Denmark', 'Switzerland', 'Austria', 'Poland', 'Romania', 'Mexico', 'Argentina'].includes(c)) continue;
+        let rows = []; try { rows = csv(await get(`${BASE}new/${CODE[c]}.csv`)); } catch (e) { continue; }
+        for (const g of rows.slice(-400)) { const d = parseDate(g.Date, g.Time), hg = num(g.HG), ag = num(g.AG);
+          if (!d || hg == null || ag == null || d.getTime() < now.getTime() - 10 * 864e5) continue;
+          out.results.push({id: nid(c, d, g.Home, g.Away), hsc: hg, asc: ag}); } }
+      out.note += nadd ? ` 추가 리그 ${nadd}경기.` : '';
+    } catch (e) { out.note += ' 추가 리그 못 받음.'; }
     out.items.sort((a, b) => a.t.localeCompare(b.t));
     // ---- 자동 모의 일지 ----
     const J = {updated: now.toISOString(), past: [], live: []};

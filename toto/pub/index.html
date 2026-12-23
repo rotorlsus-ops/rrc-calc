@@ -204,6 +204,7 @@ body.simple #sync{display:none}
 .rban{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:15px}
 .stb.hi{background:#ffd23f;color:#2a1a00;box-shadow:0 0 0 2px #fff inset}
 .hirow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}.hirow button[aria-pressed=true]{background:#ffd23f;color:#2a1a00;border-color:#ffd23f;font-weight:800}.hirow .note{flex:1 1 220px}
+.rmore{width:100%;margin-top:8px;padding:12px;border-radius:10px;font-weight:800;font-size:16px;background:rgba(255,210,63,.15);border:1px solid #ffd23f;color:#ffd23f}
 #ltinfo{display:none!important}
 .pubnote{border:1px solid rgba(255,210,63,.55);background:rgba(255,210,63,.08);border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:13px;line-height:1.55}
 </style></head><body>
@@ -320,6 +321,7 @@ body.simple #sync{display:none}
 <div class="verdict" id="rverd" style="margin-bottom:16px"></div>
 <div id="rcal"></div>
 <div style="overflow-x:auto;margin-top:12px"><table class="rt"><thead><tr><th>날짜</th><th>경기</th><th>예측</th><th>결과</th><th>적중</th></tr></thead><tbody id="rtb"></tbody></table></div>
+<button type="button" id="rmore" class="rmore" hidden></button>
 <div class="bk" id="jr"><h3>자동 모의 일지</h3>
 <p class="note" style="opacity:.9">실제 경기를 이 계산기(해외는 배당만, 모델 0%)가 분석하고 실제 결과와 맞춰 본 기록입니다. 돈은 쓰지 않는 모의 기록이고, 배당은 해외 평균 배당이라 베트맨보다 높습니다(실제로는 이보다 나쁩니다).</p>
 <div class="jtabs" role="group" aria-label="일지 종류"><button type="button" data-j="live" aria-pressed="true">실시간 기록</button><button type="button" data-j="past" aria-pressed="false">지난 경기 재현</button><button type="button" data-j="dlive" aria-pressed="false">국내 실시간</button><button type="button" data-j="dpast" aria-pressed="false">국내 재현</button><select id="jlg" aria-label="리그"><option value="">전체 리그</option></select></div>
@@ -430,7 +432,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-21-9";
+const APPV="2026-12-23-1";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -527,7 +529,7 @@ function dist(sp,sport,lH,lA){
   }
   const t=pH+pD+pA;return {p:[pH/t,pD/t,pA/t],mat,ov,line,bt,top};
 }
-var SPX=null;
+var SPX=null,RALL=false;
 function hiOf(m){const R=calc(m);return !R.badOdds&&Math.max(...R.mkt)>=0.7}
 // 배당 → 확률: 마진을 고르게 나누지 않고 거듭제곱으로 뺌(인기 팀 쪽 쏠림 보정). 지난 4시즌 22,792경기 뒤 30%에서 비례 방식보다 오차가 작았음
 function pnorm(v){const t=v[0]+v[1]+v[2];if(!(t>0))return v.map(()=>0);let lo=0.3,hi=3;for(let i=0;i<50;i++){const k=(lo+hi)/2,q=v.reduce((a,x)=>a+(x>0?Math.pow(x,k):0),0);if(q>1)lo=k;else hi=k}
@@ -696,7 +698,8 @@ function drawRec(){
    $('rverd').innerHTML=`<b>판정</b> ${esc(v)}`}
   const B=[[0,.2],[.2,.4],[.4,.6],[.6,.8],[.8,1.01]].map(([a,b])=>{let c=0,h=0,s=0;D.forEach(m=>{const r=resIdx(m);m.pred.fin.forEach((p,i)=>{if(p>=a&&p<b&&(m.pred.o[i]||i!==1)){c++;s+=p;h+=i===r}})});return {a,b,c,h,s}}).filter(x=>x.c);
   $('rcal').innerHTML=n>=10?`<h3>확률은 믿을 만했나 (예측 확률 대비 실제 적중)</h3><div class="bt">${B.map(x=>`<div class="btr"><span>${Math.round(x.a*100)}~${Math.min(100,Math.round(x.b*100))}% 예측 · ${x.c}건</span><span class="tr"><i style="width:${(x.h/x.c*100).toFixed(1)}%;background:var(--mark)"></i></span><b>${pc(x.h/x.c,0)}</b></div>`).join('')}</div><p class="note">실제 적중 막대가 예측 구간과 비슷하면 확률을 믿어도 됩니다.</p>`:'<p class="note">10경기 이상 쌓이면 예측 확률 대비 실제 적중 그래프가 나옵니다.</p>';
-  $('rtb').innerHTML=D.slice(0,200).map(m=>{const P=m.pred,t=argmax(P.fin),r=resIdx(m);return `<tr><td>${esc(dayLabel(m.date))}</td><td>${esc(m.hn)} vs ${esc(m.an2)}<br><span class="note">${esc(SP[m.sport].n)} ${esc(m.lg)}</span></td><td>${RN[t]} ${pc(P.fin[t],0)}</td><td>${esc(+m.hsc)}:${esc(+m.asc)}</td><td class="${t===r?'ok':'no'}">${t===r?'적중':'빗나감'}</td></tr>`}).join('');
+  const RSH=RALL?200:5;$('rmore').hidden=D.length<=5;$('rmore').textContent=RALL?'접기 ▲':`나머지 ${Math.min(200,D.length)-5}경기 더 보기 ▼`;
+  $('rtb').innerHTML=D.slice(0,RSH).map(m=>{const P=m.pred,t=argmax(P.fin),r=resIdx(m);return `<tr><td>${esc(dayLabel(m.date))}</td><td>${esc(m.hn)} vs ${esc(m.an2)}<br><span class="note">${esc(SP[m.sport].n)} ${esc(m.lg)}</span></td><td>${RN[t]} ${pc(P.fin[t],0)}</td><td>${esc(+m.hsc)}:${esc(+m.asc)}</td><td class="${t===r?'ok':'no'}">${t===r?'적중':'빗나감'}</td></tr>`}).join('');
 }
 
 const BT=[['지금 기본값 · 배당만 (마진 보정)',51.1,'0.999',1],['모델 10%',50.9,'1.001'],['이전 기본값 · 모델 20%',50.8,'1.003'],['모델 30%',50.6,'1.005'],['모델 50%',49.9,'1.011']];
@@ -718,6 +721,7 @@ let snapM=null,snap=null;
 $('regs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!['ovs','dom'].includes(b.dataset.rg))return;S.region=b.dataset.rg;
   if(!S.matches.some(m=>m.sport===S.sport&&m.date===S.date&&inR(m))){const f=S.matches.find(m=>m.date===S.date&&inR(m));if(f)S.sport=f.sport}pickFirst();all();save()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SP[b.dataset.sp])return;S.sport=b.dataset.sp;pickFirst();all();save()});
+$('rmore').addEventListener('click',()=>{RALL=!RALL;all()});
 $('hibtn').addEventListener('click',()=>{S.hi=!S.hi;all();save()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!DAYS.includes(b.dataset.day))return;S.date=b.dataset.day;pickFirst();all();save()});
 $('list').addEventListener('click',e=>{const b=e.target.closest('.mrow');if(!b)return;S.sel=b.dataset.id;if(!cur())return;fill(cur());all();save();$('an').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});

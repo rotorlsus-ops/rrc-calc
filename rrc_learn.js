@@ -789,6 +789,81 @@ const VL_NM=['검증 전','1단계 과거 시험 통과','2단계 안 쓴 기간
 function vPval(R){const n=R.length;if(n<2)return 0.5;const m=R.reduce((s,x)=>s+x,0)/n,sd=Math.sqrt(R.reduce((s,x)=>s+(x-m)**2,0)/(n-1)),z=sd>0?m/(sd/Math.sqrt(n)):0;return z>0?Math.min(0.5,0.5*Math.exp(-0.717*z-0.416*z*z)):0.5}
 function vStage(h,o,l){const ok=(q,n)=>q&&q.n>=n&&q.avg>0;let s=0;if(ok(h,20))s=1;if(s===1&&(o==null||ok(o,10)))s=2;if(s>=1&&ok(l,30))s=Math.max(s,3);if(s>=3&&l&&l.p!=null&&l.p<=0.2)s=4;if(!h&&ok(l,30))s=l.p!=null&&l.p<=0.2?4:3;return s}
 
+// ---- AI 매매법 (진화 방식, 앱과 Termux가 같이 씀) ----
+// AI가 기존 매매법에 묶이지 않고 재료부터 스스로 매매법을 짜요. 재료: 가격 움직임(ATR 배수)·거래량 배수·N봉 고점/저점 돌파·EMA 위아래·봉 모양·시간대(대만 시간)·지표 조건·차트 모양·추세장/횡보장.
+// 매매법 하나 = 조건 1~3개가 새로 다 맞으면 그 봉 종가에 진입 + 방향 + 손절(ATR 배수) + 목표(손절의 몇 배) + 최대 보유 봉 수.
+// 진화: 무작위 80개 → 과거 앞 60%로 점수(비용 뺀 평균 R × √횟수, 세 구간 고르게 플러스일수록 좋음) → 잘 된 것끼리 섞고(교배) 조금씩 바꿔서(돌연변이) 30세대.
+// 전날 살아남은 매매법도 씨앗으로 다시 넣고, 실시간 모의 최근 10번이 −0.2R보다 나쁜 건 빼요.
+// 검증: 다음 20%(고르기용)에서 플러스인 것 중 상위 3개만, 마지막 20%(한 번도 안 쓴 기간)에서 8번↑·플러스여야 모의 매매. 여러 개를 시험한 만큼 기준을 높여 우연 확률 ≤ 0.2/3이면 "검증 통과".
+// 판정·★ 기준에는 안 섞고, 주문 기능 없음.
+const EV_VER=1,EV_SL=[0.75,1,1.5,2],EV_TP=[1,1.5,2,3],EV_HB=[12,24,48,96],EV_POP=80,EV_GEN=30;
+function evRng(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function evHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+const EV_Q=(()=>{const o=[];for(const n of[1,3,6,12,24])for(const t of[-3,-2,-1,1,2,3])o.push(`q:ret:${n}:${t}`);for(const t of[1.5,2,3])o.push(`q:vol:${t}`);o.push('q:volLo');for(const n of[12,24,48,96]){o.push(`q:hi:${n}`);o.push(`q:lo:${n}`)}
+ for(const n of[20,50,100,200]){o.push(`q:ab:${n}`);o.push(`q:be:${n}`)}o.push('q:cTop','q:cBot','q:wkLo','q:wkHi','q:big','q:small');for(let b=0;b<6;b++)o.push(`q:hr:${b}`);return o})();
+// 재료 하나를 봉마다 켜짐(1)/꺼짐(0)으로 계산 (한 번 계산하면 기억)
+function evPrim(K,A,key,M){if(M[key])return M[key];const n=K.length,o=new Uint8Array(n),C=K.map(x=>x.c),at=A.atr,p=key.split(':'),ty=p[1];
+ if(ty==='ret'){const N=+p[2],t=+p[3];for(let i=N;i<n;i++){const a=at[i];if(!(a>0))continue;const r=(C[i]-C[i-N])/a;if(t>0?r>=t:r<=t)o[i]=1}}
+ else if(ty==='vol'||ty==='volLo'){const t=+p[2]||0;let s=0;for(let i=0;i<n;i++){s+=K[i].v||0;if(i>=48)s-=K[i-48].v||0;if(i<48)continue;const av=(s-(K[i].v||0))/47;if(!(av>0))continue;const r=(K[i].v||0)/av;if(ty==='vol'?r>=t:r<=0.6)o[i]=1}}
+ else if(ty==='hi'||ty==='lo'){const N=+p[2];for(let i=N;i<n;i++){let m=ty==='hi'?-Infinity:Infinity;for(let j=i-N;j<i;j++)m=ty==='hi'?Math.max(m,K[j].h):Math.min(m,K[j].l);if(ty==='hi'?C[i]>m:C[i]<m)o[i]=1}}
+ else if(ty==='ab'||ty==='be'){const N=+p[2],E=srEma(C,N);for(let i=N;i<n;i++){if(E[i]==null)continue;if(ty==='ab'?C[i]>E[i]:C[i]<E[i])o[i]=1}}
+ else if(ty==='hr'){const b=+p[2];for(let i=0;i<n;i++){const h=Math.floor(((K[i].t/36e5)+8)%24);if(Math.floor(h/4)===b)o[i]=1}}
+ else{for(let i=1;i<n;i++){const k=K[i],rg=k.h-k.l,bd=Math.abs(k.c-k.o),a=at[i];if(!(rg>0))continue;const cp=(k.c-k.l)/rg;
+   if(ty==='cTop'&&cp>=0.8)o[i]=1;else if(ty==='cBot'&&cp<=0.2)o[i]=1;else if(ty==='wkLo'&&Math.min(k.o,k.c)-k.l>=2*Math.max(bd,rg*0.05))o[i]=1;else if(ty==='wkHi'&&k.h-Math.max(k.o,k.c)>=2*Math.max(bd,rg*0.05))o[i]=1;else if(ty==='big'&&a>0&&rg>=2*a)o[i]=1;else if(ty==='small'&&a>0&&rg<=0.5*a)o[i]=1}}
+ return M[key]=o}
+// 쓸 수 있는 재료 목록 (원재료 + 지표 조건 + 차트 모양 + 장세)
+function evKeys(A,pat){const ks=EV_Q.slice();for(const id in(A.F||{}))if(A.F[id]&&A.F[id].length)ks.push('f:'+id);for(const k of aimPKs())if(pat[k])ks.push('p:'+k);ks.push('x:trend','x:range');return ks}
+function evArr(K,A,pat,key,M){if(key.startsWith('s:'))return M[key]||null;if(key.startsWith('q:'))return evPrim(K,A,key,M);if(key.startsWith('f:'))return A.F[key.slice(2)]||null;if(key.startsWith('p:'))return pat[key.slice(2)]||null;
+ if(M[key])return M[key];const n=K.length,o=new Uint8Array(n);for(let i=0;i<n;i++){const t=A.reg&&A.reg[i]==='trend';o[i]=(key==='x:trend'?t:!t)?1:0}return M[key]=o}
+const evId=g=>`${g.d>0?'L':'S'}|${g.c.slice().sort().join('+')}|${g.sl}|${g.tp}|${g.h}`;
+function evFire(arr,i){for(const x of arr)if(!x||!x[i])return false;for(const x of arr)if(!x[i-1])return true;return false}
+// 매매법 하나를 [a,b) 구간에서 돌려 보기: 한 번에 하나만 들고, 비용 뺀 R
+function evSim(K,A,pat,g,a,b,cost,M){const arr=g.c.map(k=>evArr(K,A,pat,k,M));if(arr.some(x=>!x))return null;const at=A.atr,R=[],T=[];let busy=-1;
+ for(let i=Math.max(a,1);i<b;i++){if(i<=busy||!evFire(arr,i))continue;const v=at[i];if(!(v>0))continue;const e=K[i].c,d=g.d,sl=g.sl*v,s=e-d*sl,t=e+d*g.tp*sl;let ex=null,j;
+  for(j=i+1;j<K.length&&j<=i+g.h;j++){const c=K[j];if(d===1?c.l<=s:c.h>=s){ex=s;break}if(d===1?c.h>=t:c.l<=t){ex=t;break}}
+  if(ex==null){if(i+g.h>=K.length)break;j=i+g.h;ex=K[j].c}if(j>=b)break;R.push((d*(ex-e)-cost*(e+ex))/sl);T.push(i);busy=j}return{R,T}}
+const evSt=R=>{const n=R.length;if(!n)return{n:0,m:0,wr:0};const m=R.reduce((s,x)=>s+x,0)/n;return{n,m,wr:R.filter(x=>x>0).length/n}};
+function evFit(K,A,pat,g,a,b,cost,M){const r=evSim(K,A,pat,g,a,b,cost,M);if(!r||r.R.length<20)return{f:-9,st:r?evSt(r.R):{n:0,m:0}};const st=evSt(r.R),w=(b-a)/3;let pos=0;
+ for(let q=0;q<3;q++){const P=r.R.filter((x,z)=>r.T[z]>=a+q*w&&r.T[z]<a+(q+1)*w);if(P.length>=3&&P.reduce((s,x)=>s+x,0)>0)pos++}
+ return{f:st.m*Math.sqrt(Math.min(st.n,150))-(3-pos)*0.4-(g.c.length-1)*0.05,st}}
+function evRand(rnd,keys){const pick=a=>a[Math.floor(rnd()*a.length)],nc=rnd()<0.5?2:rnd()<0.7?1:3,c=[];while(c.length<nc){const k=pick(keys);if(!c.includes(k))c.push(k)}return{c,d:rnd()<0.5?1:-1,sl:pick(EV_SL),tp:pick(EV_TP),h:pick(EV_HB)}}
+function evMut(rnd,g,keys){const pick=a=>a[Math.floor(rnd()*a.length)],x={c:g.c.slice(),d:g.d,sl:g.sl,tp:g.tp,h:g.h},r=rnd();
+ if(r<0.35){const k=pick(keys);if(!x.c.includes(k))x.c[Math.floor(rnd()*x.c.length)]=k}else if(r<0.5&&x.c.length<3){const k=pick(keys);if(!x.c.includes(k))x.c.push(k)}else if(r<0.6&&x.c.length>1)x.c.splice(Math.floor(rnd()*x.c.length),1)
+ else if(r<0.7)x.sl=pick(EV_SL);else if(r<0.8)x.tp=pick(EV_TP);else if(r<0.9)x.h=pick(EV_HB);else x.d=-x.d;return x}
+function evCross(rnd,a,b){const pool=[...new Set(a.c.concat(b.c))],c=[];const nc=Math.min(pool.length,rnd()<0.5?a.c.length:b.c.length);while(c.length<nc){const k=pool[Math.floor(rnd()*pool.length)];if(!c.includes(k))c.push(k)}return{c,d:rnd()<0.5?a.d:b.d,sl:rnd()<0.5?a.sl:b.sl,tp:rnd()<0.5?a.tp:b.tp,h:rnd()<0.5?a.h:b.h}}
+const evP=R=>{const n=R.length;if(n<2)return 0.5;const m=R.reduce((s,x)=>s+x,0)/n,sd=Math.sqrt(R.reduce((s,x)=>s+(x-m)**2,0)/(n-1)),z=sd>0?m/(sd/Math.sqrt(n)):0;return z>0?Math.min(0.5,0.5*Math.exp(-0.717*z-0.416*z*z)):0.5};
+// 진화 한 번 (하루 한 번). seeds: 전날 살아남은 매매법, bad: 실시간 모의가 나빠서 뺄 매매법 id
+async function evRun(K,A,pat,cost,opt,yieldFn){opt=opt||{};const n=K.length;if(n<900)return null;const st0=250,c1=Math.floor(st0+(n-st0)*0.6),c2=Math.floor(st0+(n-st0)*0.8),keys=evKeys(A,pat),M={},
+ // 기존 매매법 신호도 재료로: 그 매매법이 진입한 봉 바로 앞 봉에 켜짐. 기존 매매법 원래 성적(같은 구간)도 비교용으로 기억
+ ix=new Map(K.map((k,i)=>[k.t,i])),RB={},rseed=[];for(const st in(opt.rules||{})){const T=opt.rules[st]||[];for(const d of[1,-1]){const key=`s:${st}:${d>0?'L':'S'}`,o=new Uint8Array(n),seg=[[],[],[]];let any=0;
+  for(const x of T){if(x.d!==d)continue;const j=ix.get(x.et);if(j==null||j<1)continue;o[j-1]=1;any++;const z=j-1<c1?0:j-1<c2?1:2;if(isFinite(x.R))seg[z].push(x.R)}
+  if(any<10)continue;M[key]=o;keys.push(key);RB[key]={tr:evSt(seg[0]),va:evSt(seg[1]),te:evSt(seg[2])};for(const[sl,tp]of[[1,2],[1.5,1.5],[0.75,3]])rseed.push({c:[key],d,sl,tp,h:48})}}
+ opt.seeds=(opt.seeds||[]).concat(rseed);const bad=new Set(opt.bad||[]),rnd=evRng(evHash((opt.tf||'')+'|'+Math.floor(K[n-1].t/864e5)));
+ const cache=new Map(),score=g=>{const id=evId(g);if(bad.has(id))return-9;if(cache.has(id))return cache.get(id).f;const r=evFit(K,A,pat,g,st0,c1,cost,M);cache.set(id,r);return r.f};
+ const seeds=(opt.seeds||[]).filter(g=>g&&Array.isArray(g.c)&&g.c.every(k=>keys.includes(k))).map(g=>({c:g.c.slice(0,3),d:g.d>0?1:-1,sl:EV_SL.includes(g.sl)?g.sl:1,tp:EV_TP.includes(g.tp)?g.tp:2,h:EV_HB.includes(g.h)?g.h:48})),G=opt.gen||EV_GEN,ISL=opt.isl||4;
+ // 섬 4개: 서로 다른 무작위 출발점에서 따로 진화 (한 방향으로만 몰리지 않게)
+ for(let is=0;is<ISL;is++){let pop=is===0?seeds.slice():seeds.filter(g=>g.c.some(k=>k.startsWith('s:')));
+ while(pop.length<(opt.pop||EV_POP))pop.push(evRand(rnd,keys));
+ for(let gn=0;gn<G;gn++){const sc=pop.map(g=>({g,f:score(g)})).sort((x,y)=>y.f-x.f),el=sc.slice(0,6).map(x=>x.g),nx=el.slice(),tour=()=>{let b=null;for(let q=0;q<3;q++){const x=sc[Math.floor(rnd()*sc.length)];if(!b||x.f>b.f)b=x}return b.g};
+  while(nx.length<pop.length){let ch=rnd()<0.6?evCross(rnd,tour(),tour()):tour();if(rnd()<0.5)ch=evMut(rnd,ch,keys);if(rnd()<0.08)ch=evRand(rnd,keys);nx.push(ch)}pop=nx;if(yieldFn)await yieldFn()}}
+ const seen=new Set(),fin=[...cache.entries()].filter(([id,r])=>r.f>0&&!bad.has(id)).sort((x,y)=>y[1].f-x[1].f).map(([id])=>id).filter(id=>{const k=id.split('|').slice(0,2).join('|');return!seen.has(k)&&seen.add(k)}).slice(0,12).map(id=>{const[d,c,sl,tp,h]=id.split('|');return{d:d==='L'?1:-1,c:c.split('+'),sl:+sl,tp:+tp,h:+h}});
+ const va=fin.map(g=>{const r=evSim(K,A,pat,g,c1,c2,cost,M),st=r?evSt(r.R):{n:0,m:0};return{g,tr:cache.get(evId(g)).st,va:st,vR:r?r.R:[]}}).filter(x=>x.va.n>=6&&x.va.m>0).sort((x,y)=>y.va.m*Math.sqrt(y.va.n)-x.va.m*Math.sqrt(x.va.n));const va3=va.slice(0,3),rr=va.find(x=>x.g.c.some(k=>k.startsWith('s:')));if(rr&&!va3.includes(rr))va3.push(rr);
+ const nT=va3.length||1,best=va3.map(x=>{const r=evSim(K,A,pat,x.g,c2,n,cost,M),te=r?evSt(r.R):{n:0,m:0,wr:0},p=evP(x.vR.concat(r?r.R:[])),ok=te.n>=8&&te.m>0,rk=x.g.c.find(k=>k.startsWith('s:'));return{id:evId(x.g),g:x.g,tr:x.tr,va:x.va,te,p:+p.toFixed(4),ok,strong:ok&&p<=0.2/nT,base:rk&&RB[rk]?{key:rk,...RB[rk]}:null}});
+ const last=n-1,now=best.filter(b=>b.ok&&evFire(b.g.c.map(k=>evArr(K,A,pat,k,M)),last)).map(b=>b.id);
+ return{ver:EV_VER,tf:opt.tf||'',at:Date.now(),bar:K[last].t,cand:cache.size,gen:G,best,now,seeds:best.map(b=>b.g)}}
+// 지금 봉에서 이 매매법이 새로 켜졌나 (실시간 확인용)
+function evNow(K,A,pat,g,M){M=M||{};const arr=g.c.map(k=>evArr(K,A,pat,k,M));return arr.every(Boolean)&&evFire(arr,K.length-1)}
+// 실시간 확인용: 기존 매매법 신호 배열 만들기
+function evRuleM(K,rules){const ix=new Map(K.map((k,i)=>[k.t,i])),M={};for(const st in(rules||{}))for(const d of[1,-1]){const o=new Uint8Array(K.length);for(const x of rules[st]||[]){if(x.d!==d)continue;const j=ix.get(x.et);if(j!=null&&j>=1)o[j-1]=1}M[`s:${st}:${d>0?'L':'S'}`]=o}return M}
+// 사람이 읽는 이름
+function evCName(k){const p=k.split(':');if(p[0]==='q'){const t=p[1];if(t==='ret')return`${p[2]}봉 동안 ${+p[3]>0?'+':''}${p[3]} ATR 움직임`;if(t==='vol')return`거래량 평소 ${p[2]}배↑`;if(t==='volLo')return'거래량 평소의 0.6배↓';if(t==='hi')return`${p[2]}봉 고점 돌파`;if(t==='lo')return`${p[2]}봉 저점 깨짐`;if(t==='ab')return`EMA${p[2]} 위`;if(t==='be')return`EMA${p[2]} 아래`;
+  if(t==='cTop')return'봉 위쪽 20%에서 마감';if(t==='cBot')return'봉 아래쪽 20%에서 마감';if(t==='wkLo')return'아래꼬리 긴 봉';if(t==='wkHi')return'위꼬리 긴 봉';if(t==='big')return'평소 2배 큰 봉';if(t==='small')return'평소 절반 작은 봉';if(t==='hr'){const b=+p[2];return`대만 ${b*4}~${b*4+4}시`}}
+ if(p[0]==='f'){const L=(typeof FEATS!=='undefined'?FEATS:[]).concat(typeof FEATS_S!=='undefined'?FEATS_S:[]).find(x=>x[0]===p[1]);return L?String(L[1]).replace(/^\[[^\]]*\]\s*/,'').replace(/\s*\([^)]*\)/g,'').split(':').pop().trim().slice(0,28):p[1]}
+ if(p[0]==='s'){const r=typeof SR!=='undefined'&&SR[p[1]];return`[기존] ${r?r.nm+(r.sub?' '+r.sub:''):p[1]} ${p[2]==='L'?'롱':'숏'} 신호`}if(p[0]==='p')return typeof chName==='function'?chName(p[1]):p[1];return k==='x:trend'?'추세장':k==='x:range'?'횡보장':k}
+function evName(g){return`${g.d>0?'롱':'숏'}: ${g.c.map(evCName).join(' + ')}`}
+function evRule(g){return`손절 ATR ${g.sl}배 · 목표 손절의 ${g.tp}배 · 최대 ${g.h}봉`}
+//={evRun,evNow,evName,evRule,evId,evSim,evKeys,evRuleM};
+
 // ---- computer script: node rrc_learn.js --sym BTCUSDT,ETHUSDT --tf 15m,1h,4h,1d ----
 const fs=require('fs'),path=require('path');
 function argv(){const a={},v=process.argv.slice(2);for(let i=0;i<v.length;i++){const m=v[i].match(/^--([a-z-]+)(?:=(.*))?$/);if(!m)continue;if(m[2]!=null)a[m[1]]=m[2];else if(v[i+1]&&!v[i+1].startsWith('--'))a[m[1]]=v[++i];else a[m[1]]=true}return a}
@@ -965,11 +1040,13 @@ const AIW=!a['no-ai']&&!a.offline&&!a.test?(()=>{const TFS=[['1m','초단타',8]
  const f=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:4)},sg=v=>(v>=0?'+':'')+v.toFixed(2);
  // 알림 보낸 자리를 스스로 채점: 손절(ATR 1배)·목표(2배)·48봉 안에 어느 쪽이 먼저인지, 비용 빼고 R로. 20번 넘고 평균 플러스·우연 20% 이하면 그 시간봉·방향은 "실전 검증됨".
  const LV=cf.aiLive=(cf.aiLive||[]).filter(x=>Date.now()-x.t<120*864e5);
- const score=(tf,k)=>{const TF=TF_MS[tf];for(const x of LV){if(x.tf!==tf||x.R!=null)continue;const sd=x.d==='L'?1:-1,rk=Math.abs(x.e-x.s);let n=0;for(const c of k){if(c.t<=x.t)continue;n++;let px=null;if(sd===1?c.l<=x.s:c.h>=x.s)px=x.s;else if(sd===1?c.h>=x.g:c.l<=x.g)px=x.g;else if(n>=AIM_H)px=c.c;if(px!=null){x.R=+((sd*(px-x.e)-fee*(x.e+px))/rk).toFixed(3);x.st=Date.now();break}}}};
+ const score=(tf,k)=>{const TF=TF_MS[tf];for(const x of LV){if(x.tf!==tf||x.R!=null)continue;const sd=x.d==='L'?1:-1,rk=Math.abs(x.e-x.s);let n=0;for(const c of k){if(c.t<=x.t)continue;n++;let px=null;if(sd===1?c.l<=x.s:c.h>=x.s)px=x.s;else if(sd===1?c.h>=x.g:c.l<=x.g)px=x.g;else if(n>=(x.h||AIM_H))px=c.c;if(px!=null){x.R=+((sd*(px-x.e)-fee*(x.e+px))/rk).toFixed(3);x.st=Date.now();break}}}};
  const live=key=>{const A=LV.filter(x=>x.key===key&&x.R!=null).sort((a,b)=>(b.st||b.t)-(a.st||a.t)),n=A.length;if(!n)return{n:0,m:0,ok:false,pause:null};const m=A.reduce((s,x)=>s+x.R,0)/n,sd=Math.sqrt(A.reduce((s,x)=>s+(x.R-m)**2,0)/Math.max(1,n-1)),z=sd>0?m/(sd/Math.sqrt(n)):0,p=z>0?Math.min(0.5,0.5*Math.exp(-0.717*z-0.416*z*z)):0.5;
   // 자동 자기개선: 최근 10번 평균이 −0.2R보다 나쁘면 3일 쉬기 (앱과 같은 규칙)
   const t10=A.slice(0,10),m10=t10.reduce((s,x)=>s+x.R,0)/t10.length,until=(t10[0].st||t10[0].t)+3*864e5,pause=t10.length>=10&&m10<-0.2&&Date.now()<until?until:null;return{n,m,p,m10,pause,ok:n>=20&&m>0&&p<=0.2}};
  const CHC={},pausedLog=new Set();
+ // AI 매매법 (진화): 하루 한 번(대만 날짜 바뀌면) 15분·1시간·4시간봉마다 진화. 기존 매매법 신호를 출발점으로, 전날 살아남은 것도 씨앗으로. 실시간 채점 최근 10번 −0.2R↓인 매매법은 빼요.
+ const EVO=cf.evo=cf.evo||{},evDay=()=>new Date().toLocaleDateString('en-CA',{timeZone:tz}),evBad=()=>{const g={};for(const x of LV)if(x.eid&&x.R!=null)(g[x.eid]=g[x.eid]||[]).push(x);return Object.entries(g).filter(([id,A])=>{const t=A.sort((a,b)=>(b.st||b.t)-(a.st||a.t)).slice(0,10);return t.length>=10&&t.reduce((s,x)=>s+x.R,0)/10<-0.2}).map(([id])=>id)};
  return{async tick(force){if(!force&&Date.now()-at<15*60000)return;at=Date.now();const U=sym.replace(/USDT$/,'');let nT=0;
   if(!FU.v||Date.now()-FU.at>36e5){try{FU.v=await fetchFunding(fetchFn,sym,Date.now()-4000*864e5,fhosts);FU.at=Date.now()}catch(e){}}
   for(const[tf,stn,pg]of TFS){try{const TF=TF_MS[tf],raw=await get(tf,pg),now=Date.now(),Kc=raw.filter(x=>x.t+TF<=now);if(Kc.length<600)continue;let htf=null;const ht=HTF[tf];
@@ -980,6 +1057,14 @@ const AIW=!a['no-ai']&&!a.offline&&!a.test?(()=>{const TFS=[['1m','초단타',8]
      const a2=A.atr[i];if(!(a2>0))continue;const sd=d==='L'?1:-1,e=k[i].c,title=`[AI${LS.ok?' ✅실전 검증됨':''}] ${U} ${TN[tf]} ${d==='L'?'롱':'숏'} 확률 ${Math.round(p*100)}%`;LV.push({key,tf,d,t:k[i].t,e,s:e-sd*a2,g:e+sd*AIM_TR*a2,R:null});
      const lines=[`목표가 손절보다 먼저 닿을 확률 ${Math.round(p*100)}% (보통 ${Math.round(m.base*100)}%, ${m.kind==='nn'?'신경망':'단순 모델'})`,(()=>{try{const W=aimWhy(m,row,aimNames(m.f));return W.length?'이유: '+W.slice(0,4).map(([x,c])=>`${x} ${c>0?'+':'−'}${Math.abs(Math.round(c*100))}%p`).join(', '):''}catch(e){return''}})(),`진입 약 ${f(e)} · 손절 ${f(e-sd*a2)} · 목표 ${f(e+sd*AIM_TR*a2)}`,`배울 때 안 쓴 최근 기간: 확률 상위 ${m.test.n}번 평균 ${sg(m.test.m)}R (전체 ${sg(m.test.all)}R)`,LS.n?`실시간 알림 채점 ${LS.n}번 평균 ${sg(LS.m)}R${LS.ok?' · 실전 검증 통과':' · 20번 넘고 플러스면 실전 검증됨'}`:'실시간 알림 채점은 이번이 처음이에요',tf==='1d'?'현물 롱으로 보세요.':'',`계산기 속 작은 AI예요. 판정과는 따로고, 주문은 직접 하세요.`].filter(Boolean);
      console.log(`  ${hm()} >>> ${title}\n      `+lines.join('\n      '));cf.aiSent=[...sent].slice(-300);cf.aiLive=LV.slice(-500);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}await push(title,lines.join('\n'),LS.ok?4:3,['robot'])}
+    // AI 매매법 (진화 방식)
+    if(['15m','1h','4h'].includes(tf)&&!a['no-evo']){try{const rules={};for(const st in SR){if(SR[st].tf!==tf)continue;try{rules[st]=srRun(st,k,fee,0.0001,[]).trades}catch(e){}}
+     let E=EVO[tf];if(!E||E.day!==evDay()||E.ver!==EV_VER){await wait(0);const r=await evRun(k,A,pat,fee,{tf,rules,seeds:E&&E.seeds||[],bad:evBad()},()=>wait(0));if(r){E=EVO[tf]={day:evDay(),ver:EV_VER,at:Date.now(),cand:r.cand,best:r.best.map(b=>({id:b.id,g:b.g,tr:b.tr,va:b.va,te:b.te,p:b.p,ok:b.ok,strong:b.strong,base:b.base})),seeds:r.seeds};const okN=r.best.filter(b=>b.ok).length;console.log(`  ${hm()} AI 매매법 ${TN[tf]}: ${r.cand}개 시험, 통과 ${okN}개`+r.best.filter(b=>b.ok).map(b=>`\n      · ${evName(b.g)} (${evRule(b.g)}) 안 쓴 기간 ${b.te.n}번 ${sg(b.te.m)}R`).join(''));try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}}}
+     if(E){const RM=E.best.some(b=>b.ok&&b.g.c.some(x=>x.startsWith('s:')))?evRuleM(k,rules):{},L2=k.length-1,bad=new Set(evBad());
+      for(const b of E.best){if(!b.ok||bad.has(b.id)||!evNow(k,A,pat,b.g,RM))continue;const d=b.g.d>0?'L':'S',ek='E'+tf+d,ak=`${ek}|${b.id}|${k[L2].t}`;if(sent.has(ak))continue;const a2=A.atr[L2];if(!(a2>0))continue;sent.add(ak);
+       const sd=b.g.d,e=k[L2].c,sl=b.g.sl*a2,ES=live(ek),own=LV.filter(x=>x.eid===b.id&&x.R!=null);LV.push({key:ek,eid:b.id,tf,d,t:k[L2].t,e,s:e-sd*sl,g:e+sd*b.g.tp*sl,h:b.g.h,R:null});
+       const title=`[AI 매매법${b.strong?' ✅검증 통과':''}] ${U} ${TN[tf]} ${evName(b.g)}`,lines=[`AI가 스스로 찾은 매매법이에요: ${evRule(b.g)}`,`진입 약 ${f(e)} · 손절 ${f(e-sd*sl)} · 목표 ${f(e+sd*b.g.tp*sl)}`,`한 번도 안 쓴 기간 ${b.te.n}번 평균 ${sg(b.te.m)}R (승률 ${Math.round(b.te.wr*100)}%)`+(b.base&&b.base.te.n?` · 같은 기간 기존 매매법 ${b.base.te.n}번 ${sg(b.base.te.m)}R`:''),own.length?`실시간 채점 ${own.length}번 평균 ${sg(own.reduce((q,x)=>q+x.R,0)/own.length)}R`:'실시간 채점은 이번이 처음이에요','모의 확인용이에요. 판정과는 따로고, 주문은 직접 하세요.'];
+       console.log(`  ${hm()} >>> ${title}\n      `+lines.join('\n      '));cf.aiSent=[...sent].slice(-300);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}await push(title,lines.join('\n'),b.strong?4:3,['dna'])}}}catch(e){console.log(`  AI 매매법 ${tf} 오류: ${e&&e.message||e}`)}}
     // 연쇄 신호 (15분·1시간봉): A가 나오고 6봉 안에 B. 배울 때 안 쓴 기간에서도 플러스인 조합만 알림·채점. 1시간마다 다시 찾아요. 주문 없음.
     if((tf==='15m'||tf==='1h')&&!a['no-chain']){try{let C=CHC[tf];if(!C||Date.now()-C.at>36e5){await wait(0);const r=chStats(k,A,pat,fee);C=CHC[tf]={at:Date.now(),r};if(r)console.log(`  ${hm()} 연쇄 신호 ${TN[tf]}: 후보 ${r.cand}개 중 ${r.ok.length}개 통과`)}
      const R=C.r;if(R){const L2=k.length-1,act=R.ok.filter(x=>pat[x.b]&&pat[x.b][L2]&&!pat[x.b][L2-1]&&pat[x.a]&&pat[x.a].slice(Math.max(0,L2-CH_W),L2).some(Boolean));
@@ -997,7 +1082,7 @@ const SPK=!a['no-spike']&&!a.offline&&!a.test?(()=>{const sym=WS[0]||'BTCUSDT',U
   console.log(`  ${hm()} >>> ${title}\n      `+R.lines.join('\n      '));process.stdout.write('\x07');await push(title,R.lines.join('\n'),Math.abs(top.pct)>=top.th*1.6?5:4,['rotating_light',d==='L'?'chart_with_upwards_trend':'chart_with_downwards_trend']);(cf.spkLog||(cf.spkLog=[])).push({t:now,d,nm:top.nm,pct:+top.pct.toFixed(2),px});cf.spkLog=cf.spkLog.filter(x=>now-x.t<14*864e5);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}}}})():null;
 if(SPK)console.log('급등·급락도 1분마다 봐요 (1분 0.4%·3분 0.6%는 거래량 3배일 때만, 5분 0.6% · 15분 0.9% · 1시간 1.6% · 4시간 3%). 알림에 대응책도 같이 와요. 끄려면 --no-spike.');
 if(!a.once&&!a.test&&/com\.termux/.test(process.env.PREFIX||'')){try{require('child_process').spawn('termux-wake-lock',[],{stdio:'ignore',detached:true}).unref();console.log('휴대폰이 잠들어도 멈추지 않게 했어요 (Termux 알림줄에 "wake lock"이 보여요).')}catch(e){}}
-if(AIW)console.log('계산기 속 작은 AI도 15분마다 확인하고 1시간마다 다시 배워요. 배운 건 앱으로 보내고, 확률이 아주 높은 자리만 알려요. 끄려면 --no-ai.\n연쇄 신호(15분·1시간봉)도 찾아서 알리고, AI·연쇄 알림은 스스로 채점해서 최근 10번이 −0.2R보다 나쁘면 3일 쉬어요. 연쇄만 끄려면 --no-chain.');
+if(AIW)console.log('계산기 속 작은 AI도 15분마다 확인하고 1시간마다 다시 배워요. 배운 건 앱으로 보내고, 확률이 아주 높은 자리만 알려요. 끄려면 --no-ai.\n연쇄 신호(15분·1시간봉)도 찾아서 알리고, AI·연쇄 알림은 스스로 채점해서 최근 10번이 −0.2R보다 나쁘면 3일 쉬어요. 연쇄만 끄려면 --no-chain.\nAI 매매법도 하루 한 번 스스로 진화시켜서(기존 매매법을 출발점으로), 안 쓴 기간 시험을 통과한 것만 알려요. 끄려면 --no-evo.');
 if(NW)console.log('코인 뉴스도 10분마다 받아요 (CoinDesk·Cointelegraph·블록미디어). 큰 뉴스는 알림, 나머지는 앱 지표 칸에 보여요. 끄려면 --no-news.');
 if(STW)console.log('\n매매법도 15분마다 확인해요 (15분 돌파·첫 30분·변동성 돌파·급등락 6가지·스윙 3가지·200일선·주봉 3가지). 새 신호가 나오면 한 번 알려 드려요. 끄려면 --no-style.');
 const COL=!a['no-collect']&&!a.offline&&!a.test?collectMake(WS,{once:!!a.once}):null;if(COL)try{await COL.init()}catch(e){console.log('  시장 데이터 모으기 시작 오류: '+(e&&e.message))}
@@ -1024,7 +1109,7 @@ if(exp)line.push(A.length>=30?(A.reduce((q,x)=>q+x.R,0)/A.length>0?'30번 넘음
 const op=L.filter(x=>x.status==='open').length;if(op)o.push(`아직 안 끝난 모의 ${op}개`);
 if(COL)for(const sym of WS){const st=COL.state[sym];if(st)o.push(`시장 데이터 ${st.have.size}시간치 모임 (약 ${Math.floor(st.have.size/24)}일)`)}
 {const NL=(cf.newsLog||[]).filter(x=>x.t>=wk);if(NL.length)o.push(`이번 주 큰 뉴스: ${NL.length}개 (마지막: ${NL[NL.length-1].src} ${NL[NL.length-1].title.slice(0,40)})`)}{const SL=(cf.stLog||[]).filter(x=>x.t>=wk);if(SL.length&&typeof SR!=='undefined'){const g={};for(const x of SL){const k=SR[x.s].nm+(SR[x.s].sub?' '+SR[x.s].sub:'');g[k]=g[k]||{n:0,st:0};g[k].n++;if(x.star)g[k].st++}o.push('이번 주 매매법 신호: '+Object.entries(g).map(([k,v])=>`${k} ${v.n}번${v.st?` (★${v.st})`:''}`).join(', '))}}
-{const LV=(cf.aiLive||[]).filter(x=>x.R!=null).sort((a,b)=>(a.st||a.t)-(b.st||b.t));if(LV.length){const bs=botStats(LV),W=LV.filter(x=>(x.st||x.t)>=wk),grp=[['작은 AI',x=>!/^C/.test(x.key)],['연쇄 신호',x=>/^C/.test(x.key)]].map(([n,P])=>{const A=LV.filter(P);if(!A.length)return null;const q=botStats(A);return`${n} ${q.n}번 ${f(q.sum)}R`}).filter(Boolean);
+{const LV=(cf.aiLive||[]).filter(x=>x.R!=null).sort((a,b)=>(a.st||a.t)-(b.st||b.t));if(LV.length){const bs=botStats(LV),W=LV.filter(x=>(x.st||x.t)>=wk),grp=[['작은 AI',x=>!/^[CE]/.test(x.key)],['연쇄 신호',x=>/^C/.test(x.key)],['AI 매매법',x=>/^E/.test(x.key)]].map(([n,P])=>{const A=LV.filter(P);if(!A.length)return null;const q=botStats(A);return`${n} ${q.n}번 ${f(q.sum)}R`}).filter(Boolean);
  o.push(`[봇 성적표: AI 알림을 모두 따랐다면]\n지금까지 ${bs.n}번 · 승률 ${Math.round(bs.wr*100)}% · 합계 ${f(bs.sum)}R · 평균 ${f(bs.avg)}R\n가장 크게 잃은 구간 ${f(-bs.dd)}R${isFinite(bs.pf)?` · 이익/손실 비율 ${bs.pf.toFixed(2)}`:''}\n이번 주 ${W.length}번 합계 ${f(W.reduce((q,x)=>q+x.R,0))}R\n${grp.join(' · ')}\n${bs.n<30?`판단까지 ${30-bs.n}번 더 필요해요.`:bs.avg>0?'30번 넘음: 비용 빼고 플러스예요. 그래도 실전은 작게.':'30번 넘음: 마이너스예요. 따라 하지 마세요.'}`)}}
 {const KL=(cf.spkLog||[]).filter(x=>x.t>=wk);if(KL.length)o.push(`이번 주 급등·급락 알림: ${KL.length}번 (마지막: ${KL[KL.length-1].nm} ${KL[KL.length-1].pct>0?'+':''}${KL[KL.length-1].pct}%)`)}o.push('돈·주문과 상관없는 기록이에요.');return o.join('\n\n')};
 const weekKey=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short',hour:'numeric',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.weekday==='Sun'&&+p.hour>=21?`${p.year}-${p.month}-${p.day}`:null};

@@ -836,7 +836,7 @@ const evP=R=>{const n=R.length;if(n<2)return 0.5;const m=R.reduce((s,x)=>s+x,0)/
 async function evRun(K,A,pat,cost,opt,yieldFn){opt=opt||{};const n=K.length;if(n<900)return null;const st0=250,c1=Math.floor(st0+(n-st0)*0.6),c2=Math.floor(st0+(n-st0)*0.8),keys=evKeys(A,pat),M={},
  // 기존 매매법 신호도 재료로: 그 매매법이 진입한 봉 바로 앞 봉에 켜짐. 기존 매매법 원래 성적(같은 구간)도 비교용으로 기억
  ix=new Map(K.map((k,i)=>[k.t,i])),RB={},rseed=[];for(const st in(opt.rules||{})){const T=opt.rules[st]||[];for(const d of[1,-1]){const key=`s:${st}:${d>0?'L':'S'}`,o=new Uint8Array(n),seg=[[],[],[]];let any=0;
-  for(const x of T){if(x.d!==d)continue;const j=ix.get(x.et);if(j==null||j<1)continue;o[j-1]=1;any++;const z=j-1<c1?0:j-1<c2?1:2;if(isFinite(x.R))seg[z].push(x.R)}
+  for(const x of T){if(x.d!==d)continue;const j=ix.get(x.et);if(j==null||j<1)continue;const q=evSigBar(K,x,j);o[q]=1;any++;const z=q<c1?0:q<c2?1:2;if(isFinite(x.R))seg[z].push(x.R)}
   if(any<10)continue;M[key]=o;keys.push(key);RB[key]={tr:evSt(seg[0]),va:evSt(seg[1]),te:evSt(seg[2])};for(const[sl,tp]of[[1,2],[1.5,1.5],[0.75,3]])rseed.push({c:[key],d,sl,tp,h:48})}}
  opt.seeds=(opt.seeds||[]).concat(rseed);const bad=new Set(opt.bad||[]),rnd=evRng(evHash((opt.tf||'')+'|'+Math.floor(K[n-1].t/864e5)));
  const cache=new Map(),score=g=>{const id=evId(g);if(bad.has(id))return-9;if(cache.has(id))return cache.get(id).f;const r=evFit(K,A,pat,g,st0,c1,cost,M);cache.set(id,r);return r.f};
@@ -854,7 +854,9 @@ async function evRun(K,A,pat,cost,opt,yieldFn){opt=opt||{};const n=K.length;if(n
 // 지금 봉에서 이 매매법이 새로 켜졌나 (실시간 확인용)
 function evNow(K,A,pat,g,M){M=M||{};const arr=g.c.map(k=>evArr(K,A,pat,k,M));return arr.every(Boolean)&&evFire(arr,K.length-1)}
 // 실시간 확인용: 기존 매매법 신호 배열 만들기
-function evRuleM(K,rules){const ix=new Map(K.map((k,i)=>[k.t,i])),M={};for(const st in(rules||{}))for(const d of[1,-1]){const o=new Uint8Array(K.length);for(const x of rules[st]||[]){if(x.d!==d)continue;const j=ix.get(x.et);if(j!=null&&j>=1)o[j-1]=1}M[`s:${st}:${d>0?'L':'S'}`]=o}return M}
+// 기존 매매법 신호를 어느 봉에 켤지: 다음 봉 시가 진입이면 그 앞 봉(종가에 이미 알 수 있음), 지정가·돌파처럼 봉 안에서 체결되면 그 봉 자체(미래를 미리 보지 않게)
+function evSigBar(K,x,j){const o=K[j].o;return isFinite(x.e)&&Math.abs(x.e-o)<=Math.abs(o)*1e-7?j-1:j}
+function evRuleM(K,rules){const ix=new Map(K.map((k,i)=>[k.t,i])),M={};for(const st in(rules||{}))for(const d of[1,-1]){const o=new Uint8Array(K.length);for(const x of rules[st]||[]){if(x.d!==d)continue;const j=ix.get(x.et);if(j!=null&&j>=1)o[evSigBar(K,x,j)]=1}M[`s:${st}:${d>0?'L':'S'}`]=o}return M}
 // 사람이 읽는 이름
 function evCName(k){const p=k.split(':');if(p[0]==='q'){const t=p[1];if(t==='ret')return`${p[2]}봉 동안 ${+p[3]>0?'+':''}${p[3]} ATR 움직임`;if(t==='vol')return`거래량 평소 ${p[2]}배↑`;if(t==='volLo')return'거래량 평소의 0.6배↓';if(t==='hi')return`${p[2]}봉 고점 돌파`;if(t==='lo')return`${p[2]}봉 저점 깨짐`;if(t==='ab')return`EMA${p[2]} 위`;if(t==='be')return`EMA${p[2]} 아래`;
   if(t==='cTop')return'봉 위쪽 20%에서 마감';if(t==='cBot')return'봉 아래쪽 20%에서 마감';if(t==='wkLo')return'아래꼬리 긴 봉';if(t==='wkHi')return'위꼬리 긴 봉';if(t==='big')return'평소 2배 큰 봉';if(t==='small')return'평소 절반 작은 봉';if(t==='hr'){const b=+p[2];return`대만 ${b*4}~${b*4+4}시`}}

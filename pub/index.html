@@ -298,6 +298,8 @@ body.clean #alNote{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:v
 
 .ngrp{margin:8px 0;border:1px solid var(--hair);border-radius:12px;background:var(--card,#1e1e1e)}.ngrp>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;font-size:16px}.ngrp>summary::-webkit-details-marker{display:none}.ngrp>summary b::before{content:'+ ';}.ngrp[open]>summary b::before{content:'− '}.ngrp>summary small{font-size:13px;color:var(--ink)}.ngrp.nb{border:2px solid #f0b90b}.ngrp.nb>summary b{color:#f0b90b}.ngrp .nlist{padding:0 10px 10px}
 .prsub{margin:12px 0 4px;font-size:15px}.prsub small{display:block;font-size:13px;color:var(--ink);margin-top:3px}
+
+.spk.spkU{border-color:#0ecb81}.spk.spkU b{color:#0ecb81}.spk.spkD{border-color:#f6465d}.spk.spkD b{color:#f6465d}.spk span{color:var(--txt,#eaecef)}.spk .spkh{color:#f0b90b;margin-top:4px}.spk small{color:#c9cdd4}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1925,6 +1927,11 @@ async function bgPrefetch(){if(BGP.on||!$('mSig')||S.mkt!=='coin'||!S.sym||docum
 try{for(const st of['ob','dt','vb','sw','sr','m3','lt','lf','sc','wk','wb','wm']){try{await srCompute(st,true)}catch(e){}try{if(!$('sbBox').closest('.tabp').hidden)sbRender()}catch(e){}await sleep(300)}}finally{SRC.busy=false}
 try{msigRender();styleShow()}catch(e){}if(SRC.pend){SRC.pend=false;setTimeout(()=>msigLoad(false),0)}try{if($('caBox')&&!CA.busy)await caLoad(true)}catch(e){}try{await aiScan()}catch(e){}BGP.at=Date.now();BGP.on=false;try{sbRender()}catch(e){}}
 
+// 급등·급락 (본인 앱만): 앱이 켜져 있으면 1분마다 BTC 5분봉으로 확인, 최근 3시간 안의 것만 판정 칸 위에 대응책과 함께 보여 줘요. 주문 없음.
+const SPKA={at:0,busy:false,now:null};
+async function spkTick(force){if(!$('spkLine')||SPKA.busy||(!force&&Date.now()-SPKA.at<55000))return;SPKA.at=Date.now();SPKA.busy=true;try{const k=(await fetchLongWith(bfetch,'BTCUSDT','5m',1,null,null)).filter(x=>isFinite(x.c)&&x.c>0);if(k.length<400)return;const R=spkPick(k);SPKA.now=R;if(R.top){const p=store.get('spkLast',null);if(!p||p.d!==R.d||Date.now()-p.t>3600e3||Math.abs(R.top.pct)>=Math.abs(p.pct||0))store.set('spkLast',{t:Date.now(),d:R.d,pct:R.top.pct,title:R.title,lines:R.lines});else store.set('spkLast',{...p,live:Date.now()})}}catch(e){}finally{SPKA.busy=false;try{spkRender()}catch(e){}}}
+function spkRender(){const el2=$('spkLine');if(!el2)return;el2.innerHTML='';const p=store.get('spkLast',null);if(!p||Date.now()-p.t>3*36e5)return;const on=SPKA.now&&SPKA.now.top&&SPKA.now.d===p.d,ago=Math.max(0,Math.round((Date.now()-p.t)/60000)),box=el('div','nwarn spk '+(p.d==='L'?'spkU':'spkD'));box.append(el('b','',`BTC ${p.title}`),el('small','',on?'지금 진행 중이에요':`${ago<60?ago+'분':Math.round(ago/60)+'시간'} 전에 알렸어요`));for(const ln of p.lines||[])box.append(el('span',/^\[대응책\]/.test(ln)?'spkh':'',ln));el2.append(box)}
+
 // ---- 매매법 (trading styles) : fixed, published rules, run as-is on past candles. Separate from the indicator learning and the verdict. ----
 // Nothing here is tuned to the data: the numbers are the textbook ones, so the whole history is an out-of-sample test.
 const SR={
@@ -2147,6 +2154,24 @@ function aimValid(M){const num=x=>typeof x==='number'&&isFinite(x)&&Math.abs(x)<
  for(const k of['thr','base','at'])if(typeof M[k]!=='number'||!isFinite(M[k]))return false;const T=M.test;if(!T||!['n','m','all','wr','p'].every(k=>typeof T[k]==='number'&&isFinite(T[k])))return false;return M.thr>=0&&M.thr<=1&&M.base>=0&&M.base<=1}
 // split a model into ntfy-sized pieces (each under 3,500 letters) and put them back together
 function aimPack(o){const t=JSON.stringify(o),id=Math.random().toString(36).slice(2,10),P=[];for(let i=0;i<t.length;i+=3400)P.push(t.slice(i,i+3400));return P.map((x,k)=>JSON.stringify({v:2,id,k,n:P.length,x}))}
+
+// 급등·급락 계산 (앱과 Termux가 같이 씀). 5분봉으로 5분·15분·1시간·4시간 움직임, 거래량 배수, 대응책 숫자.
+const SPK_WIN=[[1,'5분',0.6],[3,'15분',0.9],[12,'1시간',1.6],[48,'4시간',3]];
+const spkF=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?0:x>=10?2:4)},spkSg=v=>(v>=0?'+':'')+v.toFixed(1);
+function spkCalc(k,sc=1){const WIN=SPK_WIN;return(()=>{const n=k.length-1,px=k[n].c,o=[];let vb=0,cn=0;for(let j=n-289;j<n;j++){if(j<0)continue;vb+=k[j].v;cn++}const vAvg=cn?vb/cn:0;
+  for(const[b,nm,th]of WIN){if(n-b<300)continue;const ref=k[n-b+1].o;let hi=-1e18,lo=1e18,vw=0;for(let j=n-b+1;j<=n;j++){hi=Math.max(hi,k[j].h);lo=Math.min(lo,k[j].l);vw+=k[j].v}const pct=(px-ref)/ref*100;o.push({b,nm,th:th*sc,pct,vr:vAvg?vw/(vAvg*b):null,hi,lo,ref})}
+  let h24=-1e18,l24=1e18;for(let j=Math.max(0,n-288-48);j<n-48;j++){h24=Math.max(h24,k[j].h);l24=Math.min(l24,k[j].l)}
+  const v5=o.find(x=>x.b===1),early=v5&&v5.vr!=null&&v5.vr>=3&&Math.abs(v5.pct)>=0.35*sc;return{px,o,h24,l24,early}})()}
+function spkPlan(d,top,px,h24,l24){const f=spkF;return(()=>{const up=d==='L',st=top.ref,ex=up?Math.max(top.hi,px):Math.min(top.lo,px),mv=ex-st,r38=ex-mv*0.382,r50=ex-mv*0.5,r62=ex-mv*0.618,vr=top.vr,real=vr!=null&&vr>=1.5,weak=vr!=null&&vr<1,brk=up?ex>h24:ex<l24,o=[];
+  o.push(`거래량 평소의 ${vr==null?'?':vr.toFixed(1)}배: ${real?'진짜 쪽 (돈이 실제로 들어옴)':weak?'약함, 가짜일 수 있음':'보통'}${brk?` · 하루 ${up?'최고가':'최저가'} ${f(up?h24:l24)} ${up?'돌파':'이탈'}`:''}`);
+  o.push('[대응책]');
+  o.push(`1) 지금 따라 ${up?'사지':'팔지'} 마세요. 급하게 움직인 뒤엔 되돌림이 자주 와요.`);
+  if(real||brk)o.push(`2) ${up?'롱':'숏'} 하려면 되돌림 기다리기: ${f(r38)}~${f(r50)} 근처에서 멈추면 진입 후보 · 손절 ${f(r62)} ${up?'아래':'위'} · 1차 목표 ${f(ex)} 다시 ${up?'돌파':'이탈'}`);
+  else o.push(`2) 거래량이 받쳐 주지 않아요. ${f(r50)}까지 되돌아갈 수 있어요. 새로 들어가지 말고 지켜보세요.`);
+  o.push(`3) ${up?'숏':'롱'} 들고 있으면: 손절가가 ${f(ex)}보다 ${up?'위':'아래'}인지 바로 확인하세요. 손절이 없으면 지금 거세요.`);
+  o.push(`4) ${up?'롱':'숏'} 들고 있으면: 일부 익절하거나 손절을 본전(진입가)으로 옮기세요. ${f(r38)} ${up?'아래':'위'}로 마감하면 남은 것도 조심.`);
+  o.push('앱 판정·지표 칸에서 큰 방향을 같이 보세요. 주문은 직접 하세요.');return o})()}
+function spkPick(k,sc=1){const R=spkCalc(k,sc);let hit=R.o.filter(x=>Math.abs(x.pct)>=x.th);if(!hit.length&&R.early)hit=[R.o.find(x=>x.b===1)];if(!hit.length)return{...R,top:null};const top=hit.reduce((m,x)=>Math.abs(x.pct)/x.th>Math.abs(m.pct)/m.th?x:m),d=top.pct>0?'L':'S',up=d==='L',small=Math.abs(top.pct)<top.th;return{...R,top,d,small,title:`${up?'급등':'급락'}${small?' 시작?':''} ${top.nm} ${spkSg(top.pct)}% (${spkF(R.px)})`,lines:[R.o.map(x=>`${x.nm} ${spkSg(x.pct)}%`).join(' · '),`지금 ${spkF(R.px)} · ${top.nm} 전 ${spkF(top.ref)}`,...spkPlan(d,top,R.px,R.h24,R.l24)]}}
 
 // inside the Android app (RRCApp bridge) keep the screen on while alerts or learning run; elsewhere this does nothing
 function appKeep(){try{window.RRCApp&&RRCApp.keepScreen(!!(AL&&AL.on)||!!(typeof LR!=='undefined'&&LR.run))}catch(e){}}
@@ -2460,6 +2485,7 @@ if($('avgOut')){for(let i=1;i<=4;i++)for(const k of['avP','avQ'])$(k+i).addEvent
 if($('faOut')){for(const id of['faAmt','faRate','faDays','faLev','faFs','faFf'])$(id).addEventListener('input',faCalc);$('faNow').addEventListener('click',faNow)}
 setTimeout(()=>{try{jEnrich()}catch(e){}},9000);setInterval(()=>{if(!document.hidden)try{jEnrich()}catch(e){}},15*60000);
 document.querySelector('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.tab==='j')setTimeout(()=>{try{jEnrich()}catch(e){}},500)});
+setTimeout(()=>{try{spkTick(true)}catch(e){}},3000);setInterval(()=>{if(!document.hidden)try{spkTick()}catch(e){}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{try{spkTick(true)}catch(e){}},1500)});
 }
 </script>
 </body>

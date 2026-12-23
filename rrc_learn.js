@@ -677,6 +677,24 @@ function aimValid(M){const num=x=>typeof x==='number'&&isFinite(x)&&Math.abs(x)<
 // split a model into ntfy-sized pieces (each under 3,500 letters) and put them back together
 function aimPack(o){const t=JSON.stringify(o),id=Math.random().toString(36).slice(2,10),P=[];for(let i=0;i<t.length;i+=3400)P.push(t.slice(i,i+3400));return P.map((x,k)=>JSON.stringify({v:2,id,k,n:P.length,x}))}
 
+// 급등·급락 계산 (앱과 Termux가 같이 씀). 5분봉으로 5분·15분·1시간·4시간 움직임, 거래량 배수, 대응책 숫자.
+const SPK_WIN=[[1,'5분',0.6],[3,'15분',0.9],[12,'1시간',1.6],[48,'4시간',3]];
+const spkF=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?0:x>=10?2:4)},spkSg=v=>(v>=0?'+':'')+v.toFixed(1);
+function spkCalc(k,sc=1){const WIN=SPK_WIN;return(()=>{const n=k.length-1,px=k[n].c,o=[];let vb=0,cn=0;for(let j=n-289;j<n;j++){if(j<0)continue;vb+=k[j].v;cn++}const vAvg=cn?vb/cn:0;
+  for(const[b,nm,th]of WIN){if(n-b<300)continue;const ref=k[n-b+1].o;let hi=-1e18,lo=1e18,vw=0;for(let j=n-b+1;j<=n;j++){hi=Math.max(hi,k[j].h);lo=Math.min(lo,k[j].l);vw+=k[j].v}const pct=(px-ref)/ref*100;o.push({b,nm,th:th*sc,pct,vr:vAvg?vw/(vAvg*b):null,hi,lo,ref})}
+  let h24=-1e18,l24=1e18;for(let j=Math.max(0,n-288-48);j<n-48;j++){h24=Math.max(h24,k[j].h);l24=Math.min(l24,k[j].l)}
+  const v5=o.find(x=>x.b===1),early=v5&&v5.vr!=null&&v5.vr>=3&&Math.abs(v5.pct)>=0.35*sc;return{px,o,h24,l24,early}})()}
+function spkPlan(d,top,px,h24,l24){const f=spkF;return(()=>{const up=d==='L',st=top.ref,ex=up?Math.max(top.hi,px):Math.min(top.lo,px),mv=ex-st,r38=ex-mv*0.382,r50=ex-mv*0.5,r62=ex-mv*0.618,vr=top.vr,real=vr!=null&&vr>=1.5,weak=vr!=null&&vr<1,brk=up?ex>h24:ex<l24,o=[];
+  o.push(`거래량 평소의 ${vr==null?'?':vr.toFixed(1)}배: ${real?'진짜 쪽 (돈이 실제로 들어옴)':weak?'약함, 가짜일 수 있음':'보통'}${brk?` · 하루 ${up?'최고가':'최저가'} ${f(up?h24:l24)} ${up?'돌파':'이탈'}`:''}`);
+  o.push('[대응책]');
+  o.push(`1) 지금 따라 ${up?'사지':'팔지'} 마세요. 급하게 움직인 뒤엔 되돌림이 자주 와요.`);
+  if(real||brk)o.push(`2) ${up?'롱':'숏'} 하려면 되돌림 기다리기: ${f(r38)}~${f(r50)} 근처에서 멈추면 진입 후보 · 손절 ${f(r62)} ${up?'아래':'위'} · 1차 목표 ${f(ex)} 다시 ${up?'돌파':'이탈'}`);
+  else o.push(`2) 거래량이 받쳐 주지 않아요. ${f(r50)}까지 되돌아갈 수 있어요. 새로 들어가지 말고 지켜보세요.`);
+  o.push(`3) ${up?'숏':'롱'} 들고 있으면: 손절가가 ${f(ex)}보다 ${up?'위':'아래'}인지 바로 확인하세요. 손절이 없으면 지금 거세요.`);
+  o.push(`4) ${up?'롱':'숏'} 들고 있으면: 일부 익절하거나 손절을 본전(진입가)으로 옮기세요. ${f(r38)} ${up?'아래':'위'}로 마감하면 남은 것도 조심.`);
+  o.push('앱 판정·지표 칸에서 큰 방향을 같이 보세요. 주문은 직접 하세요.');return o})()}
+function spkPick(k,sc=1){const R=spkCalc(k,sc);let hit=R.o.filter(x=>Math.abs(x.pct)>=x.th);if(!hit.length&&R.early)hit=[R.o.find(x=>x.b===1)];if(!hit.length)return{...R,top:null};const top=hit.reduce((m,x)=>Math.abs(x.pct)/x.th>Math.abs(m.pct)/m.th?x:m),d=top.pct>0?'L':'S',up=d==='L',small=Math.abs(top.pct)<top.th;return{...R,top,d,small,title:`${up?'급등':'급락'}${small?' 시작?':''} ${top.nm} ${spkSg(top.pct)}% (${spkF(R.px)})`,lines:[R.o.map(x=>`${x.nm} ${spkSg(x.pct)}%`).join(' · '),`지금 ${spkF(R.px)} · ${top.nm} 전 ${spkF(top.ref)}`,...spkPlan(d,top,R.px,R.h24,R.l24)]}}
+
 // ---- computer script: node rrc_learn.js --sym BTCUSDT,ETHUSDT --tf 15m,1h,4h,1d ----
 const fs=require('fs'),path=require('path');
 function argv(){const a={},v=process.argv.slice(2);for(let i=0;i<v.length;i++){const m=v[i].match(/^--([a-z-]+)(?:=(.*))?$/);if(!m)continue;if(m[2]!=null)a[m[1]]=m[2];else if(v[i+1]&&!v[i+1].startsWith('--'))a[m[1]]=v[++i];else a[m[1]]=true}return a}
@@ -868,27 +886,10 @@ const AIW=!a['no-ai']&&!a.offline&&!a.test?(()=>{const TFS=[['1m','초단타',8]
   cf.aiLive=LV.slice(-500);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}
   if(nT)console.log(`  ${hm()} 작은 AI ${nT}개 다시 배움 (앱에도 보냄): `+Object.entries(M).map(([k,m])=>`${k} ${m.kind==='nn'?'신경망':'단순'} ${m.ok?'통과':'아직'}`).join(', '))}}})():null;
 // 급등·급락 알림: 1분마다 5분봉으로 5분·15분·1시간·4시간 움직임을 봐요. 기준(5분 0.6% · 15분 0.9% · 1시간 1.6% · 4시간 3%)을 넘거나, 5분봉 거래량이 평소 3배↑에 0.35%↑ 움직이면 바로 알림. 대응책(되돌림 기다릴 가격·손절·목표, 들고 있는 포지션 할 일)을 숫자로. 같은 방향은 1% 더 가거나 1시간 지나야 다시. 끄려면 --no-spike, 덜 민감하게 --spike 1.5. 주문 없음.
-const SPK=!a['no-spike']&&!a.offline&&!a.test?(()=>{const sym=WS[0]||'BTCUSDT',U=sym.replace(/USDT$/,''),WIN=[[1,'5분',0.6],[3,'15분',0.9],[12,'1시간',1.6],[48,'4시간',3]],sc=a['spike']!=null&&isFinite(+a.spike)&&+a.spike>0?+a.spike:1;let at=0;
- const f=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?0:x>=10?2:4)},sg=v=>(v>=0?'+':'')+v.toFixed(1);
- const calc=k=>{const n=k.length-1,px=k[n].c,o=[];let vb=0,cn=0;for(let j=n-289;j<n;j++){if(j<0)continue;vb+=k[j].v;cn++}const vAvg=cn?vb/cn:0;
-  for(const[b,nm,th]of WIN){if(n-b<300)continue;const ref=k[n-b+1].o;let hi=-1e18,lo=1e18,vw=0;for(let j=n-b+1;j<=n;j++){hi=Math.max(hi,k[j].h);lo=Math.min(lo,k[j].l);vw+=k[j].v}const pct=(px-ref)/ref*100;o.push({b,nm,th:th*sc,pct,vr:vAvg?vw/(vAvg*b):null,hi,lo,ref})}
-  let h24=-1e18,l24=1e18;for(let j=Math.max(0,n-288-48);j<n-48;j++){h24=Math.max(h24,k[j].h);l24=Math.min(l24,k[j].l)}
-  const v5=o.find(x=>x.b===1),early=v5&&v5.vr!=null&&v5.vr>=3&&Math.abs(v5.pct)>=0.35*sc;return{px,o,h24,l24,early}};
- const plan=(d,top,px,h24,l24)=>{const up=d==='L',st=top.ref,ex=up?Math.max(top.hi,px):Math.min(top.lo,px),mv=ex-st,r38=ex-mv*0.382,r50=ex-mv*0.5,r62=ex-mv*0.618,vr=top.vr,real=vr!=null&&vr>=1.5,weak=vr!=null&&vr<1,brk=up?ex>h24:ex<l24,o=[];
-  o.push(`거래량 평소의 ${vr==null?'?':vr.toFixed(1)}배: ${real?'진짜 쪽 (돈이 실제로 들어옴)':weak?'약함, 가짜일 수 있음':'보통'}${brk?` · 하루 ${up?'최고가':'최저가'} ${f(up?h24:l24)} ${up?'돌파':'이탈'}`:''}`);
-  o.push('[대응책]');
-  o.push(`1) 지금 따라 ${up?'사지':'팔지'} 마세요. 급하게 움직인 뒤엔 되돌림이 자주 와요.`);
-  if(real||brk)o.push(`2) ${up?'롱':'숏'} 하려면 되돌림 기다리기: ${f(r38)}~${f(r50)} 근처에서 멈추면 진입 후보 · 손절 ${f(r62)} ${up?'아래':'위'} · 1차 목표 ${f(ex)} 다시 ${up?'돌파':'이탈'}`);
-  else o.push(`2) 거래량이 받쳐 주지 않아요. ${f(r50)}까지 되돌아갈 수 있어요. 새로 들어가지 말고 지켜보세요.`);
-  o.push(`3) ${up?'숏':'롱'} 들고 있으면: 손절가가 ${f(ex)}보다 ${up?'위':'아래'}인지 바로 확인하세요. 손절이 없으면 지금 거세요.`);
-  o.push(`4) ${up?'롱':'숏'} 들고 있으면: 일부 익절하거나 손절을 본전(진입가)으로 올리세요. ${f(r38)} ${up?'아래':'위'}로 마감하면 남은 것도 조심.`);
-  o.push('앱 판정·지표 칸에서 큰 방향을 같이 보세요. 주문은 직접 하세요.');return o};
- return{calc,plan,async tick(force){if(!force&&Date.now()-at<55000)return;at=Date.now();const k=(await fetchLongWith(fetchFn,sym,'5m',1,null,null,hosts)).filter(x=>isFinite(x.c)&&x.c>0);if(k.length<400)return;const{px,o,h24,l24,early}=calc(k);let hit=o.filter(x=>Math.abs(x.pct)>=x.th);if(!hit.length&&early)hit=[o.find(x=>x.b===1)];if(!hit.length)return;
-  const top=hit.reduce((m,x)=>Math.abs(x.pct)/x.th>Math.abs(m.pct)/m.th?x:m),d=top.pct>0?'L':'S',S=cf.spk=cf.spk||{},prv=S[d],now=Date.now();
-  if(prv&&now-prv.t<3600e3&&(d==='L'?px<prv.px*1.01:px>prv.px*0.99))return;S[d]={t:now,px};
-  const up=d==='L',small=Math.abs(top.pct)<top.th,title=`[${up?'급등':'급락'}${small?' 시작?':''}] ${U} ${top.nm} ${sg(top.pct)}% (${f(px)})`;
-  const lines=[o.map(x=>`${x.nm} ${sg(x.pct)}%`).join(' · '),`지금 ${f(px)} · ${top.nm} 전 ${f(top.ref)}`,...plan(d,top,px,h24,l24)];
-  console.log(`  ${hm()} >>> ${title}\n      `+lines.join('\n      '));process.stdout.write('\x07');await push(title,lines.join('\n'),Math.abs(top.pct)>=top.th*1.6?5:4,['rotating_light',up?'chart_with_upwards_trend':'chart_with_downwards_trend']);(cf.spkLog||(cf.spkLog=[])).push({t:now,d,nm:top.nm,pct:+top.pct.toFixed(2),px});cf.spkLog=cf.spkLog.filter(x=>now-x.t<14*864e5);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}}}})():null;
+const SPK=!a['no-spike']&&!a.offline&&!a.test?(()=>{const sym=WS[0]||'BTCUSDT',U=sym.replace(/USDT$/,''),sc=a['spike']!=null&&isFinite(+a.spike)&&+a.spike>0?+a.spike:1;let at=0;
+ return{async tick(force){if(!force&&Date.now()-at<55000)return;at=Date.now();const k=(await fetchLongWith(fetchFn,sym,'5m',1,null,null,hosts)).filter(x=>isFinite(x.c)&&x.c>0);if(k.length<400)return;const R=spkPick(k,sc);if(!R.top)return;const{px,top,d}=R,S=cf.spk=cf.spk||{},prv=S[d],now=Date.now();
+  if(prv&&now-prv.t<3600e3&&(d==='L'?px<prv.px*1.01:px>prv.px*0.99))return;S[d]={t:now,px};const up=d==='L',title=`[${up?'급등':'급락'}${R.small?' 시작?':''}] ${U} ${top.nm} ${spkSg(top.pct)}% (${spkF(px)})`;
+  console.log(`  ${hm()} >>> ${title}\n      `+R.lines.join('\n      '));process.stdout.write('\x07');await push(title,R.lines.join('\n'),Math.abs(top.pct)>=top.th*1.6?5:4,['rotating_light',d==='L'?'chart_with_upwards_trend':'chart_with_downwards_trend']);(cf.spkLog||(cf.spkLog=[])).push({t:now,d,nm:top.nm,pct:+top.pct.toFixed(2),px});cf.spkLog=cf.spkLog.filter(x=>now-x.t<14*864e5);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}}}})():null;
 if(SPK)console.log('급등·급락도 1분마다 봐요 (5분 0.6% · 15분 0.9% · 1시간 1.6% · 4시간 3%, 거래량 3배 터지면 더 일찍). 알림에 대응책도 같이 와요. 끄려면 --no-spike.');
 if(!a.once&&!a.test&&/com\.termux/.test(process.env.PREFIX||'')){try{require('child_process').spawn('termux-wake-lock',[],{stdio:'ignore',detached:true}).unref();console.log('휴대폰이 잠들어도 멈추지 않게 했어요 (Termux 알림줄에 "wake lock"이 보여요).')}catch(e){}}
 if(AIW)console.log('계산기 속 작은 AI도 15분마다 확인하고 1시간마다 다시 배워요. 배운 건 앱으로 보내고, 확률이 아주 높은 자리만 알려요. 끄려면 --no-ai.');

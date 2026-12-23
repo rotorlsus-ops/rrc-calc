@@ -446,7 +446,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-23-4";
+const APPV="2026-12-23-5";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -615,13 +615,13 @@ function reasons(m,R){
 /* 잘 맞출 경기: 오늘·내일 모든 종목에서 70% 넘는 경기를 확률 높은 순으로 */
 var PKALL=false;
 function drawPicks(){const e=$('picks');if(!e)return;const L=[];
-  for(const m of S.matches){if(done(m)||!(m.date===DAYS[0]||m.date===DAYS[1]))continue;const R=calc(m);let p=null,k=0,src='';
+  for(const m of S.matches){if(done(m)||!(m.date===DAYS[0]||m.date===DAYS[1]))continue;const ko=Date.parse(`${m.date}T${/^\d{2}:\d{2}$/.test(m.time||'')?m.time:'23:59'}:00+09:00`);if(isFinite(ko)&&ko<Date.now()-2*36e5)continue;const R=calc(m);let p=null,k=0,src='';
     if(!R.badOdds&&Math.max(...R.mkt)>=0.7){k=argmax(R.mkt);p=R.mkt[k];src='배당'}else if(domHi(m,R)){k=argmax(R.fin);p=R.fin[k];src='기록'}
     if(p!=null)L.push({m,p,k,src})}
   L.sort((a,b)=>b.p-a.p);const lab=(m,k)=>k===0?`${m.hn} 승`:k===1?'무승부':`${m.an2} 승`;
   const row=x=>`<button type="button" class="pk" data-pick="${esc(x.m.id)}"><span class="pkp">${pc(x.p,0)}</span><span class="pkm"><b>${esc(lab(x.m,x.k))}</b><small>${x.m.date===DAYS[0]?'오늘':'내일'} ${esc(x.m.time)} · ${esc(SP[x.m.sport].n)} ${esc(x.m.lg)} · ${esc(x.m.hn)} vs ${esc(x.m.an2)}${x.src==='기록'?' · 기록 확률':''}</small></span></button>`;
   const show=PKALL?L:L.slice(0,3);
-  e.innerHTML=`<div class="pkt">◎ 잘 맞출 경기 <small>오늘·내일 70% 넘는 경기 ${L.length}개</small></div>`+(L.length?show.map(row).join('')+(L.length>3?`<button type="button" class="pkmore" id="pkmore">${PKALL?'접기 ▲':`나머지 ${L.length-3}경기 더 보기 ▼`}</button>`:''):'<div class="note" style="opacity:1">아직 70% 넘는 경기가 없어요. 경기를 불러오거나 베트맨 배당을 붙여넣으면 다시 골라요.</div>')+
+  e.innerHTML=`<div class="pkt">◎ 잘 맞출 경기 <small>아직 안 한 오늘·내일 경기 중 70% 넘는 ${L.length}개</small></div>`+(L.length?show.map(row).join('')+(L.length>3?`<button type="button" class="pkmore" id="pkmore">${PKALL?'접기 ▲':`나머지 ${L.length-3}경기 더 보기 ▼`}</button>`:''):'<div class="note" style="opacity:1">아직 70% 넘는 경기가 없어요. 경기를 불러오거나 베트맨 배당을 붙여넣으면 다시 골라요.</div>')+
     `<div class="note" style="opacity:1;margin-top:6px">지난 4시즌 기준 70~80% 경기는 10번 중 약 7~8번, 80% 넘는 경기는 약 8~9번 맞았어요. 배당이 낮아 수익은 거의 0이에요.</div>`}
 function drawNav(){drawPicks();
   $('regs').innerHTML=[['ovs','해외'],['dom','국내']].map(([k,n])=>`<button type="button" data-rg="${k}" aria-pressed="${S.region===k}">${n}<small>${S.matches.filter(m=>m.date===S.date&&isDom(m)===(k==='dom')).length}</small></button>`).join('');

@@ -1,0 +1,74 @@
+{
+ "fixtures.csv": {
+  "n": 10,
+  "head": "Div,Date,Time,HomeTeam,AwayTeam,Referee,B365H,B365D,B365A,BFDH,BFDD,BFDA,BVH,BVD,BVA,BWH,BWD,BWA,PPH,PPD,PPA,SKBH,SKBD,SKBA,MaxH,MaxD,MaxA,AvgH,AvgD,AvgA,BFEH,BFED,BFEA,B365>2.5,B365<2.5,Max>2.5,Max<2.5,Avg>2.5,Avg<2.5,BFE>2.5,BFE<2.5,AHh,B365AHH,B365AHA,MaxAHH",
+  "first": "22/12/2026",
+  "last": "23/12/2026",
+  "divs": "E2|G1|P1|SC1|SC2|SC3",
+  "sample": "{\"Div\":\"SC3\",\"Date\":\"23/12/2026\",\"Time\":\"19:45\",\"HomeTeam\":\"Stranraer\",\"AwayTeam\":\"Annan Athletic\",\"Referee\":\"G Hanvidge\",\"B365H\":\"1.42\",\"B365D\":\"4.1\",\"B365A\":\"5.75\",\"BFDH\":\"1.4\",\"BFDD\":\"4.2\",\"BFDA\":\"6\",\"BVH\":\"1.4\",\"BVD\":\"4.33\",\"BVA\":\"6.5\",\"BWH\":\"1.43\",\"BWD\":\"4.33\",\"BWA\":\"5.5\",\"PPH\":\"1.4\",\"PPD\":\"4.5\",\"PPA\":\"6\",\"SKBH\":\"1.4\",\"SKBD\":\"4.2\",\"SKBA\":\"5.5\",\"MaxH\":\"1.45\",\"MaxD\":\"4.5\",\"MaxA\":\"6.8\",\"AvgH\":\"1"
+ },
+ "new_league_fixtures.csv": {
+  "n": 25,
+  "head": "Country,League,Date,Time,Home,Away,PSH,PSD,PSA,MaxH,MaxD,MaxA,AvgH,AvgD,AvgA,BFEH,BFED,BFEA,B365H,B365D,B365A",
+  "first": "19/12/2026",
+  "last": "19/12/2026",
+  "divs": "J1 League|Superliga|Super League|MLS",
+  "sample": "{\"Country\":\"USA\",\"League\":\"MLS\",\"Date\":\"19/12/2026\",\"Time\":\"02:00\",\"Home\":\"Vancouver Whitecaps\",\"Away\":\"New England Revolution\",\"PSH\":\"\",\"PSD\":\"\",\"PSA\":\"\",\"MaxH\":\"1.53\",\"MaxD\":\"4.75\",\"MaxA\":\"5.75\",\"AvgH\":\"1.49\",\"AvgD\":\"4.32\",\"AvgA\":\"5.47\",\"BFEH\":\"1.57\",\"BFED\":\"4.7\",\"BFEA\":\"6.2\",\"B365H\":\"1.49\",\"B365D\":\"4.33\",\"B365A\":\"5.75\"}"
+ },
+ "new/AUT.csv": {
+  "n": 2734,
+  "head": "Country,League,Season,Date,Time,Home,Away,HG,AG,Res,PSCH,PSCD,PSCA,MaxCH,MaxCD,MaxCA,AvgCH,AvgCD,AvgCA,BFECH,BFECD,BFECA,B365CH,B365CD,B365CA,",
+  "first": "21/07/2012",
+  "last": "13/12/2026",
+  "divs": "Bundesliga",
+  "sample": "{\"Country\":\"Austria\",\"League\":\"Bundesliga\",\"Season\":\"2026/2027\",\"Date\":\"13/12/2026\",\"Time\":\"16:00\",\"Home\":\"LASK\",\"Away\":\"Austria Vienna\",\"HG\":\"4\",\"AG\":\"1\",\"Res\":\"H\",\"PSCH\":\"\",\"PSCD\":\"\",\"PSCA\":\"\",\"MaxCH\":\"1.4\",\"MaxCD\":\"5\",\"MaxCA\":\"7.5\",\"AvgCH\":\"1.37\",\"AvgCD\":\"4.86\",\"AvgCA\":\"6.55\",\"BFECH\":\"1.42\",\"BFECD\":\"5.5\",\"BFECA\":\"8\",\"B365CH\":\"1.35\",\"B365CD\":\"4.75\",\"B365CA\":\"7.5\",\"\":\"\"}"
+ },
+ "new/SWZ.csv": {
+  "n": 2782,
+  "head": "Country,League,Season,Date,Time,Home,Away,HG,AG,Res,PSCH,PSCD,PSCA,MaxCH,MaxCD,MaxCA,AvgCH,AvgCD,AvgCA,BFECH,BFECD,BFECA,B365CH,B365CD,B365CA,",
+  "first": "13/07/2012",
+  "last": "20/12/2026",
+  "divs": "Super League|Challenge League",
+  "sample": "{\"Country\":\"Switzerland\",\"League\":\"Super League\",\"Season\":\"2026/2027\",\"Date\":\"20/12/2026\",\"Time\":\"15:30\",\"Home\":\"Thun\",\"Away\":\"Sion\",\"HG\":\"0\",\"AG\":\"1\",\"Res\":\"A\",\"PSCH\":\"\",\"PSCD\":\"\",\"PSCA\":\"\",\"MaxCH\":\"3.6\",\"MaxCD\":\"4.33\",\"MaxCA\":\"1.85\",\"AvgCH\":\"3.39\",\"AvgCD\":\"4.16\",\"AvgCA\":\"1.8\",\"BFECH\":\"3.75\",\"BFECD\":\"4.7\",\"BFECA\":\"1.9\",\"B365CH\":\"3.6\",\"B365CD\":\"4.2\",\"B365CA\":\"1.76\",\"\":\"\"}"
+ },
+ "new/USA.csv": {
+  "n": 6354,
+  "head": "Country,League,Season,Date,Time,Home,Away,HG,AG,Res,PSCH,PSCD,PSCA,MaxCH,MaxCD,MaxCA,AvgCH,AvgCD,AvgCA,BFECH,BFECD,BFECA,B365CH,B365CD,B365CA,",
+  "first": "10/03/2012",
+  "last": "19/12/2026",
+  "divs": "MLS",
+  "sample": "{\"Country\":\"USA\",\"League\":\"MLS\",\"Season\":\"2026\",\"Date\":\"19/12/2026\",\"Time\":\"02:00\",\"Home\":\"Vancouver Whitecaps\",\"Away\":\"New England Revolution\",\"HG\":\"1\",\"AG\":\"0\",\"Res\":\"H\",\"PSCH\":\"\",\"PSCD\":\"\",\"PSCA\":\"\",\"MaxCH\":\"1.5\",\"MaxCD\":\"4.75\",\"MaxCA\":\"6.33\",\"AvgCH\":\"1.45\",\"AvgCD\":\"4.39\",\"AvgCA\":\"5.86\",\"BFECH\":\"1.53\",\"BFECD\":\"4.8\",\"BFECA\":\"6.8\",\"B365CH\":\"1.46\",\"B365CD\":\"4.33\",\"B365CA\":\"6.25\",\"\":\"\"}"
+ },
+ "new/JPN.csv": {
+  "n": 4722,
+  "head": "Country,League,Season,Date,Time,Home,Away,HG,AG,Res,PSCH,PSCD,PSCA,MaxCH,MaxCD,MaxCA,AvgCH,AvgCD,AvgCA,BFECH,BFECD,BFECA,B365CH,B365CD,B365CA,",
+  "first": "10/03/2012",
+  "last": "19/12/2026",
+  "divs": "J1 League",
+  "sample": "{\"Country\":\"Japan\",\"League\":\"J1 League\",\"Season\":\"2026/2027\",\"Date\":\"19/12/2026\",\"Time\":\"07:00\",\"Home\":\"Kawasaki Frontale\",\"Away\":\"Kashiwa Reysol\",\"HG\":\"4\",\"AG\":\"0\",\"Res\":\"H\",\"PSCH\":\"\",\"PSCD\":\"\",\"PSCA\":\"\",\"MaxCH\":\"2.85\",\"MaxCD\":\"3.6\",\"MaxCA\":\"2.38\",\"AvgCH\":\"2.74\",\"AvgCD\":\"3.48\",\"AvgCA\":\"2.29\",\"BFECH\":\"3\",\"BFECD\":\"3.75\",\"BFECA\":\"2.46\",\"B365CH\":\"2.8\",\"B365CD\":\"3.6\",\"B365CA\":\"2.25\",\"\":\"\"}"
+ },
+ "new/BRA.csv": {
+  "n": 5700,
+  "head": "Country,League,Season,Date,Time,Home,Away,HG,AG,Res,PSCH,PSCD,PSCA,MaxCH,MaxCD,MaxCA,AvgCH,AvgCD,AvgCA,BFECH,BFECD,BFECA,B365CH,B365CD,B365CA,",
+  "first": "19/05/2012",
+  "last": "03/12/2026",
+  "divs": "Serie A",
+  "sample": "{\"Country\":\"Brazil\",\"League\":\"Serie A\",\"Season\":\"2026\",\"Date\":\"03/12/2026\",\"Time\":\"00:30\",\"Home\":\"Vasco\",\"Away\":\"Vitoria\",\"HG\":\"3\",\"AG\":\"0\",\"Res\":\"H\",\"PSCH\":\"\",\"PSCD\":\"\",\"PSCA\":\"\",\"MaxCH\":\"1.46\",\"MaxCD\":\"4.9\",\"MaxCA\":\"6.8\",\"AvgCH\":\"1.43\",\"AvgCD\":\"4.59\",\"AvgCA\":\"6.39\",\"BFECH\":\"1.47\",\"BFECD\":\"5\",\"BFECA\":\"7.8\",\"B365CH\":\"1.45\",\"B365CD\":\"4.75\",\"B365CA\":\"6.5\",\"\":\"\"}"
+ },
+ "new/ROU.csv": {
+  "n": 4341,
+  "head": "Country,League,Season,Date,Time,Home,Away,HG,AG,Res,PSCH,PSCD,PSCA,MaxCH,MaxCD,MaxCA,AvgCH,AvgCD,AvgCA,BFECH,BFECD,BFECA,B365CH,B365CD,B365CA,",
+  "first": "20/07/2012",
+  "last": "21/12/2026",
+  "divs": "Superliga",
+  "sample": "{\"Country\":\"Romania\",\"League\":\"Superliga\",\"Season\":\"2026/2027\",\"Date\":\"21/12/2026\",\"Time\":\"18:00\",\"Home\":\"Univ. Craiova\",\"Away\":\"Otelul\",\"HG\":\"6\",\"AG\":\"0\",\"Res\":\"H\",\"PSCH\":\"\",\"PSCD\":\"\",\"PSCA\":\"\",\"MaxCH\":\"1.25\",\"MaxCD\":\"6\",\"MaxCA\":\"13\",\"AvgCH\":\"1.21\",\"AvgCD\":\"5.56\",\"AvgCA\":\"10.88\",\"BFECH\":\"1.27\",\"BFECD\":\"6.4\",\"BFECA\":\"16\",\"B365CH\":\"1.22\",\"B365CD\":\"5.25\",\"B365CA\":\"12\",\"\":\"\"}"
+ },
+ "new/MEX.csv": {
+  "n": 4822,
+  "head": "Country,League,Season,Date,Time,Home,Away,HG,AG,Res,PSCH,PSCD,PSCA,MaxCH,MaxCD,MaxCA,AvgCH,AvgCD,AvgCA,BFECH,BFECD,BFECA,B365CH,B365CD,B365CA,",
+  "first": "21/07/2012",
+  "last": "14/12/2026",
+  "divs": "Liga MX",
+  "sample": "{\"Country\":\"Mexico\",\"League\":\"Liga MX\",\"Season\":\"2026/2027\",\"Date\":\"14/12/2026\",\"Time\":\"02:07\",\"Home\":\"Guadalajara Chivas\",\"Away\":\"Cruz Azul\",\"HG\":\"2\",\"AG\":\"1\",\"Res\":\"H\",\"PSCH\":\"\",\"PSCD\":\"\",\"PSCA\":\"\",\"MaxCH\":\"2.25\",\"MaxCD\":\"3.6\",\"MaxCA\":\"3.4\",\"AvgCH\":\"2.09\",\"AvgCD\":\"3.3\",\"AvgCA\":\"3.22\",\"BFECH\":\"2.14\",\"BFECD\":\"3.8\",\"BFECA\":\"3.6\",\"B365CH\":\"2.1\",\"B365CD\":\"3.6\",\"B365CA\":\"3.25\",\"\":\"\"}"
+ }
+}

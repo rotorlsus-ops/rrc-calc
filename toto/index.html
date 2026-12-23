@@ -212,12 +212,18 @@ body.simple #sync{display:none}
 .fold{border:1px solid rgba(255,210,63,.5);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.03)}.fold>summary{cursor:pointer;font-weight:800;color:#ffd23f;font-size:16px}.fold[open]>summary{margin-bottom:10px}
 .chk{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.05);font-size:14px;line-height:1.55}.chk.found{background:rgba(46,204,113,.15);border:1px solid #2ecc71}
 .chkban{margin:8px 0;padding:10px 12px;border-radius:10px;background:rgba(46,204,113,.18);border:1px solid #2ecc71;font-weight:800}
+.picks{border:2px solid #ffd23f;border-radius:12px;padding:10px 12px;margin:6px 0 12px;background:rgba(255,210,63,.08)}
+.pkt{font-weight:900;font-size:18px;color:#ffd23f;margin-bottom:6px}.pkt small{font-size:13px;color:#fff;font-weight:600;margin-left:6px}
+.pk{display:flex;gap:12px;align-items:center;width:100%;text-align:start;padding:10px;margin:6px 0;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff}
+.pkp{font-size:24px;font-weight:900;color:#ffd23f;min-width:3.2em}.pkm{display:flex;flex-direction:column;gap:2px}.pkm b{font-size:17px}.pkm small{font-size:13px;color:#e8e8e8}
+.pkmore{width:100%;padding:10px;border-radius:10px;font-weight:800;background:transparent;border:1px solid #ffd23f;color:#ffd23f}
 </style></head><body>
 
 <header class="band green" data-tab="list" style="padding-bottom:28px"><div class="wrap">
 <div class="top"><h1>KMS 토토 계산기</h1>
 <nav class="nav"><a href="#an">분석</a><a href="#combo">조합</a><a href="#rec">기록</a><a href="#check">검증</a><a href="#manual">설명서</a><button type="button" id="inst" hidden>앱으로 설치</button><button type="button" id="simbtn">전체 보기</button></nav></div>
 <p class="sync" id="sync">저장: 이 휴대폰</p>
+<div class="picks" id="picks"></div>
 <div class="tabs regs" id="regs" role="group" aria-label="해외·국내"></div>
 <div class="tabs" id="tabs" role="group" aria-label="종목"></div>
 <div class="days" id="days" role="group" aria-label="날짜"></div>
@@ -440,7 +446,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-23-3";
+const APPV="2026-12-23-4";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -606,7 +612,18 @@ function reasons(m,R){
 }
 
 /* ---- 화면 ---- */
-function drawNav(){
+/* 잘 맞출 경기: 오늘·내일 모든 종목에서 70% 넘는 경기를 확률 높은 순으로 */
+var PKALL=false;
+function drawPicks(){const e=$('picks');if(!e)return;const L=[];
+  for(const m of S.matches){if(done(m)||!(m.date===DAYS[0]||m.date===DAYS[1]))continue;const R=calc(m);let p=null,k=0,src='';
+    if(!R.badOdds&&Math.max(...R.mkt)>=0.7){k=argmax(R.mkt);p=R.mkt[k];src='배당'}else if(domHi(m,R)){k=argmax(R.fin);p=R.fin[k];src='기록'}
+    if(p!=null)L.push({m,p,k,src})}
+  L.sort((a,b)=>b.p-a.p);const lab=(m,k)=>k===0?`${m.hn} 승`:k===1?'무승부':`${m.an2} 승`;
+  const row=x=>`<button type="button" class="pk" data-pick="${esc(x.m.id)}"><span class="pkp">${pc(x.p,0)}</span><span class="pkm"><b>${esc(lab(x.m,x.k))}</b><small>${x.m.date===DAYS[0]?'오늘':'내일'} ${esc(x.m.time)} · ${esc(SP[x.m.sport].n)} ${esc(x.m.lg)} · ${esc(x.m.hn)} vs ${esc(x.m.an2)}${x.src==='기록'?' · 기록 확률':''}</small></span></button>`;
+  const show=PKALL?L:L.slice(0,3);
+  e.innerHTML=`<div class="pkt">◎ 잘 맞출 경기 <small>오늘·내일 70% 넘는 경기 ${L.length}개</small></div>`+(L.length?show.map(row).join('')+(L.length>3?`<button type="button" class="pkmore" id="pkmore">${PKALL?'접기 ▲':`나머지 ${L.length-3}경기 더 보기 ▼`}</button>`:''):'<div class="note" style="opacity:1">아직 70% 넘는 경기가 없어요. 경기를 불러오거나 베트맨 배당을 붙여넣으면 다시 골라요.</div>')+
+    `<div class="note" style="opacity:1;margin-top:6px">지난 4시즌 기준 70~80% 경기는 10번 중 약 7~8번, 80% 넘는 경기는 약 8~9번 맞았어요. 배당이 낮아 수익은 거의 0이에요.</div>`}
+function drawNav(){drawPicks();
   $('regs').innerHTML=[['ovs','해외'],['dom','국내']].map(([k,n])=>`<button type="button" data-rg="${k}" aria-pressed="${S.region===k}">${n}<small>${S.matches.filter(m=>m.date===S.date&&isDom(m)===(k==='dom')).length}</small></button>`).join('');
   $('tabs').innerHTML=Object.entries(SP).map(([k,v])=>`<button type="button" data-sp="${k}" aria-pressed="${S.sport===k}">${v.n}<small>${S.matches.filter(m=>m.sport===k&&m.date===S.date&&inR(m)).length}</small></button>`).join('');
   $('days').innerHTML=DAYS.map(k=>`<button type="button" data-day="${k}" aria-pressed="${S.date===k}">${dayLabel(k)}<small>${S.matches.filter(m=>m.sport===S.sport&&m.date===k&&inR(m)).length}</small></button>`).join('');
@@ -736,6 +753,9 @@ let snapM=null,snap=null;
 $('regs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!['ovs','dom'].includes(b.dataset.rg))return;S.region=b.dataset.rg;
   if(!S.matches.some(m=>m.sport===S.sport&&m.date===S.date&&inR(m))){const f=S.matches.find(m=>m.date===S.date&&inR(m));if(f)S.sport=f.sport}pickFirst();all();save()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SP[b.dataset.sp])return;S.sport=b.dataset.sp;pickFirst();all();save()});
+$('picks').addEventListener('click',e=>{if(e.target.closest('#pkmore')){PKALL=!PKALL;drawPicks();return}const b=e.target.closest('[data-pick]');if(!b)return;const m=S.matches.find(x=>x.id===b.dataset.pick);if(!m)return;
+  S.region=isDom(m)?'dom':'ovs';S.sport=m.sport;S.date=m.date;S.sel=m.id;if(S.hi&&!hiOf(m))S.hi=false;fill(m);all();save();
+  if(document.body.classList.contains('simple'))setTab('an');else $('an').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
 $('rmore').addEventListener('click',()=>{RALL=!RALL;all()});
 $('hibtn').addEventListener('click',()=>{S.hi=!S.hi;all();save()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!DAYS.includes(b.dataset.day))return;S.date=b.dataset.day;pickFirst();all();save()});

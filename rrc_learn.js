@@ -733,6 +733,17 @@ function aimValid(M){const num=x=>typeof x==='number'&&isFinite(x)&&Math.abs(x)<
  for(const k of['thr','base','at'])if(typeof M[k]!=='number'||!isFinite(M[k]))return false;const T=M.test;if(!T||!['n','m','all','wr','p'].every(k=>typeof T[k]==='number'&&isFinite(T[k])))return false;return M.thr>=0&&M.thr<=1&&M.base>=0&&M.base<=1}
 // split a model into ntfy-sized pieces (each under 3,500 letters) and put them back together
 function aimPack(o){const t=JSON.stringify(o),id=Math.random().toString(36).slice(2,10),P=[];for(let i=0;i<t.length;i+=3400)P.push(t.slice(i,i+3400));return P.map((x,k)=>JSON.stringify({v:2,id,k,n:P.length,x}))}
+// 연쇄 신호: 신호 A가 나오고 6봉 안에 신호 B가 새로 나오는 조합. 앞 70%에서 고르고(10번↑·평균 +0.1R↑), 배울 때 안 쓴 뒤 30%에서도 플러스(5번↑)인 것만 통과. 결과는 손절 ATR 1배·목표 2배·48봉, 비용 뺌.
+const CH_W=6;
+function chName(k){const x=AIM_XK.find(q=>q[0]===k);if(x)return x[1];const p=k.slice(0,-1),d=k.slice(-1);try{return CP[p].ds[d==='L'?0:1]}catch(e){return k}}
+function chStats(K,A,pat,cost){const n=K.length,keys=aimPKs().filter(k=>pat[k]),atr=A.atr;if(n<400||!keys.length)return null;
+ const L={L:new Array(n),S:new Array(n)};for(let i=250;i<n;i++){L.L[i]=aimLab(K,atr,i,1,cost);L.S[i]=aimLab(K,atr,i,-1,cost)}
+ const cut=Math.floor(250+(n-250)*0.7),pre={},ev={};for(const k of keys){const a=pat[k],c=new Int32Array(n+1);for(let i=0;i<n;i++)c[i+1]=c[i]+(a[i]?1:0);pre[k]=c;const e=[];for(let i=250;i<n;i++)if(a[i]&&!a[i-1])e.push(i);ev[k]=e}
+ const out=[],last=n-1,nowB=keys.filter(k=>pat[k][last]&&!pat[k][last-1]);
+ for(const b of keys){const E=ev[b];if(E.length<8&&!nowB.includes(b))continue;for(const a of keys){if(a===b)continue;const ca=pre[a];for(const d of['L','S']){const tr=[],te=[];for(const i of E){if(ca[i]-ca[Math.max(0,i-CH_W)]<=0)continue;const l=L[d][i];if(!l)continue;(i+AIM_H<cut?tr:te).push(l.R)}
+   if(tr.length<10)continue;const m=tr.reduce((s,x)=>s+x,0)/tr.length;if(m<0.1)continue;const tm=te.length?te.reduce((s,x)=>s+x,0)/te.length:0,tw=te.length?te.filter(r=>r>0).length/te.length:0;out.push({a,b,d,n:tr.length,m,tn:te.length,tm,tw,ok:te.length>=5&&tm>0})}}}
+ out.sort((x,y)=>(y.ok-x.ok)||(y.tm-x.tm));const ok=out.filter(x=>x.ok);
+ const act=ok.filter(x=>nowB.includes(x.b)&&pre[x.a][last]-pre[x.a][Math.max(0,last-CH_W)]>0);return{ok:ok.slice(0,8),act,cand:out.length,at:K[last].t}}
 
 // 급등·급락 계산 (앱과 Termux가 같이 씀). 5분봉으로 5분·15분·1시간·4시간 움직임, 거래량 배수, 대응책 숫자.
 const SPK_WIN=[[1,'5분',0.6],[3,'15분',0.9],[12,'1시간',1.6],[48,'4시간',3]],SPK_W1=[[1,'1분',0.4],[3,'3분',0.6]],SPK_V1=3;
@@ -754,8 +765,9 @@ function spkPick(k,sc=1,ST=null,k1=null){const R=spkCalc(k,sc);if(k1&&k1.length>
 // 급등락 매매법 4가지의 과거 성적(같은 방향 거래만)으로 "지금 쓸 만한 방법"을 골라 줘요. S[st]={L:{n,wr,avg},S:{...}}
 const SPK_ST=[['pm','따라가기'],['pp','되돌림 진입'],['pf','깃발 돌파'],['pv','앵커 VWAP'],['pt','가짜 돌파 반대'],['pr','과열 반대']];
 function spkStat(T){const o={};for(const k of['L','S']){const A=T.filter(x=>(x.d===1)===(k==='L')&&x.R!=null&&isFinite(x.R)),n=A.length;o[k]={n,wr:n?A.filter(x=>x.R>0).length/n:0,avg:n?A.reduce((a,x)=>a+x.R,0)/n:0}}return o}
+function spkStatV(T,live){const h=spkStat(T),o={};for(const k of['L','S']){const half=T.filter(x=>(x.d===1)===(k==='L')&&x.R!=null&&isFinite(x.R)),cut=Math.floor(half.length*0.7),te=half.slice(cut).map(x=>x.R),lv=(live||[]).filter(x=>(x.d===1)===(k==='L')&&x.R!=null&&isFinite(x.R)).map(x=>x.R),oo=te.length?{n:te.length,avg:te.reduce((a,x)=>a+x,0)/te.length}:null,ll=lv.length?{n:lv.length,avg:lv.reduce((a,x)=>a+x,0)/lv.length,p:vPval(lv)}:null;o[k]={...h[k],stage:vStage(h[k],oo,ll),live:ll}}return o}
 function spkBest(d,S){if(!S)return[];const up=d==='L',rows=SPK_ST.map(([st,nm])=>{const dir=st==='pr'||st==='pt'?(up?'S':'L'):(up?'L':'S'),q=S[st]&&S[st][dir];return q?{st,nm,dir,...q}:null}).filter(Boolean);if(!rows.length)return[];
- const sg=v=>(v>=0?'+':'')+v.toFixed(2),ok=rows.filter(x=>x.n>=20&&x.avg>0).sort((a,b)=>b.avg-a.avg),o=['[과거 BTC 급등락 매매법 성적 (15분봉, 비용 뺌)]',rows.map(x=>`${x.nm} ${x.dir==='L'?'롱':'숏'} ${x.n}번 · 승률 ${x.n?Math.round(x.wr*100):0}% · ${sg(x.avg)}R`).join('\n')];
+ const sg=v=>(v>=0?'+':'')+v.toFixed(2),ok=rows.filter(x=>x.n>=20&&x.avg>0).sort((a,b)=>((b.stage||0)-(a.stage||0))||(b.avg-a.avg)),o=['[과거 BTC 급등락 매매법 성적 (15분봉, 비용 뺌)]',rows.map(x=>`${x.nm} ${x.dir==='L'?'롱':'숏'} ${x.n}번 · 승률 ${x.n?Math.round(x.wr*100):0}% · ${sg(x.avg)}R${x.stage!=null?' · '+VL_NM[x.stage]:''}`).join('\n')];
  o.best=ok[0]||null;o.push(ok.length?`지금 쓸 만한 방법: ${ok[0].nm} (${ok[0].dir==='L'?'롱':'숏'}, 과거 ${ok[0].n}번 평균 ${sg(ok[0].avg)}R). 매매법 칸에서 진입·손절·목표를 보세요.`:'과거에 20번 넘게 플러스였던 방법이 아직 없어요. 이번엔 쉬는 게 나아요.');return o}
 
 // 급등락 때 들어간다면: 방향·진입·손절·목표. 과거 성적이 가장 나은 방법(없으면 50% 되돌림)으로 정해요.
@@ -772,6 +784,10 @@ const NEWS_A=/\b(hack(?:ed|er|s)?|exploit(?:ed)?|stolen|drain(?:ed)?|ETF\S*\s+(?
 const NEWS_B=/\b(ETFs?|SEC|CFTC|FOMC|Fed|Powell|rate (?:cut|hike)|interest rate|CPI|liquidat\w*|lawsuit|delist\w*|Tether|MicroStrategy|Strategy buys|Saylor|BlackRock|tariff|whale)\b|금리|연준|파월|청산|상장폐지|소송|(?:가상자산|암호화폐|코인|디지털자산|스테이블코인) ?(?:규제|법)|관세|테더|고래/i;
 const NEWS_NO=/\b(inflows?|outflows?|net flows?|predict\w*|forecast\w*|could|might|may|analyst\w*|price analysis|weekly|recap|opinion|podcast|interview|explained|how to|what is|says|thinks|expects?|odds)\b|순유입|순유출|유입|유출|전망|예상|가능성|분석가|시황|주간|브리핑|칼럼|인터뷰|오늘의|마감|정리|\?$/i;
 function newsGrade(title){const t=String(title||'');if(NEWS_A.test(t))return'A';if(!NEWS_B.test(t))return null;if(NEWS_NO.test(t)&&!/\b(?:[5-9]\d{2}|\d{1,3},\d{3}) ?million|\bbillion\b|\d+(?:\.\d+)?\s?억\s?달러|\d{2,}억\s?달러/i.test(t))return null;if(/순유입|순유출|inflow|outflow/i.test(t)&&!/\bbillion\b|\d{2,}억\s?달러|[5-9]\d{2}\s?million/i.test(t))return null;return'B'}
+// 검증 사다리 (모든 방법에 같은 기준): 1 과거 시험 20번↑ 플러스(비용 뺌) · 2 배울 때 안 쓴 기간 10번↑ 플러스 · 3 실시간 모의 30번↑ 플러스 · 4 실시간 우연 확률 20%↓
+const VL_NM=['검증 전','1단계 과거 시험 통과','2단계 안 쓴 기간 통과','3단계 실시간 30번 통과','4단계 우연 아님'];
+function vPval(R){const n=R.length;if(n<2)return 0.5;const m=R.reduce((s,x)=>s+x,0)/n,sd=Math.sqrt(R.reduce((s,x)=>s+(x-m)**2,0)/(n-1)),z=sd>0?m/(sd/Math.sqrt(n)):0;return z>0?Math.min(0.5,0.5*Math.exp(-0.717*z-0.416*z*z)):0.5}
+function vStage(h,o,l){const ok=(q,n)=>q&&q.n>=n&&q.avg>0;let s=0;if(ok(h,20))s=1;if(s===1&&(o==null||ok(o,10)))s=2;if(s>=1&&ok(l,30))s=Math.max(s,3);if(s>=3&&l&&l.p!=null&&l.p<=0.2)s=4;if(!h&&ok(l,30))s=l.p!=null&&l.p<=0.2?4:3;return s}
 
 // ---- computer script: node rrc_learn.js --sym BTCUSDT,ETHUSDT --tf 15m,1h,4h,1d ----
 const fs=require('fs'),path=require('path');
@@ -918,7 +934,7 @@ const STW=!a['no-style']&&!a.offline&&!a.test&&typeof SR!=='undefined'?(()=>{con
  const get=async tf=>{const pg=Math.max(...LIST.filter(s=>SR[s].tf===tf).map(s=>SR[s].pages)),c=K[tf];if(c&&c.length>100){try{const nw=await fetchLongWith(fetchFn,sym,tf,1,null,null,hosts);if(nw.length&&nw[0].t<=c[c.length-1].t+SR_TFMS[tf]){K[tf]=c.filter(x=>x.t<nw[0].t).concat(nw).slice(-pg*1000);return K[tf]}}catch(e){}}K[tf]=await fetchLongWith(fetchFn,sym,tf,pg,null,null,hosts);return K[tf]};
  const nm=s=>SR[s].nm+(SR[s].sub?' '+SR[s].sub:''),spot=s=>['vb','sr','lf','wk','wb','wm'].includes(s),f=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?1:x>=10?2:4)};
  let at=0;return{async tick(force){if(!force&&Date.now()-at<15*60000)return;at=Date.now();const U=sym.replace(/USDT$/,'');
-  for(const s of LIST){try{const tf=SR[s].tf,raw=await get(tf),now0=Date.now(),Kc=raw.filter(x=>x.t+SR_TFMS[tf]<=now0),live=raw.length&&raw[raw.length-1].t+SR_TFMS[tf]>now0?raw[raw.length-1]:null;const r=srRun(s,Kc,fee,0.0001,live),nw=r.now;if(['pm','pp','pf','pv','pt','pr'].includes(s)){(cf.spStats||(cf.spStats={}))[s]=spkStat(r.trades)}if(!nw||!nw.sig)continue;
+  for(const s of LIST){try{const tf=SR[s].tf,raw=await get(tf),now0=Date.now(),Kc=raw.filter(x=>x.t+SR_TFMS[tf]<=now0),live=raw.length&&raw[raw.length-1].t+SR_TFMS[tf]>now0?raw[raw.length-1]:null;const r=srRun(s,Kc,fee,0.0001,live),nw=r.now;if(['pm','pp','pf','pv','pt','pr'].includes(s)){(cf.spStats||(cf.spStats={}))[s]=spkStatV(r.trades,[])}if(!nw||!nw.sig)continue;
    const key=s+'|'+(s==='dt'?nw.at:(s==='ob'||s==='vb')?nw.until:Kc[Kc.length-1].t);if(sent.has(key))continue;sent.add(key);
    const PM=!!SR[s].pct,T=r.trades,sA=srStats(T,PM),sT=srStats(T.filter(x=>x.tr&&x.d===nw.sig),PM),pos=q=>PM?q.tot>0:q.avg>0,star=!!(nw.tr&&sA.n>=30&&pos(sA)&&sT.n>=30&&pos(sT)),av=q=>q.n?(PM?(q.tot>=0?'+':'')+q.tot.toFixed(0)+'% 누적':(q.avg>=0?'+':'')+q.avg.toFixed(2)+'R 평균'):'-';
    const L=nw.sig===1,lines=[];if(nw.e!=null)lines.push(`진입 ${f(nw.e)}${nw.s!=null?` · 손절 ${f(nw.s)}`:''}${nw.t!=null?` · 목표 ${f(nw.t)}`:''}`);if(s==='dt'&&nw.at)lines.push(`진입: ${new Date(nw.at).toLocaleString('ko-KR',{timeZone:tz,month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})} 마지막 30분봉 시작, 30분 뒤 정리`);

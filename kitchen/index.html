@@ -75,6 +75,8 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 .harrow{position:absolute;left:0;top:0;width:360px;height:640px;pointer-events:none;z-index:104;overflow:visible}
 .harrow path{stroke-dasharray:14 10;animation:hdash .6s linear infinite}
 @keyframes hdash{to{stroke-dashoffset:-24}}
+.cglow{border:6px solid #3a7bff;border-radius:50%;box-shadow:0 0 18px 6px rgba(255,233,77,.85);background:rgba(255,236,120,.35);z-index:3;pointer-events:none;animation:hring .8s ease-in-out infinite}
+.learntag{display:inline-block;background:#ff7a3d;color:#fff;font-size:14px;font-weight:900;border-radius:10px;padding:1px 8px;border:2px solid #ffe27a}
 .tipbox{background:#2a1c5c;border:3px solid #ffd85a;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:2px 8px;text-align:center}
 .pdot{border-radius:50%;background:#ffe14d;border:4px solid #ff8a1f;box-shadow:0 0 14px #ffe14d;cursor:pointer}
 .steamc{position:absolute;border-radius:50%;background:#e9eefc;pointer-events:none;z-index:40}
@@ -745,7 +747,8 @@ function clockFaceSVG(){let o='<svg viewBox="0 0 240 240"><circle cx="120" cy="1
  for(let i=0;i<60;i++){const a=i*6*Math.PI/180,r1=i%5?94:88;o+='<line x1="'+(120+Math.sin(a)*r1)+'" y1="'+(120-Math.cos(a)*r1)+'" x2="'+(120+Math.sin(a)*98)+'" y2="'+(120-Math.cos(a)*98)+'" stroke="'+(i%5?'#c9a050':'#8a3b00')+'" stroke-width="'+(i%5?2:4)+'"/>';}
  for(let h=1;h<=12;h++){const a=h*30*Math.PI/180;o+='<text x="'+(120+Math.sin(a)*72)+'" y="'+(120-Math.cos(a)*72+9)+'" font-size="26" font-weight="900" text-anchor="middle" fill="#3a2418">'+h+'</text>';}
  return o+'</svg>';}
-function handSVG(kind){return kind==='h'?SV('0 0 240 240','<path d="M114 124 L117 60 Q120 50 123 60 L126 124Z" fill="#3a7bff" stroke="#1a3a8a" stroke-width="3"/>'):SV('0 0 240 240','<path d="M116 126 L118 28 Q120 20 122 28 L124 126Z" fill="#ff4f6d" stroke="#8a1f2b" stroke-width="3"/>');}
+/* 바늘: 짧고 굵은 파란 시침, 길고 가는 빨간 분침 */
+function handSVG(kind){return kind==='h'?SV('0 0 240 240','<path d="M109 128 L112 70 L104 72 L120 48 L136 72 L128 70 L131 128Z" fill="#3a7bff" stroke="#1a3a8a" stroke-width="3" stroke-linejoin="round"/>'):SV('0 0 240 240','<path d="M114 132 L116 40 L110 42 L120 22 L130 42 L124 40 L126 132Z" fill="#ff4f6d" stroke="#8a1f2b" stroke-width="3" stroke-linejoin="round"/>');}
 function clockIconSVG(){return SV('0 0 120 120','<circle cx="60" cy="62" r="50" fill="#ffd84a" stroke="#c46a10" stroke-width="5"/><circle cx="60" cy="62" r="40" fill="#fff6dc"/><path d="M60 62 L60 34" stroke="#ff4f6d" stroke-width="6" stroke-linecap="round"/><path d="M60 62 L80 70" stroke="#3a7bff" stroke-width="7" stroke-linecap="round"/><circle cx="60" cy="62" r="5" fill="#3a2418"/><circle cx="26" cy="16" r="10" fill="#ff5d73"/><circle cx="94" cy="16" r="10" fill="#ff5d73"/>');}
 /* 地圖上的地點 */
 function stallIconSVG(){return SV('0 0 200 110','<rect x="30" y="50" width="140" height="56" rx="6" fill="#b8763c"/><rect x="30" y="50" width="140" height="10" fill="#e8b47a"/>'+[0,1,2,3,4,5,6].map(i=>'<rect x="'+(20+i*23)+'" y="18" width="23" height="26" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/><circle cx="'+(31.5+i*23)+'" cy="44" r="11.5" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/>').join('')+'<ellipse cx="22" cy="14" rx="10" ry="12" fill="#ff3b3b"/><ellipse cx="178" cy="14" rx="10" ry="12" fill="#ff3b3b"/><g transform="translate(80 58) scale(.28)">'+cupSVG({flavor:'mango',pearls:3,tea:1,ice:2,seal:1,straw:1}).replace(/<\/?svg[^>]*>/g,'')+'</g>');}
@@ -1417,30 +1420,85 @@ function sayTime(t,pre){say(D.lang==='en'?(pre?pre[1]+' ':'')+t.enSay:(pre?pre[0
 function randTime(lv,baseH){const h=baseH||1+Math.floor(Math.random()*12);if(lv===1)return [h,0];if(lv===2)return [h,pick([0,30,30])];return [h,5*Math.floor(Math.random()*12)];}
 let ck=null;PLACES.clock.pool=()=>DAY.map((_,i)=>String(i));
 PLACES.clock.start=()=>{openClock();};PLACES.clock.next=()=>{openClock();};
-function openClock(){show('clk');drawRoundDots(cDots);cPlay.innerHTML='';const lv=SES.lv;const di=+curQ();const kind=(di+SES.lv)%2?'set':'read';const d=DAY[di];const [h,m]=randTime(lv,d[1]);
+/* ----- 시계 돕기: 숫자 반짝이, 분 안내선, 설명 ----- */
+const CFX=60,CFY=86;/* 시계판 자리 (cPlay 안) */
+function numPos(n,r){const a=(n%12)*30*Math.PI/180;r=r||72;return {x:CFX+120+Math.sin(a)*r,y:CFY+120-Math.cos(a)*r};}
+function glowNum(n,col){const p=numPos(n);const e=box(cPlay,p.x-23,p.y-23,46,46,'','cglow');e.style.borderColor=col||'#3a7bff';return e;}
+function clearGlow(){for(const e of [...cPlay.querySelectorAll('.cglow')])e.remove();}
+function minuteRing(){let o='<svg viewBox="0 0 300 300">';for(let i=0;i<12;i++){const a=i*30*Math.PI/180,x=150+Math.sin(a)*129,y=150-Math.cos(a)*129;o+='<circle cx="'+x+'" cy="'+y+'" r="12" fill="#ff4f6d" stroke="#fff" stroke-width="2"/><text x="'+x+'" y="'+(y+5)+'" font-size="'+(i?13:12)+'" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif">'+(i?i*5:'00')+'</text>';}
+  const e=box(cPlay,CFX-30,CFY-30,300,300,o+'</svg>');e.style.pointerEvents='none';e.style.zIndex=4;return e;}
+function minNum(m){return m===0?12:m/5;}
+function clockExplain(h,m){const t=timeWord(h,m);
+  if(m===0)return [`短針指到${h}，長針指到12，是${t.zh}。`,`The short hand points to ${h}. The long hand is on 12. It's ${t.enSay}.`];
+  if(m===30)return [`短針在${h}和${h%12+1}中間，長針指到6，是${t.zh}。`,`The short hand is between ${h} and ${h%12+1}. The long hand is on 6. It's ${t.enSay}.`];
+  return [`短針在${h}後面，長針指到${minNum(m)}，就是${m}分，是${t.zh}。`,`The short hand is just past ${h}. The long hand is on ${minNum(m)}, that's ${m} minutes. It's ${t.enSay}.`];}
+function mkDial(lv){const face=box(cPlay,CFX,CFY,240,240,clockFaceSVG());const hh=box(cPlay,CFX,CFY,240,240,handSVG('h')),mh=box(cPlay,CFX,CFY,240,240,handSVG('m'));hh.style.pointerEvents=mh.style.pointerEvents='none';hh.style.zIndex=mh.style.zIndex=3;
+  const pin=box(cPlay,172,198,16,16,'');pin.style.cssText+=';background:#3a2418;border-radius:50%;z-index:4';if(lv===3)minuteRing();
+  const set=(H,M,anim)=>{for(const e of [hh,mh])e.style.transition=anim?'transform 1s ease-in-out':'';hh.style.transform='rotate('+((H%12)*30+M*.5)+'deg)';mh.style.transform='rotate('+(M*6)+'deg)';};
+  return {face,hh,mh,set};}
+/* 바늘을 손가락으로 돌리기: 가운데 = 짧은 바늘, 바깥 = 긴 바늘 */
+function dialDrag(dl,lv,st,onMove){const face=dl.face;let which=null;const pt=e=>{const r=face.getBoundingClientRect();const x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);return {a:(Math.atan2(x,-y)*180/Math.PI+360)%360,d:Math.hypot(x,y)/S};};
+  const mv=e=>{const p=pt(e);if(which==='h'){let H=Math.round(p.a/30)%12;if(H===0)H=12;if(H!==st.H){st.H=H;sfx.tick();}}else{const step=lv===2?30:5;let M=Math.round(p.a/6/step)*step%60;if(M!==st.M){if(st.M>=45&&M<=15){st.H=st.H%12+1;}else if(st.M<=15&&M>=45){st.H=(st.H+10)%12+1;}st.M=M;sfx.tick();}}dl.set(st.H,st.M);if(onMove)onMove();};
+  face.classList.add('tapme');face.addEventListener('pointerdown',e=>{e.preventDefault();if(st.lock)return;try{face.setPointerCapture(e.pointerId);}catch(_){}const p=pt(e);which=(lv===1||p.d<62)?'h':'m';mv(e);});
+  face.addEventListener('pointermove',e=>{if(which&&!st.lock)mv(e);});const up=()=>{which=null;};face.addEventListener('pointerup',up);face.addEventListener('pointercancel',up);}
+function legend(lv){const lbl=box(cPlay,10,lv===3?332:330,340,34,'','tipbox');lbl.style.cssText+=';font-size:17px;font-weight:900;color:#ffffff;z-index:3';live(lbl,()=>'<span style="color:#7fb0ff">▬</span> '+rb('shorthand')+' = '+L('幾點','hour')+'　<span style="color:#ff6b8a">━━</span> '+rb('longhand')+' = '+L('幾分','minutes'));learn('shorthand');learn('longhand');}
+
+/* ----- 배우기: 각 단계 처음에 먼저 보여 주고 따라 하기 ----- */
+const CLEARN=[
+ [{t:['藍色短針告訴我們「幾點」','The short blue hand tells the hour'],show:[3,0],glow:[3,'#3a7bff'],say:['看！短針指到3，就是三點。','Look! The short hand points to 3. It is three o\'clock.']},
+  {t:['紅色長針指到12，就是「整點」','When the long red hand is on 12, it\'s o\'clock'],show:[8,0],glow:[12,'#ff4f6d'],say:['長針指到12，短針指到8，就是八點。','The long hand is on 12, the short hand is on 8. Eight o\'clock.']},
+  {t:['換你！把短針轉到 5','Your turn! Turn the short hand to 5'],tryT:[5,0],glow:[5,'#3a7bff'],say:['換你了！把短針轉到5。','Your turn! Turn the short hand to 5.']}],
+ [{t:['長針指到12，是「整點」','Long hand on 12 means o\'clock'],show:[4,0],glow:[12,'#ff4f6d'],say:['長針指到12，就是四點。','Long hand on 12. Four o\'clock.']},
+  {t:['長針轉到6，是「半」','Long hand on 6 means half past'],show:[4,30],glow:[6,'#ff4f6d'],say:['長針轉到6，走了半圈，就是四點半。短針在4和5中間。','The long hand goes to 6, half way round. Half past four. The short hand is between 4 and 5.']},
+  {t:['換你！撥到 2點半','Your turn! Set half past 2'],tryT:[2,30],glow:[6,'#ff4f6d'],say:['換你了！中間轉短針，外圈轉長針，撥到兩點半。','Your turn! Near the middle turns the short hand, outside turns the long hand. Set half past two.']}],
+ [{t:['長針走一個數字 = 5分鐘','Each number = 5 minutes for the long hand'],show:[3,0],ring:1,count:1,say:['長針走到下一個數字，就是5分鐘。5、10、15……看紅色的數字幫忙。','Each number the long hand moves is 5 minutes. 5, 10, 15. The red numbers help you.']},
+  {t:['長針指到3，是15分','Long hand on 3 means 15 minutes'],show:[3,15],glow:[3,'#ff4f6d'],say:['長針指到3，就是15分，三點十五分。','The long hand is on 3. That\'s 15 minutes. Three fifteen.']},
+  {t:['換你！撥到 6點10分','Your turn! Set 6:10'],tryT:[6,10],glow:[2,'#ff4f6d'],say:['換你了！撥到六點十分，長針指到2。','Your turn! Set ten past six. The long hand goes on 2.']}]];
+function clockLearn(lv,done){show('clk');drawRoundDots(cDots);cPlay.innerHTML='';ck=null;const steps=CLEARN[lv-1];let si=0;
+  const head=box(cPlay,10,2,340,62,'','instr');head.style.position='absolute';
+  const tag=box(cPlay,10,-2,120,22,'');tag.style.zIndex=6;live(tag,()=>'<div class="learntag">📖 '+L('先學一學','Learn first')+'</div>');
+  const dl=mkDial(lv);legend(lv);const st={H:12,M:0,lock:true};let tok=0;dl.set(12,0);
+  const nx=box(cPlay,70,380,220,78,'','btn pulse tutok');Object.assign(nx.style,{background:'linear-gradient(#ffb84a,#ff7a3d)',border:'4px solid #ffe27a',fontSize:'26px'});
+  const skip=box(cPlay,250,520,100,44,'','btn');Object.assign(skip.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'17px'});live(skip,()=>L('跳過 ⏭','Skip ⏭'));tap(skip,()=>{stopSpeak();done();});
+  const again=box(cPlay,10,520,120,44,'','btn');Object.assign(again.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'17px'});live(again,()=>'🔊 '+L('再聽','Again'));tap(again,()=>{const s=steps[si];if(s)sayL(s.say[0],s.say[1]);});
+  const check=()=>{const s=steps[si];if(!s||!s.tryT||st.lock)return;if(st.H===s.tryT[0]&&st.M===s.tryT[1]){st.lock=true;clearGlow();sfx.yay();confetti(30);const p=cen(dl.face);burst(p.x,p.y,['⭐','✨','💛'],12,110);
+      sayL('答對了！你學會了！','You got it! Great job!');live(nx,()=>'▶ '+L('開始玩','Let\'s play'));nx.style.display='flex';tap(nx,()=>{stopSpeak();done();});}};
+  dialDrag(dl,lv,st,check);
+  const run=()=>{const s=steps[si];const tk=++tok;const L8=(ms,fn)=>later(ms,()=>{if(tk===tok)fn();});clearGlow();for(const e of [...cPlay.querySelectorAll('.ring5')])e.remove();live(head,()=>L(s.t[0],s.t[1]));sayL(s.say[0],s.say[1]);
+    if(s.tryT){st.lock=false;st.H=12;st.M=0;dl.set(12,0,true);nx.style.display='none';if(s.glow)L8(1100,()=>glowNum(s.glow[0],s.glow[1]));setHint(()=>handTap(dl.face));return;}
+    st.lock=true;dl.set(12,0);L8(500,()=>dl.set(s.show[0],s.show[1],true));
+    if(s.glow)L8(1500,()=>glowNum(s.glow[0],s.glow[1]));
+    if(s.count){[1,2,3].forEach(i=>L8(1500+i*1100,()=>{dl.set(3,i*5,true);glowNum(i,'#ff4f6d');sfx.tick();}));}
+    live(nx,()=>L('下一步 ▶','Next ▶'));nx.style.display='flex';};
+  tap(nx,()=>{if(st.lock&&steps[si]&&!steps[si].tryT){si++;run();}});
+  run();}
+
+function openClock(){const lv=SES.lv;if(SES.round===0&&!SES.learned){SES.learned=1;clockLearn(lv,()=>openClock());return;}
+  show('clk');drawRoundDots(cDots);cPlay.innerHTML='';const di=+curQ();const kind=(di+SES.lv)%2?'set':'read';const d=DAY[di];const [h,m]=randTime(lv,d[1]);
   ck={kind,h,m,t:timeWord(h,m),day:d,st:'q',wrong:0};
-  const ins=box(cPlay,10,2,340,70,'','instr');ins.style.position='absolute';
+  const ins=box(cPlay,10,2,340,62,'','instr');ins.style.position='absolute';
   live(ins,()=>'<span style="font-size:1.25em">'+d[2]+'</span>'+rb(d[0])+'　'+(kind==='read'?(D.lang==='en'?'<span class="w en">What time is it?</span>':rbRaw('現在','ㄒㄧㄢˋ ㄗㄞˋ','xiàn zài','')+rb('whattime')+'？'):(D.lang==='en'?'Set to ':rbRaw('撥到','ㄅㄛ ㄉㄠˋ','bō dào',''))+' <span style="color:#ffe27a">'+rbTime(ck.t)+'</span>'));
-  const face=box(cPlay,60,86,240,240,clockFaceSVG());const hh=box(cPlay,60,86,240,240,handSVG('h')),mh=box(cPlay,60,86,240,240,handSVG('m'));hh.style.pointerEvents=mh.style.pointerEvents='none';
-  box(cPlay,172,198,16,16,'').style.cssText+=';background:#3a2418;border-radius:50%;z-index:3';
-  ck.hh=hh;ck.mh=mh;ck.face=face;
-  const setHands=(H,M)=>{hh.style.transform='rotate('+((H%12)*30+M*.5)+'deg)';mh.style.transform='rotate('+(M*6)+'deg)';};ck.setHands=setHands;
-  const lbl=box(cPlay,10,328,340,34,'');lbl.style.cssText+=';text-align:center;font-size:19px;font-weight:900;color:#ffffff';live(lbl,()=>'<span style="color:#7fb0ff">■</span> '+rb('shorthand')+'　<span style="color:#ff6b8a">■</span> '+rb('longhand'));learn('shorthand');learn('longhand');
-  if(kind==='read'){setHands(h,m);const opts=[[h,m]];while(opts.length<3){const o=randTime(lv);if(!opts.some(x=>x[0]===o[0]&&x[1]===o[1]))opts.push(o);}
+  const dl=mkDial(lv);ck.face=dl.face;ck.hh=dl.hh;ck.mh=dl.mh;ck.setHands=(H,M,an)=>dl.set(H,M,an);legend(lv);
+  const hintNums=()=>{clearGlow();glowNum(h,'#3a7bff');if(lv>1)glowNum(minNum(m),'#ff4f6d');};
+  if(kind==='read'){dl.set(h,m);const opts=[[h,m]];while(opts.length<3){const o=randTime(lv);if(!opts.some(x=>x[0]===o[0]&&x[1]===o[1]))opts.push(o);}
     sayL(WORDS[d[0]][0]+'，現在幾點？',WORDS[d[0]][3]+'. What time is it?');
+    if(lv===1)later(1200,()=>glowNum(h,'#3a7bff'));   /* 1단계: 짧은 바늘이 가리키는 숫자를 처음부터 반짝 */
     shuffle(opts).forEach((o,i)=>{const tw=timeWord(o[0],o[1]);const e=live(box(cPlay,10,370+i*70,340,62,'','opt'),()=>'<div class="oi" style="font-size:22px;width:70px">'+tw.digital+'</div><div style="font-size:24px">'+rbTime(tw)+'</div>');
-      tap(e,()=>{if(ck.st!=='q')return;sayTime(tw);if(o[0]===h&&o[1]===m)clockRight();else{miss();ck.wrong++;sfx.no();bounce(e,'shake');e.classList.add('dim');}});});}
-  else{const st={H:12,M:0};setHands(12,0);sayTime(ck.t,[WORDS[d[0]][0]+'，撥到',WORDS[d[0]][3]+'. Set the clock to']);
-    let which=null;const pt=e=>{const r=face.getBoundingClientRect();const x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);return {a:(Math.atan2(x,-y)*180/Math.PI+360)%360,d:Math.hypot(x,y)/S};};
-    const mv=e=>{const p=pt(e);if(which==='h'){let H=Math.round(p.a/30)%12;if(H===0)H=12;if(H!==st.H){st.H=H;sfx.tick();}}else{const step=lv===2?30:5;let M=Math.round(p.a/6/step)*step%60;if(M!==st.M){if(st.M>=45&&M<=15){st.H=st.H%12+1;}else if(st.M<=15&&M>=45){st.H=(st.H+10)%12+1;}st.M=M;sfx.tick();}}setHands(st.H,st.M);};
-    face.classList.add('tapme');face.addEventListener('pointerdown',e=>{e.preventDefault();if(ck.st!=='q')return;try{face.setPointerCapture(e.pointerId);}catch(_){}const p=pt(e);which=(lv===1||p.d<62)?'h':'m';mv(e);});
-    face.addEventListener('pointermove',e=>{if(which)mv(e);});const up=()=>{which=null;};face.addEventListener('pointerup',up);face.addEventListener('pointercancel',up);
+      tap(e,()=>{if(ck.st!=='q'||e.classList.contains('dim'))return;if(o[0]===h&&o[1]===m){clockRight();return;}
+        miss();ck.wrong++;sfx.no();bounce(e,'shake');e.classList.add('dim');hintNums();
+        const ex=clockExplain(h,m);if(ck.wrong===1)sayL('看藍色短針指到哪裡？'+(lv>1?'紅色長針呢？':''),'Look where the short blue hand points.'+(lv>1?' And the long red hand?':''));else sayL(ex[0],ex[1]);});});}
+  else{const st={H:12,M:0};dl.set(12,0);sayTime(ck.t,[WORDS[d[0]][0]+'，撥到',WORDS[d[0]][3]+'. Set the clock to']);
+    dialDrag(dl,lv,st);if(lv===1)later(1500,()=>glowNum(h,'#3a7bff'));
     const tip=live(box(cPlay,10,364,340,50,'','tipbox'),()=>'<div style="text-align:center;font-size:19px;font-weight:900;color:#fff6c8">'+(lv===1?L('轉動短針指到數字','Turn the short hand to the number'):L('靠近中間轉短針，外圈轉長針','Near the center: short hand. Outside: long hand'))+'</div>');
     const ok=live(box(cPlay,90,420,180,76,'','btn pulse'),()=>'✅ '+L('好了','Done'));Object.assign(ok.style,{background:'linear-gradient(#7fe36b,#3f9a37)',border:'4px solid #ffe27a',fontSize:'26px'});
     const again=live(box(cPlay,90,506,180,56,'','btn'),()=>'🔊 '+L('再聽一次','Listen again'));Object.assign(again.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'18px'});tap(again,()=>sayTime(ck.t));
-    tap(ok,()=>{if(ck.st!=='q')return;if(st.H===h&&st.M===m)clockRight();else{miss();ck.wrong++;sfx.no();bounce(face,'shake');sayL('再試一次','Try again');if(ck.wrong>=2){const gh=box(cPlay,60,86,240,240,handSVG('h'));gh.style.opacity=.35;gh.style.transform='rotate('+((h%12)*30+m*.5)+'deg)';const gm=box(cPlay,60,86,240,240,handSVG('m'));gm.style.opacity=.35;gm.style.transform='rotate('+(m*6)+'deg)';gh.style.pointerEvents=gm.style.pointerEvents='none';}}});
-    setHint(()=>handTap(face));}}
-function clockRight(){ck.st='ok';sfx.yay();confetti(30);ck.setHands(ck.h,ck.m);const p=cen(ck.face);burst(p.x,p.y,['⭐','✨','💛'],12,110);popHTML(rbTime(ck.t),180,120);later(300,()=>sayTime(ck.t));learn(ck.day[0]);later(2200,()=>roundDone());}
+    tap(ok,()=>{if(ck.st!=='q')return;if(st.H===h&&st.M===m){clockRight();return;}
+      miss();ck.wrong++;sfx.no();bounce(dl.face,'shake');hintNums();
+      if(ck.wrong===1){sayL(`短針要指到${h}`+(lv>1?`，長針要指到${minNum(m)}`:'')+'。看發亮的數字！',`The short hand goes to ${h}`+(lv>1?`, the long hand to ${minNum(m)}`:'')+'. Look at the glowing numbers!');}
+      else{/* 두 번 틀리면 정답 바늘을 천천히 움직여 보여 주고 설명 */ck.st='show';dl.set(h,m,true);const ex=clockExplain(h,m);sayL(ex[0],ex[1]);later(1200,()=>{const p=cen(dl.face);burst(p.x,p.y,['✨'],8,90);});later(5200,()=>{if(cur==='clk'&&ck&&ck.st==='show'){ck.st='done';roundDone();}});}});
+    setHint(()=>handTap(dl.face));}}
+function clockRight(){ck.st='ok';sfx.yay();confetti(30);ck.setHands(ck.h,ck.m);const p=cen(ck.face);burst(p.x,p.y,['⭐','✨','💛'],12,110);popHTML(rbTime(ck.t),180,120);
+  const ex=clockExplain(ck.h,ck.m);later(300,()=>sayL('答對了！'+ex[0],'Right! '+ex[1]));learn(ck.day[0]);later(3400,()=>roundDone());}
 
 /* ---------- 貼紙簿 / 字卡 ---------- */
 const B=$('book');let bookTab='animals';

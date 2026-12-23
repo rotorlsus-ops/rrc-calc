@@ -319,7 +319,16 @@ const LIVE=new Set();
 function live(el,fn){el._r=fn;el.innerHTML=fn();LIVE.add(el);return el;}
 /* 字太長(像 Strawberry)放不下時，自動把字縮小，不會跑出框外 */
 function fitWords(){const roots=[document.querySelector('.scr.on'),OV,fxL];for(const r of roots){if(!r)continue;for(const s of r.querySelectorAll('.w')){const c=s.parentElement&&(s.parentElement.closest('.wl,.a')||s.parentElement);if(!c||!c.clientWidth)continue;if(s._fs){s.style.fontSize='';s._fs=0;}if(c.scrollWidth<=c.clientWidth+1)continue;let f=parseFloat(getComputedStyle(s).fontSize)||16,n=0;while(c.scrollWidth>c.clientWidth+1&&f>9&&n++<24){f-=1;s.style.fontSize=f+'px';s._fs=1;}}}}
-let fitQ=0;function fitSoon(){if(fitQ)return;fitQ=1;requestAnimationFrame(()=>{fitQ=0;try{fitWords();}catch(e){}});}
+/* 질문 카드·말풍선·보기 버튼: 글씨가 카드보다 크면 카드에 들어갈 때까지 글씨 전체를 줄인다 */
+function fitBoxes(){const roots=[document.querySelector('.scr.on'),OV];for(const r of roots){if(!r)continue;for(const e of r.querySelectorAll('.instr,.bubble,.opt,.narr')){if(!e.clientHeight||!e.clientWidth||e.offsetParent===null)continue;
+    const over=()=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2;
+    /* 이 카드와 안쪽 글씨 크기를 같은 비율로 줄인다 (원래 크기는 기억해 둠) */
+    const els=[e,...e.querySelectorAll('[style*="font-size"],.w')];
+    if(e._bk){for(const x of els)if(x._f0!==undefined)x.style.fontSize=x._f0;e._bk=0;}
+    if(!over())continue;
+    const base=els.map(x=>{if(x._f0===undefined)x._f0=x.style.fontSize;return parseFloat(getComputedStyle(x).fontSize)||20;});
+    for(let k=.94;k>=.5&&over();k-=.06){els.forEach((x,i)=>{x.style.fontSize=(base[i]*k).toFixed(1)+'px';});e._bk=1;}}}}
+let fitQ=0;function fitSoon(){if(fitQ)return;fitQ=1;requestAnimationFrame(()=>{fitQ=0;try{fitWords();}catch(e){}try{fitBoxes();}catch(e){}});}
 function refreshAll(){for(const e of document.querySelectorAll('[data-w]'))e.innerHTML=rb(e.dataset.w);for(const e of [...LIVE]){if(!e.isConnected){LIVE.delete(e);continue;}e.innerHTML=e._r();}refreshToggles();fitSoon();}
 
 /* ---------- 聲音 (全部用程式合成) ---------- */
@@ -1370,7 +1379,7 @@ PLACES.clock.start=()=>{openClock();};PLACES.clock.next=()=>{openClock();};
 function openClock(){show('clk');drawRoundDots(cDots);cPlay.innerHTML='';const lv=SES.lv;const di=+curQ();const kind=(di+SES.lv)%2?'set':'read';const d=DAY[di];const [h,m]=randTime(lv,d[1]);
   ck={kind,h,m,t:timeWord(h,m),day:d,st:'q',wrong:0};
   const ins=box(cPlay,10,2,340,70,'','instr');ins.style.position='absolute';
-  live(ins,()=>'<span style="font-size:28px">'+d[2]+'</span>'+rb(d[0])+'　'+(kind==='read'?L('現在','It\'s ')+rb('whattime')+'？':L('撥到 ','Set to ')+'<span style="color:#ffe27a">'+rbTime(ck.t)+'</span>'));
+  live(ins,()=>'<span style="font-size:1.25em">'+d[2]+'</span>'+rb(d[0])+'　'+(kind==='read'?(D.lang==='en'?'<span class="w en">What time is it?</span>':rbRaw('現在','ㄒㄧㄢˋ ㄗㄞˋ','xiàn zài','')+rb('whattime')+'？'):(D.lang==='en'?'Set to ':rbRaw('撥到','ㄅㄛ ㄉㄠˋ','bō dào',''))+' <span style="color:#ffe27a">'+rbTime(ck.t)+'</span>'));
   const face=box(cPlay,60,86,240,240,clockFaceSVG());const hh=box(cPlay,60,86,240,240,handSVG('h')),mh=box(cPlay,60,86,240,240,handSVG('m'));hh.style.pointerEvents=mh.style.pointerEvents='none';
   box(cPlay,172,198,16,16,'').style.cssText+=';background:#3a2418;border-radius:50%;z-index:3';
   ck.hh=hh;ck.mh=mh;ck.face=face;

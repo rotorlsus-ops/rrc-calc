@@ -25,8 +25,12 @@ const pw = o => { const v = o.map(x => 1 / x); let lo = .3, hi = 3; for (let i =
   for (const lg of lgs) { tested++; const f = e => e.l === lg ? 1 : -1; const tr = st(f, 0, cut), te = st(f, cut, N);
     if (tr.n >= 60 && te.n >= 30 && tr.roi > 0.02 && te.roi > 0) passed.push({c: `${lg} 무승부`, tn: tr.n, troi: +(tr.roi * 100).toFixed(1), n: te.n, hit: +(te.h * 100).toFixed(1), roi: +(te.roi * 100).toFixed(1)}); }
   const h70 = st(e => { const p = pw(e.o), k = p.indexOf(Math.max(...p)); return p[k] >= 0.7 ? k : -1; }, cut, N);
+  // 2경기 묶음: 사흘(한국 날짜 기준) 안에서 70% 넘는 경기 중 가장 높은 2개를 묶음
+  const c2 = (() => { const W = {}; for (const e of P) { const p = pw(e.o), k = p.indexOf(Math.max(...p)); if (p[k] < 0.7) continue; const w = Math.floor((e.t + 9 * 36e5) / 864e5 / 3); (W[w] = W[w] || []).push({p: p[k], hit: k === e.r, o: e.o[k]}); }
+    let n = 0, h = 0, pl = 0; for (const w in W) { const g = W[w].sort((a, b) => b.p - a.p); if (g.length < 2) continue; const s = g.slice(0, 2); n++; if (s.every(x => x.hit)) { h++; pl += s[0].o * s[1].o - 1; } else pl -= 1; }
+    return {n, hit: n ? +(h / n * 100).toFixed(1) : 0, roi: n ? +(pl / n * 100).toFixed(1) : 0}; })();
   const chance = Math.round(tested * 0.1), found = passed.length > chance * 2;
   passed.sort((a, b) => b.roi - a.roi);
-  const J = {updated: now.toISOString(), n: N, tested, passed: passed.length, chance, found, top: passed.slice(0, 8), h70: {n: h70.n, hit: +(h70.h * 100).toFixed(1), roi: +(h70.roi * 100).toFixed(1)}};
+  const J = {updated: now.toISOString(), n: N, tested, passed: passed.length, chance, found, top: passed.slice(0, 8), h70: {n: h70.n, hit: +(h70.h * 100).toFixed(1), roi: +(h70.roi * 100).toFixed(1)}, c2};
   fs.writeFileSync(OUT, JSON.stringify(J)); console.log(JSON.stringify(J).slice(0, 1500));
 })();

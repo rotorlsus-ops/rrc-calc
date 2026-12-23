@@ -218,6 +218,7 @@ body.simple #sync{display:none}
 .pkp{font-size:24px;font-weight:900;color:#ffd23f;min-width:3.2em}.pkm{display:flex;flex-direction:column;gap:2px}.pkm b{font-size:17px}.pkm small{font-size:13px;color:#e8e8e8}
 .pkmore{width:100%;padding:10px;border-radius:10px;font-weight:800;background:transparent;border:1px solid #ffd23f;color:#ffd23f}
 .pkhead{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:0;color:#ffd23f;font-size:19px;font-weight:900;padding:2px 0}.pkhead b{color:#fff;font-size:17px}.picks{padding:10px 14px}
+.pkc{border:1px solid rgba(255,210,63,.6);border-radius:10px;padding:8px;margin:8px 0}.pkct{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:16px}.pkct b{color:#ffd23f}.pkct em{font-style:normal;font-weight:900;color:#ffd23f;font-size:19px}
 </style></head><body>
 
 <header class="band green" data-tab="list" style="padding-bottom:28px"><div class="wrap">
@@ -449,7 +450,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-23-7";
+const APPV="2026-12-23-8";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -548,7 +549,7 @@ function dist(sp,sport,lH,lA){
   const t=pH+pD+pA;return {p:[pH/t,pD/t,pA/t],mat,ov,line,bt,top};
 }
 var SPX=null,RALL=false,CHK=null;
-async function loadCheck(){try{const r=await fetch('check.json?nc='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&typeof j==='object'){CHK=j;try{drawH70()}catch(e){}drawCheckBan()}}catch(e){}}
+async function loadCheck(){try{const r=await fetch('check.json?nc='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&typeof j==='object'){CHK=j;try{drawH70();drawPicks()}catch(e){}drawCheckBan()}}catch(e){}}
 function chkText(){if(!CHK)return '';const d=new Date(CHK.updated),dt=isNaN(d)?'':kstDT(d).date.slice(5).replace('-','/');
   return CHK.found?`<div class="chk found"><b>매주 다시 시험(${dt}): 새로 찾은 조건이 있어요</b><br>${(CHK.top||[]).slice(0,3).map(t=>`${esc(t.c)}: 뒤 ${+t.n}경기 적중 ${+t.hit}% · 수익 ${+t.roi}%`).join('<br>')}<br><small>조건 ${+CHK.tested}개 중 ${+CHK.passed}개 통과(우연이면 ${+CHK.chance}개쯤). 해외 평균 배당 기준이라 베트맨에선 더 낮아요.</small></div>`
     :`<div class="chk"><b>매주 다시 시험(${dt})</b>: ${(+CHK.n).toLocaleString('ko-KR')}경기, 조건 ${+CHK.tested}개 중 앞·뒤 둘 다 플러스 ${+CHK.passed}개 — 우연으로도 ${+CHK.chance}개쯤 나와서 새로 찾은 건 없어요.${CHK.h70?` 70%↑ 뒤 ${+CHK.h70.n}경기 적중 ${+CHK.h70.hit}%·수익 ${+CHK.h70.roi}%.`:''}</div>`}
@@ -617,14 +618,24 @@ function reasons(m,R){
 /* ---- 화면 ---- */
 /* 잘 맞출 경기: 오늘·내일 모든 종목에서 70% 넘는 경기를 확률 높은 순으로 */
 var PKALL=false;
+/* 잘 맞출 경기 묶기: 베트맨은 2경기 이상 묶어야 해서, 오늘~모레 70% 넘는 경기를 확률 높은 순으로 2·3경기씩 묶어 보여 줌 */
 function drawPicks(){const e=$('picks');if(!e)return;const L=[];
-  for(const m of S.matches){if(done(m)||!(m.date===DAYS[0]||m.date===DAYS[1]))continue;const ko=Date.parse(`${m.date}T${/^\d{2}:\d{2}$/.test(m.time||'')?m.time:'23:59'}:00+09:00`);if(isFinite(ko)&&ko<Date.now()-2*36e5)continue;const R=calc(m);let p=null,k=0,src='';
-    if(!R.badOdds&&Math.max(...R.mkt)>=0.7){k=argmax(R.mkt);p=R.mkt[k];src='배당'}else if(domHi(m,R)){k=argmax(R.fin);p=R.fin[k];src='기록'}
-    if(p!=null)L.push({m,p,k,src})}
+  for(const m of S.matches){if(done(m)||!DAYS.slice(0,3).includes(m.date))continue;const ko=Date.parse(`${m.date}T${/^\d{2}:\d{2}$/.test(m.time||'')?m.time:'23:59'}:00+09:00`);if(isFinite(ko)&&ko<Date.now()-2*36e5)continue;const R=calc(m);let p=null,k=0,src='',o=0;
+    if(!R.badOdds&&Math.max(...R.mkt)>=0.7){k=argmax(R.mkt);p=R.mkt[k];src='배당';o=R.o&&R.o[k]||0}else if(domHi(m,R)){k=argmax(R.fin);p=R.fin[k];src='기록'}
+    if(p!=null)L.push({m,p,k,src,o})}
   L.sort((a,b)=>b.p-a.p);const lab=(m,k)=>k===0?`${m.hn} 승`:k===1?'무승부':`${m.an2} 승`;
-  const row=x=>`<button type="button" class="pk" data-pick="${esc(x.m.id)}"><span class="pkp">${pc(x.p,0)}</span><span class="pkm"><b>${esc(lab(x.m,x.k))}</b><small>${x.m.date===DAYS[0]?'오늘':'내일'} ${esc(x.m.time)} · ${esc(SP[x.m.sport].n)} ${esc(x.m.lg)} · ${esc(x.m.hn)} vs ${esc(x.m.an2)}${x.src==='기록'?' · 기록 확률':''}</small></span></button>`;
-  e.innerHTML=`<button type="button" class="pkhead" id="pkhead" aria-expanded="${PKALL}"><span>◎ 잘 맞출 경기</span><b>${L.length}경기 ${PKALL?'▲':'▼'}</b></button>`+(PKALL?(L.length?L.map(row).join(''):'<div class="note" style="opacity:1">아직 70% 넘는 경기가 없어요. 경기를 불러오거나 베트맨 배당을 붙여넣으면 다시 골라요.</div>')+
-    `<div class="note" style="opacity:1;margin-top:6px">오늘·내일 아직 안 한 경기 중 확률 70% 넘는 경기예요. 지난 4시즌 기준 10번 중 약 8번 맞았고, 배당이 낮아 수익은 거의 0이에요.</div>`:'')}
+  const dl=d=>{const i=DAYS.indexOf(d);return i===0?'오늘':i===1?'내일':'모레'};
+  const row=x=>`<button type="button" class="pk" data-pick="${esc(x.m.id)}"><span class="pkp">${pc(x.p,0)}</span><span class="pkm"><b>${esc(lab(x.m,x.k))}</b><small>${dl(x.m.date)} ${esc(x.m.time)} · ${esc(SP[x.m.sport].n)} ${esc(x.m.lg)} · ${esc(x.m.hn)} vs ${esc(x.m.an2)}${x.src==='기록'?' · 기록 확률':''}</small></span></button>`;
+  const combo=(g,t)=>{const p=g.reduce((a,x)=>a*x.p,1),o=g.every(x=>x.o)?g.reduce((a,x)=>a*x.o,1):0;
+    return `<div class="pkc"><div class="pkct"><b>${t}</b><span>다 맞을 확률 <em>${pc(p,0)}</em>${o?` · 배당 약 ${o.toFixed(2)}배`:''}</span></div>${g.map(row).join('')}</div>`};
+  const pairs=[];for(let i=0;i+1<L.length&&pairs.length<3;i+=2)pairs.push(L.slice(i,i+2));
+  const top=pairs[0]?pairs[0].reduce((a,x)=>a*x.p,1):0;
+  const C=CHK&&CHK.c2?`지난 4시즌 같은 방식(사흘 안 가장 높은 2경기) ${CHK.c2.n}번 묶어 보니 둘 다 맞은 게 ${CHK.c2.hit}%, 수익 ${CHK.c2.roi>0?'+':''}${CHK.c2.roi}%였어요.`:'지난 4시즌 같은 방식(사흘 안 가장 높은 2경기)으로 258번 묶어 보니 둘 다 맞은 게 69%, 수익 −5%였어요.';
+  e.innerHTML=`<button type="button" class="pkhead" id="pkhead" aria-expanded="${PKALL}"><span>◎ 잘 맞출 경기</span><b>${pairs.length?`2경기 묶음 ${pc(top,0)}`:`${L.length}경기`} ${PKALL?'▲':'▼'}</b></button>`+(PKALL?(
+    L.length<2?`<div class="note" style="opacity:1">오늘~모레 70% 넘는 경기가 ${L.length?'1개뿐이라':'없어서'} 아직 묶을 수 없어요. 경기를 불러오거나 베트맨 배당을 붙여넣으면 다시 골라요.</div>${L.map(row).join('')}`:
+    combo(pairs[0],'추천 2경기 묶음')+(L.length>=3?`<details class="fold"><summary>3경기 묶음·다른 묶음 보기 ▼</summary>${combo(L.slice(0,3),'3경기 묶음')}${pairs.slice(1).map((g,i)=>combo(g,`다른 2경기 묶음 ${i+1}`)).join('')}</details>`:'')+
+    `<details class="fold"><summary>70% 넘는 경기 하나씩 보기 (${L.length}경기) ▼</summary>${L.map(row).join('')}</details>`)+
+    `<div class="note" style="opacity:1;margin-top:6px">오늘~모레 아직 안 한 경기 중 70% 넘는 경기만 확률 높은 순으로 묶었어요. 경기를 누르면 그 경기로 가요. ${C} 배당은 해외 평균이라 베트맨은 더 낮아요.</div>`:'')}
 function drawNav(){drawPicks();
   $('regs').innerHTML=[['ovs','해외'],['dom','국내']].map(([k,n])=>`<button type="button" data-rg="${k}" aria-pressed="${S.region===k}">${n}<small>${S.matches.filter(m=>m.date===S.date&&isDom(m)===(k==='dom')).length}</small></button>`).join('');
   $('tabs').innerHTML=Object.entries(SP).map(([k,v])=>`<button type="button" data-sp="${k}" aria-pressed="${S.sport===k}">${v.n}<small>${S.matches.filter(m=>m.sport===k&&m.date===S.date&&inR(m)).length}</small></button>`).join('');
@@ -901,14 +912,18 @@ function drawDomJournal(){const L=(JK==='dlive'?(S.djr||[]):(DPAST||[]));const l
   $('jmore').hidden=rows.length<=JN}
 /* ◎ 70%↑ 경기만 1,000원씩 걸었다면: 실시간(경기 전 저장)·이번 시즌 재현·국내·내 목록 */
 function drawH70(){const u=S.unit,rows=[],det=[];const pk=p=>p.indexOf(Math.max(...p));
-  const one=(name,L,note)=>{const D=L.filter(x=>x.res!=null);if(!L.length)return;const n=D.length,h=D.filter(x=>x.k===x.res).length,od=D.filter(x=>x.o);
-    const pl=od.reduce((a,x)=>a+(x.k===x.res?u*x.o-u:-u),0);rows.push(`<div class="h70r"><b>${name}</b><span>${n?`${n}경기 · 적중 <em class="${h/n>=0.7?'g':'b'}">${pc(h/n,0)}</em>${od.length?` · 손익 <em class="${pl>=0?'g':'b'}">${won2(pl)}</em>`:''}`:'결과 기다리는 중'}${L.length>n?` · 대기 ${L.length-n}`:''}</span><small>${note}</small></div>`)};
+  const one=(name,L,note,un='경기')=>{const D=L.filter(x=>x.res!=null);if(!L.length)return;const n=D.length,h=D.filter(x=>x.k===x.res).length,od=D.filter(x=>x.o);
+    const pl=od.reduce((a,x)=>a+(x.k===x.res?u*x.o-u:-u),0);rows.push(`<div class="h70r"><b>${name}</b><span>${n?`${n}${un} · 적중 <em class="${h/n>=0.7?'g':'b'}">${pc(h/n,0)}</em>${od.length?` · 손익 <em class="${pl>=0?'g':'b'}">${won2(pl)}</em>`:''}`:'결과 기다리는 중'}${L.length>n?` · 대기 ${L.length-n}`:''}</span><small>${note}</small></div>`)};
   const ov=e=>{const p=pnorm(e.o.map(x=>1/x)),k=pk(p);return p[k]>=0.7?{k,o:e.o[k],res:e.r?(+e.r[0]>+e.r[1]?0:+e.r[0]===+e.r[1]?1:2):null,e,p:p[k]}:null};
   const live=JR?(JR.live||[]).filter(e=>Array.isArray(e.o)).map(ov).filter(Boolean):[];
   one('해외 실시간',live,'경기 전에 저장한 배당으로만 판단');
   one('국내 실시간',(S.djr||[]).map(e=>{const k=pk(e.p);return e.p[k]>=0.7?{k,o:0,res:e.r?(+e.r[0]>+e.r[1]?0:+e.r[0]===+e.r[1]?1:2):null,e}:null}).filter(Boolean),'배당 없이 기록으로 낸 확률, 적중률만');
   one('내 목록',S.matches.filter(m=>done(m)&&m.pred&&m.pred.mkt&&Math.max(...m.pred.mkt)>=0.7&&m.pred.o).map(m=>{const k=pk(m.pred.mkt);return {k,o:m.pred.o[k],res:resIdx(m)}}),'결과를 넣은 경기');
   one('이번 시즌 재현',JR?(JR.past||[]).filter(e=>Array.isArray(e.o)).map(ov).filter(Boolean):[],'지난 경기를 마감 배당으로 다시 본 것');
+  const c2=X=>{const D={};for(const x of X){const t=new Date(x.e.t);if(isNaN(t))continue;const d=kstDT(t).date;(D[d]=D[d]||[]).push(x)}
+    return Object.keys(D).sort().map(d=>D[d].sort((a,b)=>b.p-a.p)).filter(g=>g.length>=2).map(g=>{g=g.slice(0,2);return {k:0,res:g.some(x=>x.res==null)?null:g.every(x=>x.k===x.res)?0:1,o:g.reduce((a,x)=>a*x.o,1)}})};
+  one('2경기 묶음 실시간',c2(live),'하루에 가장 높은 2경기를 묶은 것','번');
+  one('2경기 묶음 재현',c2(JR?(JR.past||[]).filter(e=>Array.isArray(e.o)).map(ov).filter(Boolean):[]),'이번 시즌을 같은 방식으로 다시 본 것','번');
   live.filter(x=>x.res!=null).slice(-10).reverse().forEach(x=>{const t=new Date(x.e.t);det.push(`<li>${isNaN(t)?'':kstDT(t).date.slice(5).replace('-','/')} ${esc(x.e.h)} vs ${esc(x.e.a)} · ${RN[x.k]} ${pc(x.p,0)} · ${esc(x.e.r[0])}:${esc(x.e.r[1])} <em class="${x.k===x.res?'g':'b'}">${x.k===x.res?'적중':'빗나감'}</em></li>`)});
   $('h70').innerHTML=`<div class="h70t">◎ 70% 이상만 ${won(u)}씩 걸었다면</div>${rows.join('')||'<div class="h70r"><span>아직 기록이 없습니다. 일지를 불러오면 나옵니다.</span></div>'}${chkText()}<details><summary>최근 해외 실시간 10경기·설명 ▼</summary><ul>${det.join('')||'<li>아직 결과 난 경기가 없습니다.</li>'}</ul><p class="note">지난 4시즌 22,792경기에서는 70% 이상 2,072경기 적중 79.4%, 수익 약 0%였습니다(해외 평균 배당). 베트맨은 떼는 몫이 더 커서 손익이 더 낮습니다.</p></details>`}
 function drawJournal(){drawH70();

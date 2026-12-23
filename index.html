@@ -347,6 +347,13 @@ body.simple #pgLine .pg.pgEmpty{display:none}
 .tpb.tpwait{border-color:#555;background:#1b1b1f}
 .think{margin:8px 0;padding:10px 12px;border:2px solid #8a7dff;border-radius:12px;background:#17142e;color:#f4f2ff}
 .think>b{color:#c9c2ff;display:block;margin-bottom:4px}.think ul{margin:4px 0 0 0;padding-left:18px}.think li{margin:4px 0;line-height:1.4;color:#fff}.think li b{color:#ffd24d}.think summary{color:#c9c2ff;margin-top:4px}
+/* 보기 쉽게 (12-24): 휴대폰이 밝은 모드여도 늘 어두운 화면 (사용자: 흰 바탕 싫어함) */
+:root,:root[data-theme]{color-scheme:dark!important}
+body.simple:not(.symOpen) .symrow,body.simple:not(.symOpen) .toolx{display:none!important}
+body:not(.simple) .symtg{display:none}
+.symtg{width:100%;margin-top:8px;min-height:44px;font-weight:700}
+.whyfold{margin-top:10px}.whyfold>summary{font-weight:800;font-size:1.02em}
+body.simple .tabp[data-tab="v"] #todoLine{margin-top:4px}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -2895,7 +2902,17 @@ $('favStar').addEventListener('click',()=>{if(!S.sym)return;favToggle(favCur())}
 $('load').addEventListener('click',()=>setTimeout(()=>{favMark();favRender()},0));$('mkt').addEventListener('click',()=>setTimeout(()=>{favMark();favRender()},0));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)favTick()});
 setInterval(()=>favTick(),20000);favMark();favRender();setTimeout(()=>favTick(true),4000);
-{const cb=$('simple');const ap=v=>{document.body.classList.toggle('simple',v);cb.checked=v;if(v&&['a','m','w','p'].concat(document.body.classList.contains('clean')?[]:['l']).includes(store.get('tab','v')))showTab('v');try{sbRender()}catch(e){}};ap(store.get('simple',true)!==false);cb.addEventListener('change',()=>{store.set('simple',cb.checked);ap(cb.checked)})}
+// 보기 쉽게 (사용자 12-24 "보기쉬움부터"): 간단히 보기면 판정 칸 맨 위에 지금 할 일·급등락·지킴이, 판정·확인 목록·★·큰 흐름은 "판정 근거 보기" 하나로 접기. 위쪽 종목·도구 줄도 버튼 하나로 접기.
+const LAYO=(()=>{const sec=document.querySelector('.tabp[data-tab="v"] section');if(!sec)return()=>{};const ids=['verdict','pre','star','shBox','mtfLine','srLine','obLine'],extra=[...sec.querySelectorAll(':scope > details.more:not(#shBox)')];const els=ids.map(i=>$(i)).filter(Boolean).concat(extra),marks=new Map();
+ for(const e of els){const m=document.createComment('lay');e.parentNode.insertBefore(m,e);marks.set(e,m)}
+ const why=document.createElement('details');why.className='more whyfold';why.id='whyFold';why.innerHTML='<summary>판정 근거 보기 (판정·확인 목록·★·큰 흐름)</summary>';const top=['todoLine','spkLine','pgLine','newsWarn','aiLine'].map(i=>$(i)).filter(Boolean),tmarks=new Map();for(const e of top){const m=document.createComment('lay');e.parentNode.insertBefore(m,e);tmarks.set(e,m)}
+ const h2=sec.querySelector('h2'),feed=$('feedLine');
+ // 위쪽 종목·도구 접기
+ const row=$('mkt')&&$('mkt').closest('.row');if(row)row.classList.add('symrow');const qb=$('qGo'),qa=$('alBox'),au=$('auto')&&$('auto').closest('label');if(qb)qb.classList.add('toolx');if(qa)qa.classList.add('toolx');if(au)au.classList.add('toolx');
+ let tg=null;const cq=$('coinQ');if(cq){tg=document.createElement('button');tg.className='btn ghost symtg';tg.id='symTg';tg.type='button';tg.textContent='종목 바꾸기·도구 ▾';cq.parentNode.insertBefore(tg,cq.nextSibling);tg.addEventListener('click',()=>{const o=!document.body.classList.contains('symOpen');document.body.classList.toggle('symOpen',o);tg.textContent=o?'종목 바꾸기·도구 ▴':'종목 바꾸기·도구 ▾'})}
+ return on=>{if(on){const at=feed||h2;let ref=at?at.nextSibling:sec.firstChild;for(const e of top){sec.insertBefore(e,ref);ref=e.nextSibling}sec.insertBefore(why,ref);for(const e of els)why.appendChild(e)}
+  else{for(const e of els){const m=marks.get(e);m.parentNode.insertBefore(e,m.nextSibling)}for(const e of top){const m=tmarks.get(e);m.parentNode.insertBefore(e,m.nextSibling)}if(why.parentNode)why.remove()}}})();
+{const cb=$('simple');const ap=v=>{document.body.classList.toggle('simple',v);cb.checked=v;try{LAYO(v)}catch(e){}if(v&&['a','m','w','p'].concat(document.body.classList.contains('clean')?[]:['l']).includes(store.get('tab','v')))showTab('v');try{sbRender()}catch(e){}};ap(store.get('simple',true)!==false);cb.addEventListener('change',()=>{store.set('simple',cb.checked);ap(cb.checked)})}
 for(const id of['srBox','liqBox']){const b=$(id);if(b)b.addEventListener('toggle',()=>{try{drawChart()}catch(e){}})}
 {const ap=$('autoPaper');if(ap){ap.checked=store.get('autoPaper',true)!==false;ap.addEventListener('change',()=>{store.set('autoPaper',ap.checked);if(ap.checked){autoPaper();trialPaper()}})}}
 document.addEventListener('visibilitychange',()=>{try{liqWs()}catch(e){}});

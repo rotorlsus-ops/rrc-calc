@@ -310,6 +310,19 @@ body.clean #alNote{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:v
 .spkpx{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:3px 0 2px;font-variant-numeric:tabular-nums}.spkpx span{font-size:17px!important;font-weight:900!important;white-space:nowrap}.spkpx .pxT{color:#2ee6a0!important}.spkpx .pxE{color:#ffffff!important}.spkpx .pxS{color:#ff5c70!important}.spk .spkc,.spksm .spkc,.spktr .spkc{font-size:13px;color:#e6e8ea;font-weight:700}.spksm .spkg{font-size:15px}
 
 .todo{display:flex;flex-direction:column;gap:4px;margin:8px 0;padding:11px 13px;border-radius:14px;border:3px solid #3a4250;background:#11151b}.todo .todoh{font-size:13px;color:#e6e8ea;font-weight:800}.todo .todot{font-size:20px;color:#fff;font-weight:900;line-height:1.3}.todo .todos{font-size:14px;color:#eef0f2;font-weight:600}.todo-bad{border-color:#f6465d;background:#2e1216}.todo-bad .todot{color:#ff6b7f}.todo-act{border-color:#ffd33d;background:#2a2410}.todo-act .todot{color:#ffd33d}.todo-go{border-color:#0ecb81;background:#0b2a1f}.todo-go .todot{color:#2ee6a0}.todoc{display:flex;flex-direction:column;gap:1px;margin-top:4px;padding-top:6px;border-top:1px solid #3a4250}.todoc span{font-size:13px;font-weight:700}.todoc .tdo{color:#ffd33d}.todoc .tdx{color:#e6e8ea}
+.bot{margin:6px 0 10px;padding:10px 12px;border-radius:12px;border:2px solid #3a4250;background:#11151b}
+.botg{width:100%;height:90px;display:block;background:#0b0e12;border-radius:8px;margin:6px 0}
+.botn{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:#eef0f2;font-weight:600}
+.botn b{font-size:16px;color:#fff}.botn b.mg{color:#2ee6a0}.botn b.mr{color:#ff6b7f}
+body.simple .todo .todot{font-size:24px}
+body.simple .todo{padding:14px 15px;border-width:4px}
+body.simple .todo .todoc{display:none}
+body.simple .todo.todoOpen .todoc{display:flex}
+body.simple .todo .todoMore{display:inline-block}
+.todoMore{display:none;align-self:flex-start;margin-top:4px;padding:5px 10px;border-radius:8px;border:1px solid #5b6573;background:#1b212a;color:#fff;font-size:13px;font-weight:700}
+body.simple #spkLine .spksm:not(.spkSig){display:none}
+body.simple #aiLine{display:none}
+body.simple #pgLine .pg.pgEmpty{display:none}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1988,7 +2001,7 @@ function pgEval(tr,L0){const d=tr.dir==='L'?1:-1,s0=tr.s0??tr.s,rk=Math.abs(tr.e
   const sp=SPKA.now;if(sp&&sp.top&&tr.sym==='BTCUSDT'&&(sp.d==='L'?-1:1)===d){acts.push({u:2,t:`반대 방향 ${sp.d==='L'?'급등':'급락'} 중 (${sp.top.nm} ${spkSg(sp.top.pct)}%). 손절 위치를 확인하고 절반 줄이는 걸 생각하세요.`,b:['half']});lvl='bad'}}
  if(lvl==='ok'&&acts.some(a=>a.u===2))lvl='act';return{tr,px,R,mfe,acts,lvl}}
 function pgRender(){const el2=$('pgLine');if(!el2)return;el2.innerHTML='';const O=J.list.filter(x=>x.status==='open'&&!x.paper&&!x.auto&&!x.past&&x.filled!==false),L0=pgLearn(),D=pgDisc();
- const box=el('div','pg');box.append(el('b','pgt',O.length?`포지션 지킴이 · ${O.length}개`:'포지션 지킴이'));
+ const box=el('div','pg'+(!O.length&&!D.length?' pgEmpty':''));box.append(el('b','pgt',O.length?`포지션 지킴이 · ${O.length}개`:'포지션 지킴이'));
  for(const t of D)box.append(el('span','pgw',t));
  if(!O.length){box.append(el('span','',D.length?'':'들고 있는 포지션이 없어요. 일지에 진입을 적으면 여기서 손절·익절을 지켜 드려요.'))}
  for(const tr of O){const r=pgEval(tr,L0),row=el('div','pgrow');const nm=`${(tr.unit||tr.sym.replace(/USDT$/,''))} ${tr.dir==='L'?'롱':'숏'} · 진입 ${fmt(tr.e)} · 손절 ${fmt(tr.s)}${tr.t!=null?' · 목표 '+fmt(tr.t):''}`;
@@ -2008,10 +2021,21 @@ function aiSrcStat(){const o={};for(const k in AI_SRC)o[k]={n:0,m:0,last10:0,pau
   if(t10.length>=10&&m10<-0.2){const until=(t10[0].exitT||0)+3*864e5;if(Date.now()<until)o[k].pause=until}if(A.length>=20&&o[k].m>0.1)o[k].good=true}return o}
 let AISS={at:0,v:null};function aiSrcOk(k){if(Date.now()-AISS.at>60000||!AISS.v){AISS={at:Date.now(),v:aiSrcStat()}}const q=AISS.v[k];return!(q&&q.pause)}
 
+// 봇 성적표: AI 학습 모의 매매를 자동매매봇처럼 모두 따랐다면 어땠는지 (누적 R 그래프·승률·가장 크게 잃은 구간). 주문 없음, 기록만.
+function botCard(){const C=J.list.filter(x=>x.ai&&!x.past&&x.status==='closed'&&isFinite(x.R)).sort((a,b)=>(a.exitT||0)-(b.exitT||0));const sg2=v=>(v>=0?'+':'')+v.toFixed(2);
+ if(!C.length)return`<div class="bot"><div class="msub">봇 성적표</div><p class="note">AI 학습 모의 매매가 끝나면 여기서 봇처럼 성적을 보여 드려요. 아직 끝난 게 없어요.</p></div>`;
+ let cum=0,pk=0,dd=0,gw=0,gl=0,w=0;const pts=[0];for(const x of C){cum+=x.R;pts.push(cum);pk=Math.max(pk,cum);dd=Math.max(dd,pk-cum);if(x.R>0){w++;gw+=x.R}else gl-=x.R}
+ const n=C.length,avg=cum/n,wk=Date.now()-7*864e5,W=C.filter(x=>(x.exitT||0)>=wk),ws=W.reduce((q,x)=>q+x.R,0),pf=gl>0?gw/gl:null,p=vPval(C.map(x=>x.R));
+ const mn=Math.min(...pts),mx=Math.max(...pts),rg=mx-mn||1,Wd=300,H=90,px=i=>(i/(pts.length-1||1)*Wd).toFixed(1),py=v=>(H-4-(v-mn)/rg*(H-8)).toFixed(1),path=pts.map((v,i)=>(i?'L':'M')+px(i)+' '+py(v)).join(''),z=py(0);
+ const vd=n<30?`판단까지 ${30-n}번 더 필요해요.`:avg>0&&p<=0.2?'30번 넘음: 비용 빼고 플러스, 우연 확률도 낮아요. 그래도 실전은 작게.':avg>0?'30번 넘음: 플러스지만 우연일 수도 있어요. 더 지켜보세요.':'30번 넘음: 마이너스예요. 따라 하지 마세요.';
+ const src=Object.entries(AI_SRC).map(([k,nm])=>{const A=C.filter(x=>(x.autoKey||'').split('|')[0]===k);return A.length?`${nm} ${A.length}번 ${sg2(A.reduce((q,x)=>q+x.R,0))}R`:''}).filter(Boolean).join(' · ');
+ return`<div class="bot"><div class="msub">봇 성적표 (AI 모의를 모두 따랐다면)</div><svg viewBox="0 0 ${Wd} ${H}" class="botg" preserveAspectRatio="none"><line x1="0" x2="${Wd}" y1="${z}" y2="${z}" stroke="#5b6573" stroke-dasharray="4 4"/><path d="${path}" fill="none" stroke="${cum>=0?'#2ee6a0':'#ff6b7f'}" stroke-width="2.5"/></svg>
+ <div class="botn"><span>합계 <b class="${cum>=0?'mg':'mr'}">${sg2(cum)}R</b></span><span>끝남 <b>${n}번</b></span><span>승률 <b>${Math.round(w/n*100)}%</b></span><span>평균 <b class="${avg>=0?'mg':'mr'}">${sg2(avg)}R</b></span><span>가장 크게 잃은 구간 <b class="mr">${sg2(-dd)}R</b></span><span>이익/손실 비율 <b>${pf==null?'-':pf.toFixed(2)}</b></span><span>이번 주 <b class="${ws>=0?'mg':'mr'}">${W.length}번 ${sg2(ws)}R</b></span></div>
+ <p class="note">${vd}${src?'<br>'+src:''}<br>1R은 손절 한 번 크기예요. 비용 뺀 모의 기록이고, 주문은 없어요.</p></div>`}
 function aiSelfRender(){const box=$('prBox');if(!box||!/^BTC/.test(S.sym||'')||S.mkt!=='coin')return;const o=aiSrcStat();AISS={at:Date.now(),v:o};const sg2=v=>(v>=0?'+':'')+v.toFixed(2);
  const rows=Object.entries(AI_SRC).map(([k,nm])=>{const q=o[k],st=q.pause?`<span class="mr">쉬는 중 (${new Date(q.pause).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric'})}까지)</span>`:q.good?'<span class="mg">잘 됨</span>':q.n<10?'<span>배우는 중</span>':'<span>켜짐</span>';const vs=vStage(null,null,q.n?{n:q.n,avg:q.mAll,p:q.p}:null);return`<tr><td>${nm}</td><td>${q.n}번</td><td class="${q.m>0?'mg':q.m<0?'mr':''}">${q.n?sg2(q.m)+'R':'-'}</td><td>${st}<br><small>${VL_NM[vs]}</small></td></tr>`}).join('');
  const ch=Object.entries(AIC.ch||{}).map(([tf,c])=>c&&c.r?`${TFN[tf]}봉 ${c.r.ok.length}개 통과 (후보 ${c.r.cand}개)${c.r.ok[0]?`, 가장 나은 것: ${mEsc(chName(c.r.ok[0].a))} → ${mEsc(chName(c.r.ok[0].b))} ${c.r.ok[0].d==='L'?'롱':'숏'} ${sg2(c.r.ok[0].tm)}R`:''}`:'').filter(Boolean);
- const d=el('div','lrn aiself');d.innerHTML=`<div class="msub">자동 자기개선 (진입 방법별 최근 성적)</div><table class="tb"><tr><th>방법</th><th>끝남</th><th>최근 평균</th><th>상태·검증</th></tr>${rows}</table><p class="note">최근 10번 평균이 −0.2R보다 나쁘면 그 방법은 3일 저절로 쉬어요. 3일 뒤 다시 켜져서 또 나쁘면 또 쉬어요. 20번 넘게 +0.1R보다 좋으면 "잘 됨"이에요. 모의 매매 안에서만 바뀌고, 판정·★ 기준은 그대로예요.</p>${ch.length?`<div class="msub">연쇄 신호 (A가 나오고 6봉 안에 B)</div><p class="note">${ch.join('<br>')}</p>`:''}`;box.append(d)}
+ const d=el('div','lrn aiself');d.innerHTML=botCard()+`<div class="msub">자동 자기개선 (진입 방법별 최근 성적)</div><table class="tb"><tr><th>방법</th><th>끝남</th><th>최근 평균</th><th>상태·검증</th></tr>${rows}</table><p class="note">최근 10번 평균이 −0.2R보다 나쁘면 그 방법은 3일 저절로 쉬어요. 3일 뒤 다시 켜져서 또 나쁘면 또 쉬어요. 20번 넘게 +0.1R보다 좋으면 "잘 됨"이에요. 모의 매매 안에서만 바뀌고, 판정·★ 기준은 그대로예요.</p>${ch.length?`<div class="msub">연쇄 신호 (A가 나오고 6봉 안에 B)</div><p class="note">${ch.join('<br>')}</p>`:''}`;box.append(d)}
 prRender=(f=>function(){const r=f.apply(this,arguments);try{aiSelfRender()}catch(e){}return r})(prRender);
 
 // 지금 할 일 (스킬 체이닝): 쉬기 경고 → 포지션 지킴이 → 급등락 → 급등락 매매법 → 판정 → AI 확률을 차례로 보고 결론 한 줄. 본인 앱만, 주문 없음.
@@ -2027,7 +2051,8 @@ function todoRender(){const el2=$('todoLine');if(!el2)return;el2.innerHTML='';co
  if(sig&&!C)set({lv:'wait',tx:sig.head+' (아직 검증 전이라 작게만)',pl:{...sig.pl,src:'급등락 '+sig.nm},cond:sig.cond});
  if(!C)set({lv:'wait',tx:'지금은 기다리기',sub:S.sym==='BTCUSDT'?'판정 쉬기·급등락 없음·검증된 신호 없음. 들어갈 자리가 아니에요.':'BTC 급등락 없음·검증된 신호 없음. 판정은 BTC 차트로 바꾸면 같이 봐요.'});
  const box=el('div','todo todo-'+C.lv);box.append(el('small','todoh','지금 할 일'),el('b','todot',C.tx));if(C.sub)box.append(el('span','todos',C.sub));if(C.pl){box.append(spkPxRow(C.pl));if(C.cond)box.append(el('small','spkc',C.cond));box.insertAdjacentHTML('beforeend',mBtns({d:C.pl.d,e:C.pl.e,s:C.pl.s,t:C.pl.t,tf:C.pl.tf||'15m',src:C.pl.src||'지금 할 일',sym:'BTCUSDT'}))}
- const ul=el('div','todoc');for(const s0 of steps)ul.append(el('span',s0.hit?'tdo':'tdx',`${s0.hit?'▶':'·'} ${s0.nm}: ${s0.tx}`));box.append(ul);el2.append(box)}
+ const mb=el('button','todoMore','왜 이 결론인지 보기');mb.type='button';mb.onclick=()=>{const o=box.classList.toggle('todoOpen');mb.textContent=o?'접기':'왜 이 결론인지 보기';TODO_OPEN=o};const ul=el('div','todoc');for(const s0 of steps)ul.append(el('span',s0.hit?'tdo':'tdx',`${s0.hit?'▶':'·'} ${s0.nm}: ${s0.tx}`));if(TODO_OPEN){box.classList.add('todoOpen');mb.textContent='접기'}box.append(mb,ul);el2.append(box)}
+let TODO_OPEN=false;
 spkRender=(f=>function(){const r=f.apply(this,arguments);try{todoRender()}catch(e){}return r})(spkRender);
 pgRender=(f=>function(){const r=f.apply(this,arguments);try{todoRender()}catch(e){}return r})(pgRender);
 

@@ -217,6 +217,7 @@ body.simple #sync{display:none}
 .pk{display:flex;gap:12px;align-items:center;width:100%;text-align:start;padding:10px;margin:6px 0;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff}
 .pkp{font-size:24px;font-weight:900;color:#ffd23f;min-width:3.2em}.pkm{display:flex;flex-direction:column;gap:2px}.pkm b{font-size:17px}.pkm small{font-size:13px;color:#e8e8e8}
 .pkmore{width:100%;padding:10px;border-radius:10px;font-weight:800;background:transparent;border:1px solid #ffd23f;color:#ffd23f}
+.pkhead{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:0;color:#ffd23f;font-size:19px;font-weight:900;padding:2px 0}.pkhead b{color:#fff;font-size:17px}.picks{padding:10px 14px}
 #ltinfo{display:none!important}
 .pubnote{border:1px solid rgba(255,210,63,.55);background:rgba(255,210,63,.08);border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:13px;line-height:1.55}
 </style></head><body>
@@ -231,12 +232,14 @@ body.simple #sync{display:none}
 <div class="tabs" id="tabs" role="group" aria-label="종목"></div>
 <div class="days" id="days" role="group" aria-label="날짜"></div>
 <div class="chkban" id="chkban" hidden></div>
-<div class="hirow"><button type="button" id="hibtn" aria-pressed="false">◎ 70% 이상만 보기</button><span class="note">배당 확률 70% 이상 경기입니다. 확실하진 않아요: 지난 4시즌 22,792경기에서 10번 중 8번 맞고 2번 빗나갔고, 배당이 낮아 수익은 거의 0이었습니다.</span></div>
+<div class="hirow"><button type="button" id="hibtn" aria-pressed="false">◎ 70% 이상만 보기</button></div>
 <div class="list" id="list"></div>
 <div class="btns" style="margin-top:12px"><button type="button" class="pri" id="feedbtn">경기 불러오기</button><button type="button" id="pbtn" aria-expanded="false" aria-controls="paste">베트맨 목록 붙여넣기</button><button type="button" id="new">이 날짜에 경기 추가</button></div>
+<details class="fold" style="margin-top:10px"><summary>불러오기 상태 ▼</summary>
 <p class="note" id="feedinfo" aria-live="polite" style="margin-top:8px" hidden></p>
 <p class="note" id="dominfo" aria-live="polite" style="margin-top:4px" hidden></p>
 <p class="note" id="ltinfo" style="margin-top:4px;word-break:break-all" hidden></p>
+</details>
 <div class="paste" id="paste" hidden>
 <h3>베트맨 경기 목록 붙여넣기</h3>
 <p class="note" style="opacity:.9">베트맨 프로토 승부식 화면에서 경기 줄들을 드래그해 복사(Ctrl+C)한 뒤 아래에 붙여넣으세요(Ctrl+V). 직접 쳐도 됩니다: <b>12/16 20:30 라리가 바르셀로나 vs 레알마드리드 2.10 3.60 3.10</b></p>
@@ -449,7 +452,7 @@ body.simple #sync{display:none}
 <nav class="bnav" id="bnav" aria-label="화면"><button type="button" data-t="list"><b>⚽</b>경기</button><button type="button" data-t="an"><b>%</b>분석</button><button type="button" data-t="combo"><b>＋</b>조합</button><button type="button" data-t="rec"><b>✓</b>기록</button><button type="button" data-t="more"><b>≡</b>더보기</button></nav>
 <script>
 // 새 버전 확인: 휴대폰에 남은 옛 화면이면 최신 화면으로 바로 바꿈
-const APPV="2026-12-23-5";
+const APPV="2026-12-23-7";
 (function(){if(location.protocol!=="https:"||typeof fetch!=="function")return;
  fetch("index.html?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APPV="([^"]+)"/);
   if(m&&m[1]!==APPV&&!sessionStorage.getItem("tt_up_"+m[1])){sessionStorage.setItem("tt_up_"+m[1],"1");location.replace(location.pathname+"?v="+encodeURIComponent(m[1]))}}).catch(()=>{})})();
@@ -623,9 +626,8 @@ function drawPicks(){const e=$('picks');if(!e)return;const L=[];
     if(p!=null)L.push({m,p,k,src})}
   L.sort((a,b)=>b.p-a.p);const lab=(m,k)=>k===0?`${m.hn} 승`:k===1?'무승부':`${m.an2} 승`;
   const row=x=>`<button type="button" class="pk" data-pick="${esc(x.m.id)}"><span class="pkp">${pc(x.p,0)}</span><span class="pkm"><b>${esc(lab(x.m,x.k))}</b><small>${x.m.date===DAYS[0]?'오늘':'내일'} ${esc(x.m.time)} · ${esc(SP[x.m.sport].n)} ${esc(x.m.lg)} · ${esc(x.m.hn)} vs ${esc(x.m.an2)}${x.src==='기록'?' · 기록 확률':''}</small></span></button>`;
-  const show=PKALL?L:L.slice(0,3);
-  e.innerHTML=`<div class="pkt">◎ 잘 맞출 경기 <small>아직 안 한 오늘·내일 경기 중 70% 넘는 ${L.length}개</small></div>`+(L.length?show.map(row).join('')+(L.length>3?`<button type="button" class="pkmore" id="pkmore">${PKALL?'접기 ▲':`나머지 ${L.length-3}경기 더 보기 ▼`}</button>`:''):'<div class="note" style="opacity:1">아직 70% 넘는 경기가 없어요. 경기를 불러오거나 베트맨 배당을 붙여넣으면 다시 골라요.</div>')+
-    `<div class="note" style="opacity:1;margin-top:6px">지난 4시즌 기준 70~80% 경기는 10번 중 약 7~8번, 80% 넘는 경기는 약 8~9번 맞았어요. 배당이 낮아 수익은 거의 0이에요.</div>`}
+  e.innerHTML=`<button type="button" class="pkhead" id="pkhead" aria-expanded="${PKALL}"><span>◎ 잘 맞출 경기</span><b>${L.length}경기 ${PKALL?'▲':'▼'}</b></button>`+(PKALL?(L.length?L.map(row).join(''):'<div class="note" style="opacity:1">아직 70% 넘는 경기가 없어요. 경기를 불러오거나 베트맨 배당을 붙여넣으면 다시 골라요.</div>')+
+    `<div class="note" style="opacity:1;margin-top:6px">오늘·내일 아직 안 한 경기 중 확률 70% 넘는 경기예요. 지난 4시즌 기준 10번 중 약 8번 맞았고, 배당이 낮아 수익은 거의 0이에요.</div>`:'')}
 function drawNav(){drawPicks();
   $('regs').innerHTML=[['ovs','해외'],['dom','국내']].map(([k,n])=>`<button type="button" data-rg="${k}" aria-pressed="${S.region===k}">${n}<small>${S.matches.filter(m=>m.date===S.date&&isDom(m)===(k==='dom')).length}</small></button>`).join('');
   $('tabs').innerHTML=Object.entries(SP).map(([k,v])=>`<button type="button" data-sp="${k}" aria-pressed="${S.sport===k}">${v.n}<small>${S.matches.filter(m=>m.sport===k&&m.date===S.date&&inR(m)).length}</small></button>`).join('');
@@ -756,7 +758,7 @@ let snapM=null,snap=null;
 $('regs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!['ovs','dom'].includes(b.dataset.rg))return;S.region=b.dataset.rg;
   if(!S.matches.some(m=>m.sport===S.sport&&m.date===S.date&&inR(m))){const f=S.matches.find(m=>m.date===S.date&&inR(m));if(f)S.sport=f.sport}pickFirst();all();save()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SP[b.dataset.sp])return;S.sport=b.dataset.sp;pickFirst();all();save()});
-$('picks').addEventListener('click',e=>{if(e.target.closest('#pkmore')){PKALL=!PKALL;drawPicks();return}const b=e.target.closest('[data-pick]');if(!b)return;const m=S.matches.find(x=>x.id===b.dataset.pick);if(!m)return;
+$('picks').addEventListener('click',e=>{if(e.target.closest('#pkhead')){PKALL=!PKALL;drawPicks();return}const b=e.target.closest('[data-pick]');if(!b)return;const m=S.matches.find(x=>x.id===b.dataset.pick);if(!m)return;
   S.region=isDom(m)?'dom':'ovs';S.sport=m.sport;S.date=m.date;S.sel=m.id;if(S.hi&&!hiOf(m))S.hi=false;fill(m);all();save();
   if(document.body.classList.contains('simple'))setTab('an');else $('an').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
 $('rmore').addEventListener('click',()=>{RALL=!RALL;all()});

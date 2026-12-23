@@ -318,15 +318,14 @@ body.clean #alNote{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:v
 .botg{width:100%;height:90px;display:block;background:#0b0e12;border-radius:8px;margin:6px 0}
 .botn{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:#eef0f2;font-weight:600}
 .botn b{font-size:16px;color:#fff}.botn b.mg{color:#2ee6a0}.botn b.mr{color:#ff6b7f}
-body.simple .todo .todot{font-size:24px}
-body.simple .todo{padding:14px 15px;border-width:4px}
-body.simple .todo .todoc{display:none}
-body.simple .todo.todoOpen .todoc{display:flex}
-body.simple .todo .todoMore{display:inline-block}
+.todo .todot{font-size:24px}
+.todo{padding:14px 15px;border-width:4px}
+.todo .todoc{display:none}
+.todo.todoOpen .todoc{display:flex}
 .todoMore{display:none;align-self:flex-start;margin-top:4px;padding:5px 10px;border-radius:8px;border:1px solid #5b6573;background:#1b212a;color:#fff;font-size:13px;font-weight:700}
 body.simple #spkLine .spksm:not(.spkSig){display:none}
 body.simple #aiLine{display:none}
-body.simple #pgLine .pg.pgEmpty{display:none}
+#pgLine .pg.pgEmpty{display:none}
 .evo{display:flex;flex-direction:column;gap:2px;margin:6px 0;padding:9px 11px;border-radius:10px;border:2px solid #7048e8;background:#17122a;color:#eef0f2;font-size:14px}
 .evo>b{font-size:15px;color:#fff}.evo small{color:#d8dcff;font-size:13px;font-weight:600}.evo b.mg{color:#2ee6a0}.evo b.mr{color:#ff6b7f}
 .prsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
@@ -349,20 +348,21 @@ body.simple #pgLine .pg.pgEmpty{display:none}
 .think>b{color:#c9c2ff;display:block;margin-bottom:4px}.think ul{margin:4px 0 0 0;padding-left:18px}.think li{margin:4px 0;line-height:1.4;color:#fff}.think li b{color:#ffd24d}.think summary{color:#c9c2ff;margin-top:4px}
 /* 보기 쉽게 (12-24): 휴대폰이 밝은 모드여도 늘 어두운 화면 (사용자: 흰 바탕 싫어함) */
 :root,:root[data-theme]{color-scheme:dark!important}
-body.simple:not(.symOpen) .symrow,body.simple:not(.symOpen) .toolx{display:none!important}
-body:not(.simple) .symtg{display:none}
+body:not(.symOpen) .symrow,body:not(.symOpen) .toolx{display:none!important}
 .symtg{width:100%;margin-top:8px;min-height:44px;font-weight:700}
 .whyfold{margin-top:10px}.whyfold>summary{font-weight:800;font-size:1.02em}
-body.simple .tabp[data-tab="v"] #todoLine{margin-top:4px}
+.tabp[data-tab="v"] #todoLine{margin-top:4px}
 /* 간단히 보기: 자동 모의 일지 카드는 제목·가격 줄만, 누르면 자세히 */
-body.simple .trade.jauto:not(.jx)>*:not(h3):not(p:nth-of-type(1)){display:none}
-body.simple .trade.jauto{cursor:pointer}
-body.simple .trade.jauto:not(.jx)>h3::after{content:" ▸ 누르면 자세히";font-size:.8em;color:#ffd24d;font-weight:700}
-body.simple .trade.jauto.jx>h3::after{content:" ▾ 접기";font-size:.8em;color:#ffd24d;font-weight:700}
+body .trade.jauto:not(.jx)>*:not(h3):not(p:nth-of-type(1)){display:none}
+body .trade.jauto{cursor:pointer}
+body .trade.jauto:not(.jx)>h3::after{content:" ▸ 누르면 자세히";font-size:.8em;color:#ffd24d;font-weight:700}
+body .trade.jauto.jx>h3::after{content:" ▾ 접기";font-size:.8em;color:#ffd24d;font-weight:700}
 /* 간단히 보기: 지표 칸 확률 설명 글은 숨기기 (숫자 상자는 그대로) */
-body.simple #odds .note{display:none}
+#odds .note{display:none}
 /* 회색 글씨 더 밝게 (사용자: 회색 안 보임) */
 :root,:root[data-theme]{--mut:#ddd5cf}
+
+.todo .todoMore{display:inline-block}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -1493,7 +1493,7 @@ function renderJ(){renderGuard();const box=$('jlist');box.textContent='';const a
 let SJ=[];try{SJ=srJAll()}catch(e){}let jk=store.get('jk',null);if(!JK[jk]||(jk==='style'&&!SJ.length)||(jk==='imp'&&!all0.some(x=>x.imp)))jk=all0.some(JK.mine[1])?'mine':'any';if((all0.length&&all0.some(x=>x.auto||x.imp))||SJ.length){if(!all0.length)box.textContent='';const sk=el('div','seg jseg');for(const k of Object.keys(JK)){if(k==='style'&&!SJ.length)continue;if(k==='imp'&&!all0.some(x=>x.imp))continue;const n=k==='style'?SJ.length:all0.filter(JK[k][1]).length;const b=el('button','',`${JK[k][0]} ${n}`);b.setAttribute('aria-pressed',String(k===jk));b.onclick=()=>{store.set('jk',k);J.more=0;renderJ()};sk.append(b)}box.append(sk)}if(jk==='style'){try{srJRender(box,SJ)}catch(e){box.append(el('p','note','매매법 모의를 못 읽었어요.'))}return}const all=all0.filter(JK[jk][1]);
 let jf=store.get('jf',null);if(!JF[jf])jf=all.some(JF.open[1])?'open':'all';const seg=el('div','seg jseg');for(const k of Object.keys(JF)){const n=all.filter(JF[k][1]).length;const b=el('button','',`${JF[k][0]} ${n}`);b.setAttribute('aria-pressed',String(k===jf));b.onclick=()=>{store.set('jf',k);J.more=0;renderJ()};seg.append(b)}if(all0.length)box.append(seg);
 const list=all.filter(JF[jf][1]);if(all0.length&&!list.length)box.append(el('p','note',`${JK[jk][0]} 중 ${JF[jf][0]} 기록이 없어요.`));const lim=30+(J.more||0);
-for(const tr of list.slice(0,lim)){if(tr.imp){box.append(jImpCard(tr));continue}const c=el('div','trade '+(tr.status==='open'?'open':tr.status==='cancel'?'':tr.R>0?'win':'loss'));if(tr.auto&&!tr.imp){c.classList.add('jauto');if(J.jx&&J.jx.has(tr.id))c.classList.add('jx');c.addEventListener('click',ev=>{if(ev.target.closest('button,input,textarea,a,select,details'))return;if(!document.body.classList.contains('simple'))return;J.jx=J.jx||new Set();c.classList.toggle('jx');if(c.classList.contains('jx'))J.jx.add(tr.id);else J.jx.delete(tr.id)})}
+for(const tr of list.slice(0,lim)){if(tr.imp){box.append(jImpCard(tr));continue}const c=el('div','trade '+(tr.status==='open'?'open':tr.status==='cancel'?'':tr.R>0?'win':'loss'));if(tr.auto&&!tr.imp){c.classList.add('jauto');if(J.jx&&J.jx.has(tr.id))c.classList.add('jx');c.addEventListener('click',ev=>{if(ev.target.closest('button,input,textarea,a,select,details'))return;J.jx=J.jx||new Set();c.classList.toggle('jx');if(c.classList.contains('jx'))J.jx.add(tr.id);else J.jx.delete(tr.id)})}
 c.append(el('h3','',`${tr.past?'[과거 시험] ':tr.trial?'[시험용 모의] ':tr.auto?'[자동 모의] ':tr.paper?'[모의] ':''}${tr.star?'★ ':''}${dt(tr.ts)} · ${tr.sym} ${tr.tf} · ${SN[tr.dir]}${tr.lev>1?` ${tr.lev}배`:''} · ${tr.status==='open'?(tr.filled===false?'체결 기다림 (지정가)':'진행 중'):tr.status==='cancel'?'체결 안 됨':HOW[tr.how]}`));
 c.append(el('p','',`진입 ${fmt(tr.e)} · 손절 ${fmt(tr.s)} · 목표 ${fmt(tr.t)} · 수량 ${fmt(tr.qty)} · 손익비 1:${tr.rr.toFixed(2)}`));
 if(tr.status==='cancel')c.append(el('p','',`지정가 ${fmt(tr.e)}에 ${dt(tr.fillBy||tr.exitT)}까지 가격이 닿지 않았어요. 바이낸스 앱에 주문이 남아 있으면 취소하세요. 손익과 하루 매매 횟수에는 안 넣어요.`));if(tr.status==='open'&&tr.filled===false)c.append(el('p','note',`${dt(tr.fillBy)}까지 지정가에 닿는지 보고 있어요.`));
@@ -2913,7 +2913,7 @@ const LAYO=(()=>{const sec=document.querySelector('.tabp[data-tab="v"] section')
 try{const fold=(nm,els,id)=>{els=els.filter(Boolean);if(!els.length)return;const d=document.createElement('details');d.className='more';d.id=id;d.innerHTML=`<summary>${nm}</summary>`;els[0].parentNode.insertBefore(d,els[0]);for(const e of els)d.appendChild(e)};
  fold('일지 설정 (하루 손실 한도·연속 손절·자동 모의 기록)',[$('dayLoss')&&$('dayLoss').closest('.grid'),$('autoPaper')&&$('autoPaper').closest('label')],'jSetFold');
  fold('파일 불러오기·백업 (바이낸스 내역·Termux·백업 파일)',[$('bnPick')&&$('bnPick').closest('.row')],'jFileFold')}catch(e){}
-{const cb=$('simple');const ap=v=>{document.body.classList.toggle('simple',v);cb.checked=v;try{LAYO(v)}catch(e){}if(v&&['a','m','w','p'].concat(document.body.classList.contains('clean')?[]:['l']).includes(store.get('tab','v')))showTab('v');try{sbRender()}catch(e){}};ap(store.get('simple',true)!==false);cb.addEventListener('change',()=>{store.set('simple',cb.checked);ap(cb.checked)})}
+{const cb=$('simple');const ap=v=>{document.body.classList.toggle('simple',v);cb.checked=v;try{LAYO(true)}catch(e){}if(v&&['a','m','w','p'].concat(document.body.classList.contains('clean')?[]:['l']).includes(store.get('tab','v')))showTab('v');try{sbRender()}catch(e){}};ap(store.get('simple',true)!==false);cb.addEventListener('change',()=>{store.set('simple',cb.checked);ap(cb.checked)})}
 for(const id of['srBox','liqBox']){const b=$(id);if(b)b.addEventListener('toggle',()=>{try{drawChart()}catch(e){}})}
 {const ap=$('autoPaper');if(ap){ap.checked=store.get('autoPaper',true)!==false;ap.addEventListener('change',()=>{store.set('autoPaper',ap.checked);if(ap.checked){autoPaper();trialPaper()}})}}
 document.addEventListener('visibilitychange',()=>{try{liqWs()}catch(e){}});

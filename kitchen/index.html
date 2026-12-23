@@ -61,7 +61,7 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 @keyframes munch{50%{transform:scaleY(.25)}}
 .spin{animation:spin 8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.instr{left:10px;top:62px;width:340px;min-height:62px;background:#3a2f86;border:3px solid #ffd85a;border-radius:18px;font-size:22px;font-weight:900;color:#fff6c8;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 6px;padding:4px 10px;text-align:center;z-index:5}
+.instr{left:10px;top:62px;width:340px;min-height:62px;background:#3a2f86;border:3px solid #ffd85a;border-radius:18px;font-size:24px;font-weight:900;color:#fff6c8;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 6px;padding:4px 10px;text-align:center;z-index:5}
 .cnt span{display:inline-block;width:16px;height:16px;border-radius:50%;border:3px solid #ffd85a;margin:0 2px;vertical-align:middle}
 .cnt span.f{background:#ffd85a}
 .dots{display:flex;gap:7px;align-items:center;justify-content:center}
@@ -69,7 +69,13 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 .dots i.d{background:#7fe36b;border-color:#c8ffb8}
 .dots i.c{background:#ffd85a;border-color:#fff2b0;width:20px;height:20px}
 .part{position:absolute;pointer-events:none;width:40px;height:40px;line-height:40px;text-align:center;font-size:26px}
-.hand{position:absolute;left:0;top:0;font-size:44px;line-height:1;margin:-4px 0 0 -22px;pointer-events:none;z-index:110;filter:drop-shadow(0 3px 3px rgba(0,0,0,.6))}
+.hand{position:absolute;left:0;top:0;font-size:72px;line-height:1;margin:-6px 0 0 -36px;pointer-events:none;z-index:110;filter:drop-shadow(0 0 5px #fff36b) drop-shadow(0 0 2px #fff) drop-shadow(0 4px 4px rgba(0,0,0,.7))}
+.hring{position:absolute;border:6px solid #ffe94d;border-radius:24px;box-shadow:0 0 0 4px #ff7a3d,0 0 26px 8px rgba(255,233,77,.8);pointer-events:none;z-index:105;animation:hring .9s ease-in-out infinite}
+@keyframes hring{50%{transform:scale(1.1);opacity:.7}}
+.harrow{position:absolute;left:0;top:0;width:360px;height:640px;pointer-events:none;z-index:104;overflow:visible}
+.harrow path{stroke-dasharray:14 10;animation:hdash .6s linear infinite}
+@keyframes hdash{to{stroke-dashoffset:-24}}
+.tipbox{background:#2a1c5c;border:3px solid #ffd85a;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:2px 8px;text-align:center}
 .pdot{border-radius:50%;background:#ffe14d;border:4px solid #ff8a1f;box-shadow:0 0 14px #ffe14d;cursor:pointer}
 .steamc{position:absolute;border-radius:50%;background:#e9eefc;pointer-events:none;z-index:40}
 .wordpop{position:absolute;padding:6px 14px;border-radius:16px;background:#ff6b3d;border:3px solid #ffe27a;font-size:28px;font-weight:900;color:#fff;white-space:nowrap;pointer-events:none;z-index:105;text-shadow:0 2px 0 #0006}
@@ -89,8 +95,8 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 .place .ic{height:84px;width:100%;margin-top:4px}
 .place .wl{font-size:21px;height:auto}
 .lvb{border-radius:22px;border:4px solid #ffd85a;background:linear-gradient(#ff8a3d,#ff4f6d);display:flex;align-items:center;gap:10px;padding:0 14px;cursor:pointer;color:#fff;font-weight:900}
-.lvb.lock{background:#2a2660;border-color:#4b4796;color:#8c86e0}
-.opt{background:#2e2a78;border:3px solid #ffd85a;border-radius:18px;display:flex;align-items:center;gap:10px;padding:4px 12px;cursor:pointer;font-weight:900;font-size:19px;color:#fff6c8;text-align:left;line-height:1.25}
+.lvb.lock{background:#2a2660;border-color:#6b67b6;color:#c9c3ff}
+.opt{background:#2e2a78;border:3px solid #ffd85a;border-radius:18px;display:flex;align-items:center;gap:10px;padding:4px 12px;cursor:pointer;font-weight:900;font-size:21px;color:#fff6c8;text-align:left;line-height:1.25}
 .opt .oi{font-size:34px;flex:none;width:48px;height:48px;display:flex;align-items:center;justify-content:center}
 .opt .oi svg{width:48px;height:48px}
 .opt.dim{opacity:.35}
@@ -320,7 +326,7 @@ function live(el,fn){el._r=fn;el.innerHTML=fn();LIVE.add(el);return el;}
 /* 字太長(像 Strawberry)放不下時，自動把字縮小，不會跑出框外 */
 function fitWords(){const roots=[document.querySelector('.scr.on'),OV,fxL];for(const r of roots){if(!r)continue;for(const s of r.querySelectorAll('.w')){const c=s.parentElement&&(s.parentElement.closest('.wl,.a')||s.parentElement);if(!c||!c.clientWidth)continue;if(s._fs){s.style.fontSize='';s._fs=0;}if(c.scrollWidth<=c.clientWidth+1)continue;let f=parseFloat(getComputedStyle(s).fontSize)||16,n=0;while(c.scrollWidth>c.clientWidth+1&&f>9&&n++<24){f-=1;s.style.fontSize=f+'px';s._fs=1;}}}}
 /* 질문 카드·말풍선·보기 버튼: 글씨가 카드보다 크면 카드에 들어갈 때까지 글씨 전체를 줄인다 */
-function fitBoxes(){const roots=[document.querySelector('.scr.on'),OV];for(const r of roots){if(!r)continue;for(const e of r.querySelectorAll('.instr,.bubble,.opt,.narr')){if(!e.clientHeight||!e.clientWidth||e.offsetParent===null)continue;
+function fitBoxes(){const roots=[document.querySelector('.scr.on'),OV];for(const r of roots){if(!r)continue;for(const e of r.querySelectorAll('.instr,.bubble,.opt,.narr,.tipbox')){if(!e.clientHeight||!e.clientWidth||e.offsetParent===null)continue;
     const over=()=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2;
     /* 이 카드와 안쪽 글씨 크기를 같은 비율로 줄인다 (원래 크기는 기억해 둠) */
     const els=[e,...e.querySelectorAll('[style*="font-size"],.w')];
@@ -412,14 +418,23 @@ function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSyn
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
 function bridgeOk(lg){try{const b=window.KMSTTS;if(!b)return false;if(b.okLang)return !!b.okLang(lg);return lg==='zh'&&!!b.ok();}catch(e){return false;}}
 function canSpeak(){const lg=D.lang;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:vZh);}
-function stopSpeak(){try{if(window.KMSTTS)window.KMSTTS.stop();}catch(e){}try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
-function say(text){if(!D.sound||!text)return;const lg=D.lang;duckMusic(900+String(text).length*(lg==='en'?70:260));
+/* 말하기: 아이가 알아듣게 천천히, 앞 말이 끝난 뒤 다음 말 (중간에 끊지 않음). 밀린 말은 마지막 하나만 기다린다 */
+const SPRATE={zh:.78,en:.85};let spUntil=0,spQ=null,spT=null,spCur='',spGen=0;
+function spEst(text,lg){const n=[...String(text)].length;return lg==='en'?500+n*95/SPRATE.en:500+n*330/SPRATE.zh;}
+function stopSpeak(){spQ=null;spUntil=0;spCur='';spGen++;clearTimeout(spT);try{if(window.KMSTTS)window.KMSTTS.stop();}catch(e){}try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
+function say(text){if(!D.sound||!text)return;const lg=D.lang;text=String(text);const now=Date.now();
+  if(now<spUntil){if(text===spCur||(spQ&&spQ.text===text))return;spQ={text,lg};clearTimeout(spT);spT=setTimeout(runSpQ,spUntil-now+120);return;}
+  speakNow(text,lg);}
+function runSpQ(){if(!spQ)return;const j=spQ;spQ=null;if(!D.sound)return;speakNow(j.text,j.lg);}
+function spDone(g){if(g!==spGen)return;spUntil=0;spCur='';if(spQ){clearTimeout(spT);spT=setTimeout(runSpQ,150);}}
+function speakNow(text,lg){const est=spEst(text,lg);spCur=text;spUntil=Date.now()+est;const g=++spGen;duckMusic(est+300);
   try{if(bridgeOk(lg)){const b=window.KMSTTS;if(b.speakLang)b.speakLang(text,lg);else b.speak(text);return;}}catch(e){}
-  if(!('speechSynthesis' in window))return;if(!vZh||!vEn)pickVoice();const v=lg==='en'?vEn:vZh;
-  try{const busy=speechSynthesis.speaking||speechSynthesis.pending;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
-    if(v){u.voice=v;u.lang=v.lang;}else u.lang=lg==='en'?'en-US':'zh-TW';u.rate=lg==='en'?1.02:.95;u.pitch=1.2;
-    /* 바로 앞 말을 끊고 곧장 말하면 아이폰에서 첫소리가 씹히거나 안 나와서 잠깐 쉬었다 말한다 */
-    if(busy)setTimeout(()=>{try{speechSynthesis.speak(u);}catch(e){}},80);else speechSynthesis.speak(u);}catch(e){}}
+  if(!('speechSynthesis' in window)){spUntil=0;return;}if(!vZh||!vEn)pickVoice();const v=lg==='en'?vEn:vZh;
+  try{const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
+    if(v){u.voice=v;u.lang=v.lang;}else u.lang=lg==='en'?'en-US':'zh-TW';u.rate=SPRATE[lg]||.8;u.pitch=1.2;
+    u.onend=()=>spDone(g);u.onerror=()=>spDone(g);
+    /* 음악 소리를 줄인 다음 살짝 쉬고 말해야 첫소리가 씹히지 않는다 */
+    setTimeout(()=>{if(g!==spGen)return;try{speechSynthesis.speak(u);}catch(e){}},busy?140:70);}catch(e){}}
 function sayL(zh,en){say(L(zh,en));}
 function sayW(key){learn(key);say(wt(key));}
 
@@ -434,12 +449,18 @@ function popHTML(html,x,y){const e=box(fxL,0,0,null,null,html,'wordpop');const w
   e.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.18},{transform:'scale(1)',opacity:1,offset:.3},{transform:'translateY(-40px) scale(1)',opacity:0}],{duration:1800,easing:'ease-out'}).onfinish=()=>e.remove();}
 
 /* ---------- 小手提示 ---------- */
-let hintEl=null,hintFn=null,hintT=null;
-function hideHint(){if(hintEl){hintEl.remove();hintEl=null;}}
+let hintEl=null,hintFn=null,hintT=null,hintX=[];
+function hideHint(){if(hintEl){hintEl.remove();hintEl=null;}for(const e of hintX)e.remove();hintX=[];}
 function mkHand(){hideHint();hintEl=document.createElement('div');hintEl.className='hand';hintEl.textContent='👆';fxL.appendChild(hintEl);return hintEl;}
-function handDrag(a,b){if(!a||!b||!a.isConnected||!b.isConnected)return;const p=cen(a),q=cen(b);mkHand().animate([{transform:'translate('+p.x+'px,'+p.y+'px)',opacity:0},{transform:'translate('+p.x+'px,'+p.y+'px) scale(.9)',opacity:1,offset:.15},{transform:'translate('+q.x+'px,'+q.y+'px) scale(.9)',opacity:1,offset:.7},{transform:'translate('+q.x+'px,'+q.y+'px)',opacity:0}],{duration:1900,iterations:Infinity,easing:'ease-in-out'});}
-function handTap(a){if(!a||!a.isConnected)return;const p=cen(a);mkHand().animate([{transform:'translate('+p.x+'px,'+(p.y+14)+'px)'},{transform:'translate('+p.x+'px,'+(p.y+2)+'px) scale(.85)',offset:.5},{transform:'translate('+p.x+'px,'+(p.y+14)+'px)'}],{duration:800,iterations:Infinity});}
-function handScrub(a){if(!a||!a.isConnected)return;const p=cen(a);mkHand().animate([{transform:'translate('+(p.x-55)+'px,'+(p.y+10)+'px)'},{transform:'translate('+(p.x+55)+'px,'+(p.y+10)+'px)'},{transform:'translate('+(p.x-55)+'px,'+(p.y+10)+'px)'}],{duration:1200,iterations:Infinity,easing:'ease-in-out'});}
+/* 아이용 큰 안내: 눌러야 할 곳에 반짝이는 노란 테두리, 끌어야 할 곳에는 움직이는 화살표 */
+function hRing(a){try{const r=a.getBoundingClientRect(),s=APP.getBoundingClientRect();if(!r.width)return;const pad=8,e=document.createElement('div');e.className='hring';
+  Object.assign(e.style,{left:((r.left-s.left)/S-pad)+'px',top:((r.top-s.top)/S-pad)+'px',width:(r.width/S+2*pad-12)+'px',height:(r.height/S+2*pad-12)+'px'});fxL.appendChild(e);hintX.push(e);}catch(e){}}
+function hArrow(p,q){const dx=q.x-p.x,dy=q.y-p.y,L0=Math.hypot(dx,dy);if(L0<30)return;const ux=dx/L0,uy=dy/L0,ex=q.x-ux*34,ey=q.y-uy*34,sx=p.x+ux*30,sy=p.y+uy*30;
+  const ax=ex-ux*22,ay=ey-uy*22,nx=-uy*16,ny=ux*16;const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('class','harrow');e.setAttribute('viewBox','0 0 360 640');
+  e.innerHTML='<path d="M'+sx+' '+sy+' L'+ax+' '+ay+'" stroke="#3a1a00" stroke-width="13" fill="none" stroke-linecap="round" style="stroke-dasharray:none;animation:none"/><path d="M'+sx+' '+sy+' L'+ax+' '+ay+'" stroke="#ffe94d" stroke-width="8" fill="none" stroke-linecap="round"/><polygon points="'+ex+','+ey+' '+(ax+nx)+','+(ay+ny)+' '+(ax-nx)+','+(ay-ny)+'" fill="#ffe94d" stroke="#3a1a00" stroke-width="3"/>';fxL.appendChild(e);hintX.push(e);}
+function handDrag(a,b){if(!a||!b||!a.isConnected||!b.isConnected)return;const p=cen(a),q=cen(b);const H=mkHand();hRing(b);hArrow(p,q);H.animate([{transform:'translate('+p.x+'px,'+p.y+'px)',opacity:0},{transform:'translate('+p.x+'px,'+p.y+'px) scale(.9)',opacity:1,offset:.15},{transform:'translate('+q.x+'px,'+q.y+'px) scale(.9)',opacity:1,offset:.7},{transform:'translate('+q.x+'px,'+q.y+'px)',opacity:0}],{duration:1900,iterations:Infinity,easing:'ease-in-out'});}
+function handTap(a){if(!a||!a.isConnected)return;const p=cen(a);const H=mkHand();hRing(a);H.animate([{transform:'translate('+p.x+'px,'+(p.y+14)+'px)'},{transform:'translate('+p.x+'px,'+(p.y+2)+'px) scale(.85)',offset:.5},{transform:'translate('+p.x+'px,'+(p.y+14)+'px)'}],{duration:800,iterations:Infinity});}
+function handScrub(a){if(!a||!a.isConnected)return;const p=cen(a);const H=mkHand();hRing(a);H.animate([{transform:'translate('+(p.x-55)+'px,'+(p.y+10)+'px)'},{transform:'translate('+(p.x+55)+'px,'+(p.y+10)+'px)'},{transform:'translate('+(p.x-55)+'px,'+(p.y+10)+'px)'}],{duration:1200,iterations:Infinity,easing:'ease-in-out'});}
 function setHint(fn){hintFn=fn;clearTimeout(hintT);hideHint();if(fn)hintT=setTimeout(()=>{if(hintFn)hintFn();},900);}
 document.addEventListener('pointerdown',()=>{hideHint();clearTimeout(hintT);if(hintFn)hintT=setTimeout(()=>{if(hintFn)hintFn();},5000);},true);
 
@@ -809,7 +830,7 @@ function drawMap(){MP.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
     const c=box(MP,x,y,164,112,'<div class="ic" style="height:58px">'+P.icon()+'</div><div class="wl" style="font-size:19px">'+wl(P.key)+'</div><div style="font-size:13px;color:#ffe27a;font-weight:900">⭐ '+st+' / 9</div>','place');
     c.style.background='linear-gradient('+P.col+',#1e1a50)';tap(c,()=>{sayW(P.key);openLevels(pk);});});
   const bk=live(box(MP,186,414,164,112,'','btn'),()=>'📒 '+L('貼紙簿','Sticker Book'));Object.assign(bk.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'22px',color:'#ffe9a0'});tap(bk,()=>openBook());
-  live(box(MP,10,536,340,48,''),()=>'<div style="font-size:15px;color:#c9c3ff;text-align:center;line-height:1.3">'+L('按「中/EN」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN to switch language')+'</div>');}
+  live(box(MP,10,536,340,48,''),()=>'<div style="font-size:17px;font-weight:900;color:#fff6c8;text-align:center;line-height:1.3">'+L('按「中/EN」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN to switch language')+'</div>');}
 
 /* ---------- 關卡選擇 ---------- */
 const LVS=$('levels');let LVPL='market';
@@ -1384,7 +1405,7 @@ function openClock(){show('clk');drawRoundDots(cDots);cPlay.innerHTML='';const l
   box(cPlay,172,198,16,16,'').style.cssText+=';background:#3a2418;border-radius:50%;z-index:3';
   ck.hh=hh;ck.mh=mh;ck.face=face;
   const setHands=(H,M)=>{hh.style.transform='rotate('+((H%12)*30+M*.5)+'deg)';mh.style.transform='rotate('+(M*6)+'deg)';};ck.setHands=setHands;
-  const lbl=box(cPlay,10,330,340,30,'');lbl.style.cssText+=';text-align:center;font-size:15px;font-weight:900;color:#c9d8ff';live(lbl,()=>'<span style="color:#7fb0ff">■</span> '+rb('shorthand')+'　<span style="color:#ff6b8a">■</span> '+rb('longhand'));learn('shorthand');learn('longhand');
+  const lbl=box(cPlay,10,328,340,34,'');lbl.style.cssText+=';text-align:center;font-size:19px;font-weight:900;color:#ffffff';live(lbl,()=>'<span style="color:#7fb0ff">■</span> '+rb('shorthand')+'　<span style="color:#ff6b8a">■</span> '+rb('longhand'));learn('shorthand');learn('longhand');
   if(kind==='read'){setHands(h,m);const opts=[[h,m]];while(opts.length<3){const o=randTime(lv);if(!opts.some(x=>x[0]===o[0]&&x[1]===o[1]))opts.push(o);}
     sayL(WORDS[d[0]][0]+'，現在幾點？',WORDS[d[0]][3]+'. What time is it?');
     shuffle(opts).forEach((o,i)=>{const tw=timeWord(o[0],o[1]);const e=live(box(cPlay,10,370+i*70,340,62,'','opt'),()=>'<div class="oi" style="font-size:22px;width:70px">'+tw.digital+'</div><div style="font-size:24px">'+rbTime(tw)+'</div>');
@@ -1394,7 +1415,7 @@ function openClock(){show('clk');drawRoundDots(cDots);cPlay.innerHTML='';const l
     const mv=e=>{const p=pt(e);if(which==='h'){let H=Math.round(p.a/30)%12;if(H===0)H=12;if(H!==st.H){st.H=H;sfx.tick();}}else{const step=lv===2?30:5;let M=Math.round(p.a/6/step)*step%60;if(M!==st.M){if(st.M>=45&&M<=15){st.H=st.H%12+1;}else if(st.M<=15&&M>=45){st.H=(st.H+10)%12+1;}st.M=M;sfx.tick();}}setHands(st.H,st.M);};
     face.classList.add('tapme');face.addEventListener('pointerdown',e=>{e.preventDefault();if(ck.st!=='q')return;try{face.setPointerCapture(e.pointerId);}catch(_){}const p=pt(e);which=(lv===1||p.d<62)?'h':'m';mv(e);});
     face.addEventListener('pointermove',e=>{if(which)mv(e);});const up=()=>{which=null;};face.addEventListener('pointerup',up);face.addEventListener('pointercancel',up);
-    const tip=live(box(cPlay,10,366,340,44,''),()=>'<div style="text-align:center;font-size:16px;font-weight:900;color:#fff6c8">'+(lv===1?L('轉動短針指到數字','Turn the short hand to the number'):L('靠近中間轉短針，外圈轉長針','Near the center: short hand. Outside: long hand'))+'</div>');
+    const tip=live(box(cPlay,10,364,340,50,'','tipbox'),()=>'<div style="text-align:center;font-size:19px;font-weight:900;color:#fff6c8">'+(lv===1?L('轉動短針指到數字','Turn the short hand to the number'):L('靠近中間轉短針，外圈轉長針','Near the center: short hand. Outside: long hand'))+'</div>');
     const ok=live(box(cPlay,90,420,180,76,'','btn pulse'),()=>'✅ '+L('好了','Done'));Object.assign(ok.style,{background:'linear-gradient(#7fe36b,#3f9a37)',border:'4px solid #ffe27a',fontSize:'26px'});
     const again=live(box(cPlay,90,506,180,56,'','btn'),()=>'🔊 '+L('再聽一次','Listen again'));Object.assign(again.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'18px'});tap(again,()=>sayTime(ck.t));
     tap(ok,()=>{if(ck.st!=='q')return;if(st.H===h&&st.M===m)clockRight();else{miss();ck.wrong++;sfx.no();bounce(face,'shake');sayL('再試一次','Try again');if(ck.wrong>=2){const gh=box(cPlay,60,86,240,240,handSVG('h'));gh.style.opacity=.35;gh.style.transform='rotate('+((h%12)*30+m*.5)+'deg)';const gm=box(cPlay,60,86,240,240,handSVG('m'));gm.style.opacity=.35;gm.style.transform='rotate('+(m*6)+'deg)';gh.style.pointerEvents=gm.style.pointerEvents='none';}}});
@@ -1416,7 +1437,7 @@ function drawBook(){B.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
       area.appendChild(c);if(n)tap(c,()=>{sayW(a.k);bounce(c);});});}
   else{const got=BOOKWORDS.filter(k=>D.words[k]).length;const h=document.createElement('div');h.style.cssText='width:100%;font-size:18px;font-weight:900;color:#fff6c8;text-align:center';h.textContent=L('學會了 '+got+' / '+BOOKWORDS.length+' 個字卡','Learned '+got+' / '+BOOKWORDS.length+' words');area.appendChild(h);
     BOOKWORDS.forEach(k=>{const has=!!D.words[k];const c=document.createElement('div');c.className='card'+(has?'':' lock');c.style.width='102px';c.style.minHeight='78px';c.style.padding='4px';
-      c.innerHTML=has?'<div style="font-size:'+(D.lang==='en'?17:21)+'px;font-weight:900;color:#fff6c8">'+rb(k)+'</div><div style="font-size:12px;color:#c9c3ff">'+(D.lang==='en'?WORDS[k][0]:WORDS[k][3])+'</div>':'<div style="font-size:26px;color:#6c63d6">？</div>';area.appendChild(c);
+      c.innerHTML=has?'<div style="font-size:'+(D.lang==='en'?17:21)+'px;font-weight:900;color:#fff6c8">'+rb(k)+'</div><div style="font-size:15px;font-weight:900;color:#e6e2ff">'+(D.lang==='en'?WORDS[k][0]:WORDS[k][3])+'</div>':'<div style="font-size:26px;color:#6c63d6">？</div>';area.appendChild(c);
       if(has)tap(c,()=>{sayW(k);bounce(c);});});}}
 
 

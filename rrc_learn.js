@@ -824,7 +824,7 @@ function evPrim(K,A,key,M){if(M[key])return M[key];const n=K.length,o=new Uint8A
  return M[key]=o}
 // 쓸 수 있는 재료 목록 (원재료 + 지표 조건 + 차트 모양 + 장세)
 function evKeys(A,pat){const ks=EV_Q.slice();for(const id in(A.F||{}))if(A.F[id]&&A.F[id].length)ks.push('f:'+id);for(const k of aimPKs())if(pat[k])ks.push('p:'+k);ks.push('x:trend','x:range');return ks}
-function evArr(K,A,pat,key,M){if(key.startsWith('s:'))return M[key]||null;if(key.startsWith('q:'))return evPrim(K,A,key,M);if(key.startsWith('f:'))return A.F[key.slice(2)]||null;if(key.startsWith('p:'))return pat[key.slice(2)]||null;
+function evArr(K,A,pat,key,M){if(key[0]==='!'){if(M[key])return M[key];const b=evArr(K,A,pat,key.slice(1),M);if(!b)return null;const o=new Uint8Array(b.length);for(let i=0;i<b.length;i++)o[i]=b[i]?0:1;return M[key]=o}if(key.startsWith('s:')||key.startsWith('m:'))return M[key]||null;if(key.startsWith('q:'))return evPrim(K,A,key,M);if(key.startsWith('f:'))return A.F[key.slice(2)]||null;if(key.startsWith('p:'))return pat[key.slice(2)]||null;
  if(M[key])return M[key];const n=K.length,o=new Uint8Array(n);for(let i=0;i<n;i++){const t=A.reg&&A.reg[i]==='trend';o[i]=(key==='x:trend'?t:!t)?1:0}return M[key]=o}
 const evId=g=>`${g.d>0?'L':'S'}|${g.c.slice().sort().join('+')}|${g.sl}|${g.tp}|${g.h}`;
 function evFire(arr,i){for(const x of arr)if(!x||!x[i])return false;for(const x of arr)if(!x[i-1])return true;return false}
@@ -849,9 +849,13 @@ async function evRun(K,A,pat,cost,opt,yieldFn){opt=opt||{};const n=K.length;if(n
  ix=new Map(K.map((k,i)=>[k.t,i])),RB={},rseed=[];for(const st in(opt.rules||{})){const T=opt.rules[st]||[];for(const d of[1,-1]){const key=`s:${st}:${d>0?'L':'S'}`,o=new Uint8Array(n),seg=[[],[],[]];let any=0;
   for(const x of T){if(x.d!==d)continue;const j=ix.get(x.et);if(j==null||j<1)continue;const q=evSigBar(K,x,j);o[q]=1;any++;const z=q<c1?0:q<c2?1:2;if(isFinite(x.R))seg[z].push(x.R)}
   if(any<10)continue;M[key]=o;keys.push(key);RB[key]={tr:evSt(seg[0]),va:evSt(seg[1]),te:evSt(seg[2])};for(const[sl,tp]of[[1,2],[1.5,1.5],[0.75,3]])rseed.push({c:[key],d,sl,tp,h:48})}}
- opt.seeds=(opt.seeds||[]).concat(rseed);const bad=new Set(opt.bad||[]),rnd=evRng(evHash((opt.tf||'')+'|'+Math.floor(K[n-1].t/864e5)));
+ // 시장 데이터(미결제약정·롱숏 비율·청산·호가 등) 재료: Termux가 90일 넘게 모았을 때만 들어와요
+ for(const k in(opt.extra||{})){const o=opt.extra[k];if(o&&o.length===n){M[k]=o;keys.push(k)}}
+ // 돌아보기: 전날 살아남은 매매법이 배우는 기간(앞 60%)에서 진 거래·이긴 거래를 비교해, 진 거래에 유난히 많던 조건은 "그때는 빼기", 이긴 거래에 많던 조건은 "그때만 하기"로 고친 새 매매법을 스스로 만들어 같이 진화시켜요
+ const think=evThink(K,A,pat,cost,(opt.seeds||[]).filter(g=>g&&Array.isArray(g.c)&&g.c.every(k=>keys.includes(k.replace(/^!/,'')))),keys,st0,c1,M,opt.live||{});
+ opt.seeds=(opt.seeds||[]).concat(think.kids).concat(rseed);const bad=new Set(opt.bad||[]),rnd=evRng(evHash((opt.tf||'')+'|'+Math.floor(K[n-1].t/864e5)));
  const cache=new Map(),score=g=>{const id=evId(g);if(bad.has(id))return-9;if(cache.has(id))return cache.get(id).f;const r=evFit(K,A,pat,g,st0,c1,cost,M);cache.set(id,r);return r.f};
- const seeds=(opt.seeds||[]).filter(g=>g&&Array.isArray(g.c)&&g.c.every(k=>keys.includes(k))).map(g=>({c:g.c.slice(0,3),d:g.d>0?1:-1,sl:EV_SL.includes(g.sl)?g.sl:1,tp:EV_TP.includes(g.tp)?g.tp:2,h:EV_HB.includes(g.h)?g.h:48})),G=opt.gen||EV_GEN,ISL=opt.isl||4;
+ const seeds=(opt.seeds||[]).filter(g=>g&&Array.isArray(g.c)&&g.c.every(k=>keys.includes(k.replace(/^!/,'')))).map(g=>({c:g.c.slice(0,3),d:g.d>0?1:-1,sl:EV_SL.includes(g.sl)?g.sl:1,tp:EV_TP.includes(g.tp)?g.tp:2,h:EV_HB.includes(g.h)?g.h:48})),G=opt.gen||EV_GEN,ISL=opt.isl||4;
  // 섬 4개: 서로 다른 무작위 출발점에서 따로 진화 (한 방향으로만 몰리지 않게)
  for(let is=0;is<ISL;is++){let pop=is===0?seeds.slice():seeds.filter(g=>g.c.some(k=>k.startsWith('s:')));
  while(pop.length<(opt.pop||EV_POP))pop.push(evRand(rnd,keys));
@@ -863,7 +867,7 @@ async function evRun(K,A,pat,cost,opt,yieldFn){opt=opt||{};const n=K.length;if(n
  for(const x of va){if(va3.length>=8)break;if(!va3.includes(x))va3.push(x)}
  const nT=Math.max(1,va3.filter(x=>x.va.m>0).length),best=va3.map(x=>{const r=evSim(K,A,pat,x.g,c2,n,cost,M),te=r?evSt(r.R):{n:0,m:0,wr:0},p=evP(x.vR.concat(r?r.R:[])),ok=te.n>=8&&te.m>0,rk=x.g.c.find(k=>k.startsWith('s:'));return{id:evId(x.g),g:x.g,tr:x.tr,va:x.va,te,p:+p.toFixed(4),ok:ok&&x.va.m>0,explore:true,strong:ok&&x.va.m>0&&p<=0.2/nT,base:rk&&RB[rk]?{key:rk,...RB[rk]}:null}});
  const last=n-1,now=best.filter(b=>(b.ok||b.explore)&&evFire(b.g.c.map(k=>evArr(K,A,pat,k,M)),last)).map(b=>b.id);
- return{ver:EV_VER,tf:opt.tf||'',at:Date.now(),bar:K[last].t,cand:cache.size,gen:G,best,now,seeds:best.map(b=>b.g)}}
+ return{ver:EV_VER,tf:opt.tf||'',at:Date.now(),bar:K[last].t,cand:cache.size,gen:G,best,now,seeds:best.map(b=>b.g),think:think.lines,mkt:Object.keys(opt.extra||{}).length}}
 // 지금 봉에서 이 매매법이 새로 켜졌나 (실시간 확인용)
 function evNow(K,A,pat,g,M){M=M||{};const arr=g.c.map(k=>evArr(K,A,pat,k,M));return arr.every(Boolean)&&evFire(arr,K.length-1)}
 // 실시간 확인용: 기존 매매법 신호 배열 만들기
@@ -875,9 +879,20 @@ function evCName(k){const p=k.split(':');if(p[0]==='q'){const t=p[1];if(t==='ret
   if(t==='cTop')return'봉 위쪽 20%에서 마감';if(t==='cBot')return'봉 아래쪽 20%에서 마감';if(t==='wkLo')return'아래꼬리 긴 봉';if(t==='wkHi')return'위꼬리 긴 봉';if(t==='big')return'평소 2배 큰 봉';if(t==='small')return'평소 절반 작은 봉';if(t==='hr'){const b=+p[2];return`대만 ${b*4}~${b*4+4}시`}}
  if(p[0]==='f'){const L=(typeof FEATS!=='undefined'?FEATS:[]).concat(typeof FEATS_S!=='undefined'?FEATS_S:[]).find(x=>x[0]===p[1]);return L?String(L[1]).replace(/^\[[^\]]*\]\s*/,'').replace(/\s*\([^)]*\)/g,'').split(':').pop().trim().slice(0,28):p[1]}
  if(p[0]==='s'){const r=typeof SR!=='undefined'&&SR[p[1]];return`[기존] ${r?r.nm+(r.sub?' '+r.sub:''):p[1]} ${p[2]==='L'?'롱':'숏'} 신호`}if(p[0]==='p')return typeof chName==='function'?chName(p[1]):p[1];return k==='x:trend'?'추세장':k==='x:range'?'횡보장':k}
-function evName(g){return`${g.d>0?'롱':'숏'}: ${g.c.map(evCName).join(' + ')}`}
+const EV_MN={oiUp:'미결제약정 24시간 급증',oiDn:'미결제약정 24시간 급감',lsHi:'개인 롱 쏠림(롱숏 비율 높음)',lsLo:'개인 숏 쏠림(롱숏 비율 낮음)',topHi:'큰손 롱 쏠림',topLo:'큰손 숏 쏠림',takB:'시장가 매수 우세(4시간)',takS:'시장가 매도 우세(4시간)',fundHi:'펀딩비 높음(롱 과열)',fundLo:'펀딩비 낮음(숏 과열)',liqL:'롱 청산 많음',liqS:'숏 청산 많음',bookB:'호가 매수벽 두꺼움',bookA:'호가 매도벽 두꺼움'};
+function evCN2(k){if(k[0]==='!')return`${evCName(k.slice(1))} 아닐 때`;if(k.startsWith('m:'))return'[시장] '+(EV_MN[k.slice(2)]||k.slice(2));return evCName(k)}
+// 돌아보기: 진 거래·이긴 거래에서 각 조건이 켜져 있던 비율을 비교 (배우는 기간만 써서 시험 기간은 깨끗하게)
+function evThink(K,A,pat,cost,par,keys,a,b,M,live){const kids=[],lines=[],seen=new Set();for(const g of par.slice(0,12)){const id=evId(g);if(seen.has(id))continue;seen.add(id);const r=evSim(K,A,pat,g,a,b,cost,M);if(!r||r.R.length<15)continue;
+  const Li=r.T.filter((t,z)=>r.R[z]<0),Wi=r.T.filter((t,z)=>r.R[z]>0);if(Li.length<6||Wi.length<4)continue;const CA=[];
+  for(const k of keys){if(g.c.includes(k)||g.c.includes('!'+k))continue;const ar=evArr(K,A,pat,k,M);if(!ar)continue;let lf=0,wf=0;for(const i of Li)lf+=ar[i]?1:0;for(const i of Wi)wf+=ar[i]?1:0;lf/=Li.length;wf/=Wi.length;
+   const dx=lf-wf;if(Math.abs(dx)<0.2)continue;const sc=Math.abs(dx);if(dx>0&&lf>=0.35)CA.push({k:'!'+k,sc,f:lf,w:'lose',base:k});else if(dx<0&&wf>=0.35)CA.push({k,sc,f:wf,w:'win',base:k})}
+  CA.sort((x,y)=>y.sc-x.sc);const m1=evSt(r.R).m;let bx=null,ch=null,m2=0;for(const q of CA.slice(0,8)){const c=g.c.length<3?g.c.concat(q.k):g.c.slice(0,2).concat(q.k),h2={c,d:g.d,sl:g.sl,tp:g.tp,h:g.h},r2=evSim(K,A,pat,h2,a,b,cost,M);if(!r2||r2.R.length<10)continue;const mm=evSt(r2.R).m;if(mm>m1+0.05&&(!bx||mm>m2)){bx=q;ch=h2;m2=mm}}
+  if(!bx)continue;kids.push(ch);const lv=live[id],ls=lv&&lv.n?` · 실시간 모의 ${lv.n}번 평균 ${(lv.m>=0?'+':'')+lv.m.toFixed(2)}R`:'';
+  lines.push(bx.w==='lose'?`${evName(g)}: 진 거래 ${Li.length}번 중 ${Math.round(bx.f*100)}%가 "${evCN2(bx.base)}"일 때였어요 → 그때는 빼는 버전을 만들어 다시 시험 (평균 ${(m1>=0?'+':'')+m1.toFixed(2)}R → ${(m2>=0?'+':'')+m2.toFixed(2)}R)${ls}`:`${evName(g)}: 이긴 거래 ${Wi.length}번 중 ${Math.round(bx.f*100)}%가 "${evCN2(bx.base)}"일 때였어요 → 그때만 들어가는 버전을 만들어 다시 시험 (평균 ${(m1>=0?'+':'')+m1.toFixed(2)}R → ${(m2>=0?'+':'')+m2.toFixed(2)}R)${ls}`)}
+ return{kids,lines:lines.slice(0,3)}}
+function evName(g){return`${g.d>0?'롱':'숏'}: ${g.c.map(evCN2).join(' + ')}`}
 function evRule(g){return`손절 ATR ${g.sl}배 · 목표 손절의 ${g.tp}배 · 최대 ${g.h}봉`}
-//={evRun,evNow,evName,evRule,evId,evSim,evKeys,evRuleM};
+//={evThink,evCN2,evRun,evNow,evName,evRule,evId,evSim,evKeys,evRuleM};
 
 // ---- computer script: node rrc_learn.js --sym BTCUSDT,ETHUSDT --tf 15m,1h,4h,1d ----
 const fs=require('fs'),path=require('path');
@@ -958,7 +973,26 @@ const cl=[];for(const it of done)for(const d of['L','S']){const c=it.sides[d].ok
 console.log(`\n저장했어요: ${path.resolve(out)}\n페이지의 "학습 결과 옮기기"에서 이 파일을 고르면 불러와요. 과거 결과라 앞으로를 보장하지 않아요.`)}
 
 // ---- watch: check the passing setups at every candle close and push a phone notification ----
-// hourly market-data collector (Termux): open interest, long/short ratios, taker flow, funding, order book, liquidations → rrc_data_<SYM>.jsonl. Storage only: verdicts and learning never read it.
+// 시장 데이터 재료 (사용자 12-24 "자동으로 넣게"): Termux가 모은 rrc_data_<SYM>.jsonl이 90일 넘으면 AI 매매법 재료로 저절로 들어가요.
+// 시간마다 값(미결제약정 24시간 변화·롱숏 비율·큰손 비율·시장가 매수/매도·펀딩비·청산·호가)을 지난 30일 안에서 높은 쪽 20%/낮은 쪽 20%로 켜고, 봉이 끝나기 1시간 전까지 나온 값만 써요(미래 안 봄).
+const MKT_DAYS=90,MKC={};
+function mktExtra(sym,K,tf){try{const f=`rrc_data_${sym}.jsonl`;let st;try{st=fs.statSync(f)}catch(e){return{days:0,extra:null}}
+ const ck=f+tf+(K.length?K[K.length-1].t:0)+st.mtimeMs;if(MKC[tf]&&MKC[tf].ck===ck)return MKC[tf].v;
+ const R=[];for(const ln of fs.readFileSync(f,'utf8').split('\n')){if(!ln.trim())continue;try{const o=JSON.parse(ln);if(isFinite(o.t)&&isFinite(o.oi))R.push(o)}catch(e){}}R.sort((x,y)=>x.t-y.t);
+ const days=R.length?(R[R.length-1].t-R[0].t)/864e5:0;let v={days:Math.floor(days),extra:null};
+ if(days>=MKT_DAYS&&R.length>=MKT_DAYS*20){const byT=new Map(R.map((o,i)=>[o.t,i])),n=R.length,F={};
+  const put=(nm,fn)=>{F[nm]=R.map((o,i)=>{try{const x=fn(o,i);return isFinite(x)?x:null}catch(e){return null}})};
+  put('oi',(o,i)=>{const j=byT.get(o.t-864e5);return j!=null&&R[j].oi>0?o.oi/R[j].oi-1:null});put('ls',o=>o.glob);put('top',o=>o.topP);put('fund',o=>o.fundNext);
+  put('tak',(o,i)=>{let b=0,s2=0,c=0;for(let j=i;j>i-4&&j>=0;j--){if(isFinite(R[j].buyV)&&isFinite(R[j].sellV)){b+=R[j].buyV;s2+=R[j].sellV;c++}}return c>=3&&b+s2>0?b/(b+s2):null});
+  put('liqL',o=>o.liqL);put('liqS',o=>o.liqS);put('book',o=>o.bookImb);
+  const pct=(A,i)=>{const x=A[i];if(x==null)return null;let lo=0,c=0;for(let j=Math.max(0,i-720);j<i;j++){const y=A[j];if(y==null)continue;c++;if(y<x)lo++}return c>=168?lo/c:null};
+  const P={};for(const k in F)P[k]=F[k].map((x,i)=>pct(F[k],i));
+  const def=[['oiUp','oi',1],['oiDn','oi',0],['lsHi','ls',1],['lsLo','ls',0],['topHi','top',1],['topLo','top',0],['takB','tak',1],['takS','tak',0],['fundHi','fund',1],['fundLo','fund',0],['liqL','liqL',2],['liqS','liqS',2],['bookB','book',1],['bookA','book',0]];
+  const TF=TF_MS[tf],ex={};let r=0;const row=new Int32Array(K.length).fill(-1);for(let i=0;i<K.length;i++){const lim=K[i].t+TF-36e5;while(r<n&&R[r].t<=lim)r++;const j=r-1;if(j>=0&&lim-R[j].t<=3*36e5)row[i]=j}
+  for(const[nm,src,hi]of def){const o=new Uint8Array(K.length);let on=0;for(let i=0;i<K.length;i++){const j=row[i];if(j<0)continue;const q=P[src][j];if(q==null)continue;if(hi===2?q>=0.9:hi?q>=0.8:q<=0.2){o[i]=1;on++}}if(on>=30)ex['m:'+nm]=o}
+  v={days:Math.floor(days),extra:Object.keys(ex).length?ex:null}}
+ MKC[tf]={ck,v};return v}catch(e){return{days:0,extra:null}}}
+// hourly market-data collector (Termux): open interest, long/short ratios, taker flow, funding, order book, liquidations → rrc_data_<SYM>.jsonl. After 90 days the AI-method evolution reads it as extra ingredients (mktExtra); verdicts never read it.
 function collectMake(syms,opt){const once=!!opt.once,log=opt.log||console.log,H1=36e5,FA='https://fapi.binance.com',BY='https://api.bybit.com';
 const gj=async u=>{try{const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(!r||!r.ok)return null;return await r.json()}catch(e){return null}};
 const num=v=>{const x=+v;return v!=null&&v!==''&&isFinite(x)?+x.toPrecision(8):null};const hr=t=>Math.floor(+t/H1)*H1;
@@ -987,7 +1021,7 @@ const add=(sym,t,side,usd)=>{if(!(usd>0))return;const s=S[sym],k=hr(t||Date.now(
 const startWs=()=>{if(!wsOn)return;for(const sym of syms){conn(sym,'BN',`wss://fstream.binance.com/ws/${sym.toLowerCase()}@forceOrder`,d=>{const j=JSON.parse(d),o=j&&j.o;if(!o||o.s!==sym)return;add(sym,+o.T,o.S==='SELL'?'L':'S',+(o.z||o.q)*+(o.ap||o.p))});
 conn(sym,'BB','wss://stream.bybit.com/v5/public/linear',d=>{const j=JSON.parse(d);if(!j||!Array.isArray(j.data)||!String(j.topic||'').endsWith(sym))return;for(const o of j.data){if(o.s&&o.s!==sym)continue;add(sym,+o.T,o.S==='Buy'?'L':'S',+o.v*+o.p)}},JSON.stringify({op:'subscribe',args:['allLiquidation.'+sym]}),JSON.stringify({op:'ping'}))}
 const ct=setInterval(()=>{const k=hr(Date.now());for(const sym of syms){const s=S[sym];if(s.ws.BN&&s.ws.BN.readyState===1)s.cov[k]=(s.cov[k]||0)+1}},60000);if(ct.unref)ct.unref()};
-return{async init(){for(const sym of syms){const s=S[sym];let n=0;if(s.have.size<24){n=await fill(sym,500,false);s.tryAt=Date.now()}log(`시장 데이터 모으기: ${path.resolve(s.f)} 파일에 1시간마다 미결제약정·롱숏 비율·체결 쏠림·펀딩비·호가·청산을 쌓아요 (지금 ${s.have.size}시간치${n?`, 그중 지난 기록 ${n}시간치를 방금 받음`:''}). 판정·학습에는 아직 안 써요. 끄려면 --no-collect.`)}if(!wsOn&&!once)log('  이 Node에는 실시간 청산 연결 기능이 없어서 청산 합계는 0으로 적어요 (나머지는 그대로 쌓여요).');startWs()},
+return{async init(){for(const sym of syms){const s=S[sym];let n=0;if(s.have.size<24){n=await fill(sym,500,false);s.tryAt=Date.now()}log(`시장 데이터 모으기: ${path.resolve(s.f)} 파일에 1시간마다 미결제약정·롱숏 비율·체결 쏠림·펀딩비·호가·청산을 쌓아요 (지금 ${s.have.size}시간치${n?`, 그중 지난 기록 ${n}시간치를 방금 받음`:''}). 90일 넘게 쌓이면 AI 매매법 재료로 저절로 써요(판정엔 안 섞어요). 끄려면 --no-collect.`)}if(!wsOn&&!once)log('  이 Node에는 실시간 청산 연결 기능이 없어서 청산 합계는 0으로 적어요 (나머지는 그대로 쌓여요).');startWs()},
 async tick(){const now=Date.now(),H=hr(now-5*60e3)-H1;for(const sym of syms){const s=S[sym];if(s.have.has(H)||now-s.tryAt<5*60e3)continue;s.tryAt=now;const gap=s.last?Math.round((H-s.last)/H1):500;const n=await fill(sym,Math.max(4,Math.min(500,gap+3)),true);if(n)log(`  시장 데이터 ${n}시간치 저장 (모두 ${s.have.size}시간치)`)}},state:S}}
 async function watchMain(a,fetchFn,hosts,wait){const crypto=require('crypto');const SN={L:'롱',S:'숏'};
 const autoUpd=!a.once&&!a.test&&!a.offline&&!a['no-update'];if(autoUpd&&await selfUpdate(a,true)){console.log('새 버전으로 다시 켤게요.');relaunch()}let updAt=Date.now();
@@ -1074,8 +1108,8 @@ const AIW=!a['no-ai']&&!a.offline&&!a.test?(()=>{const TFS=[['1m','초단타',8]
      console.log(`  ${hm()} >>> ${title}\n      `+lines.join('\n      '));cf.aiSent=[...sent].slice(-300);cf.aiLive=LV.slice(-500);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}await push(title,lines.join('\n'),LS.ok?4:3,['robot'])}
     // AI 매매법 (진화 방식)
     if(['15m','1h','4h'].includes(tf)&&!a['no-evo']){try{const rules={};for(const st in SR){if(SR[st].tf!==tf)continue;try{rules[st]=srRun(st,k,fee,0.0001,[]).trades}catch(e){}}
-     let E=EVO[tf];if(!E||E.day!==evDay()||E.ver!==EV_VER){await wait(0);const r=await evRun(k,A,pat,fee,{tf,rules,seeds:E&&E.seeds||[],bad:evBad()},()=>wait(0));if(r){E=EVO[tf]={day:evDay(),ver:EV_VER,at:Date.now(),cand:r.cand,best:r.best.map(b=>({id:b.id,g:b.g,tr:b.tr,va:b.va,te:b.te,p:b.p,ok:b.ok,explore:b.explore,strong:b.strong,base:b.base})),seeds:r.seeds};const okN=r.best.filter(b=>b.ok).length;console.log(`  ${hm()} AI 매매법 ${TN[tf]}: ${r.cand}개 시험, 통과 ${okN}개`+r.best.filter(b=>b.ok).map(b=>`\n      · ${evName(b.g)} (${evRule(b.g)}) 안 쓴 기간 ${b.te.n}번 ${sg(b.te.m)}R`).join(''));try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}}}
-     if(E){const RM=E.best.some(b=>(b.ok||b.explore)&&b.g.c.some(x=>x.startsWith('s:')))?evRuleM(k,rules):{},L2=k.length-1,bad=new Set(evBad());
+     let E=EVO[tf];if(!E||E.day!==evDay()||E.ver!==EV_VER){await wait(0);const MX=mktExtra(sym,k,tf),LVm={};for(const x of LV){if(!x.eid||x.R==null)continue;const q=LVm[x.eid]||(LVm[x.eid]={n:0,s:0});q.n++;q.s+=x.R}for(const id in LVm)LVm[id].m=LVm[id].s/LVm[id].n;if(MX.extra&&!cf.mktOn){cf.mktOn=Date.now();console.log(`  ${hm()} 시장 데이터가 ${MX.days}일 쌓여서 AI 매매법 재료에 넣었어요 (${Object.keys(MX.extra).length}가지: 미결제약정·롱숏 비율·청산·호가 등).`)}else if(!MX.extra&&tf==='15m')console.log(`  ${hm()} 시장 데이터 ${MX.days}/${MKT_DAYS}일 (다 모이면 AI 매매법 재료로 저절로 넣어요)`);const r=await evRun(k,A,pat,fee,{tf,rules,seeds:E&&E.seeds||[],bad:evBad(),extra:MX.extra||undefined,live:LVm},()=>wait(0));if(r){E=EVO[tf]={day:evDay(),ver:EV_VER,at:Date.now(),cand:r.cand,best:r.best.map(b=>({id:b.id,g:b.g,tr:b.tr,va:b.va,te:b.te,p:b.p,ok:b.ok,explore:b.explore,strong:b.strong,base:b.base})),seeds:r.seeds,think:r.think||[],mkt:r.mkt||0};const okN=r.best.filter(b=>b.ok).length;if(r.think&&r.think.length)console.log(`  ${hm()} AI 생각 (${TN[tf]}):`+r.think.map(t=>'\n      · '+t).join(''));console.log(`  ${hm()} AI 매매법 ${TN[tf]}: ${r.cand}개 시험, 통과 ${okN}개`+r.best.filter(b=>b.ok).map(b=>`\n      · ${evName(b.g)} (${evRule(b.g)}) 안 쓴 기간 ${b.te.n}번 ${sg(b.te.m)}R`).join(''));try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}}}
+     if(E){const RM=Object.assign(E.best.some(b=>(b.ok||b.explore)&&b.g.c.some(x=>x.replace(/^!/,'').startsWith('s:')))?evRuleM(k,rules):{},E.best.some(b=>b.g.c.some(x=>x.replace(/^!/,'').startsWith('m:')))?(mktExtra(sym,k,tf).extra||{}):{}),L2=k.length-1,bad=new Set(evBad());
       for(const b of E.best){if(!(b.ok||b.explore)||bad.has(b.id)||!evNow(k,A,pat,b.g,RM))continue;const d=b.g.d>0?'L':'S',ek='E'+tf+d,ak=`${ek}|${b.id}|${k[L2].t}`;if(sent.has(ak))continue;const a2=A.atr[L2];if(!(a2>0))continue;sent.add(ak);
        const sd=b.g.d,e=k[L2].c,sl=b.g.sl*a2,ES=live(ek),own=LV.filter(x=>x.eid===b.id&&x.R!=null);const WE=costWiden(sd,e,e-sd*sl,e+sd*b.g.tp*sl,fee);LV.push({key:ek,eid:b.id,tf,d,t:k[L2].t,e,s:WE.s,g:WE.t,h:b.g.h,R:null});if(!b.ok){console.log(`  ${hm()} AI 매매법 탐색 모의 ${TN[tf]} ${evName(b.g)} (알림 없이 채점만)`);cf.aiSent=[...sent].slice(-300);try{fs.writeFileSync(conf,JSON.stringify(cf))}catch(e){}continue}
        const oR=own.map(x=>x.R),oM=oR.length?oR.reduce((q,x)=>q+x,0)/oR.length:0,liveOk=oR.length>=30&&oM>0&&evP(oR)<=0.2,title=`[AI 매매법${liveOk?' ✅실전 검증됨':b.strong?' ✅시험 통과':''}] ${U} ${TN[tf]} ${evName(b.g)}`,lines=[`AI가 스스로 찾은 매매법이에요: ${evRule(b.g)}`,`진입 약 ${f(e)} · 손절 ${f(WE.s)} · 목표 ${f(WE.t)}${WE.w?' (비용 때문에 손절 넓힘)':''}`,`한 번도 안 쓴 기간 ${b.te.n}번 평균 ${sg(b.te.m)}R (승률 ${Math.round(b.te.wr*100)}%)`+(b.base&&b.base.te.n?` · 같은 기간 기존 매매법 ${b.base.te.n}번 ${sg(b.base.te.m)}R`:''),own.length?`실시간 채점 ${own.length}번 평균 ${sg(own.reduce((q,x)=>q+x.R,0)/own.length)}R`:'실시간 채점은 이번이 처음이에요','모의 확인용이에요. 판정과는 따로고, 주문은 직접 하세요.'];

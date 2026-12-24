@@ -2868,9 +2868,12 @@ $('lrnClear').addEventListener('click',()=>{if(Date.now()-LR.clr>4000){LR.clr=Da
 $('qGo').addEventListener('click',async()=>{S.quickOn=true;const g=$('qGo');g.textContent='다시 비교하기';g.disabled=true;try{if(S.mkt==='coin'&&S.live)await load(true)}finally{g.disabled=false}renderQuick()});
 // tab buttons: show one part of the page at a time
 const TABS=['v','w','g','a','m','c','i','l','j','x','p'];
-function showTab(t){if(!TABS.includes(t))t='v';for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));if(document.body.classList.contains('clean')&&['a','m','c','w','l','p'].includes(t)){const xb=$('tabs').querySelector('button[data-tab="x"]');if(xb)xb.setAttribute('aria-pressed','true')}store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='p')try{prRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false)}
-function goTo(t,id,blk){showTab(t);const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);const n=$('tabs');if(n.getBoundingClientRect&&n.getBoundingClientRect().top<0&&n.scrollIntoView)n.scrollIntoView({block:'start'})});
+// 탭을 바꿔도 화면이 맨 위로 튀지 않게 (사용자 12-24): 탭마다 보던 자리를 기억해 돌아오면 그 자리로, 처음 여는 탭은 탭 줄 바로 아래부터 보여요.
+const TSCR={cur:null,y:{}};
+function tabSettle(t){const y=TSCR.y[t];const go=()=>{try{if(y!=null)window.scrollTo(0,y);else{const n=$('tabs');if(n&&n.getBoundingClientRect&&n.getBoundingClientRect().top<0)n.scrollIntoView({block:'start'})}}catch(e){}};go();try{requestAnimationFrame(()=>requestAnimationFrame(go))}catch(e){}}
+function showTab(t){if(!TABS.includes(t))t='v';try{const c=TSCR.cur||store.get('tab','v');if(c&&c!==t)TSCR.y[c]=window.scrollY||document.documentElement.scrollTop||0}catch(e){}const _same=TSCR.cur===t;TSCR.cur=t;for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));if(document.body.classList.contains('clean')&&['a','m','c','w','l','p'].includes(t)){const xb=$('tabs').querySelector('button[data-tab="x"]');if(xb)xb.setAttribute('aria-pressed','true')}store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='p')try{prRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false);if(!_same&&!showTab.noSettle)tabSettle(t)}
+function goTo(t,id,blk){showTab.noSettle=1;try{showTab(t)}finally{showTab.noSettle=0}const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab)});
 $('lrnPick').addEventListener('click',()=>{const d=$('lrnFile').closest('details');if(d)d.open=true;$('lrnFile').click()});
 showTab(store.get('tab','v'));
 if(/^(file|content):$/.test(location.protocol))$('webNote').hidden=false;
@@ -2956,7 +2959,7 @@ try{styleShow()}catch(e){}
 setTimeout(()=>{bgPrefetch()},8000);setInterval(()=>{if(Date.now()-BGP.at>15*60000)bgPrefetch()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-BGP.at>15*60000)setTimeout(bgPrefetch,5000)});
 try{localStorage.removeItem('rrc:srRec');localStorage.removeItem('rrc:srLive')}catch(e){}
 // 정리 화면 (본인 앱·배포용 둘 다): 탭 5개(판정·승부·차트·일지·더보기), 큰 판정 글씨. 표시만 바뀜.
-document.body.classList.add('clean');document.addEventListener('click',ev=>{if(ev.target&&ev.target.id==='aiUseBtn'){store.set('aiUse',!store.get('aiUse',false));try{prRender();aiLineRender()}catch(e){}}});document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.xgrid button[data-go]');if(b){showTab(b.dataset.go);window.scrollTo&&window.scrollTo(0,0)}});
+document.body.classList.add('clean');document.addEventListener('click',ev=>{if(ev.target&&ev.target.id==='aiUseBtn'){store.set('aiUse',!store.get('aiUse',false));try{prRender();aiLineRender()}catch(e){}}});document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.xgrid button[data-go]');if(b){showTab(b.dataset.go)}});
 {const pk=$('bnPick'),f=$('bnFile');if(pk&&f){pk.addEventListener('click',()=>f.click());f.addEventListener('change',async()=>{const x=f.files&&f.files[0];await bnImport(x);f.value=''})}}
 if($('avgOut')){for(let i=1;i<=4;i++)for(const k of['avP','avQ'])$(k+i).addEventListener('input',avgCalc);$('avgFee').addEventListener('input',avgCalc);$('avgStop').addEventListener('input',avgCalc);$('avgDir').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('avgDir').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));avgCalc()})}
 if($('faOut')){for(const id of['faAmt','faRate','faDays','faLev','faFs','faFf'])$(id).addEventListener('input',faCalc);$('faNow').addEventListener('click',faNow)}
@@ -2964,6 +2967,20 @@ setTimeout(()=>{try{jEnrich()}catch(e){}},9000);setInterval(()=>{if(!document.hi
 document.querySelector('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.tab==='j')setTimeout(()=>{try{jEnrich()}catch(e){}},500)});
 setTimeout(()=>{try{spkTick(true)}catch(e){}},3000);setInterval(()=>{if(!document.hidden)try{spkTick()}catch(e){}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{try{spkTick(true)}catch(e){}},1500)});
 if($('pgLine')){$('pgLine').addEventListener('click',ev=>{const b=ev.target.closest('button[data-pg]');if(!b)return;const tr=J.list.find(x=>x.id===b.dataset.id);if(!tr)return;const q=pgPx(tr);if(b.dataset.pg==='be')jBE(tr);else if(b.dataset.pg==='half'&&q)jPart(tr,q.px,0.5);else if(b.dataset.pg==='trail')jTrail(tr,+b.dataset.ns);renderJ();pgRender()});setTimeout(()=>{try{pgRender()}catch(e){}},2500);setInterval(()=>{if(!document.hidden)try{pgRender()}catch(e){}},15000)}
+
+// 앱으로 돌아오면 바로 새로 받기 (사용자 12-24 "잠깐 딴 거 하면 업데이트가 안 돼"): 다른 앱을 보는 동안 휴대폰이 앱을 재우면
+// 30초 새로 받기가 멈추고, 그때 받던 중이던 요청이 걸려 있으면 다시 안 받아질 수 있어요. 돌아오는 순간(또는 화면 시간이 크게 건너뛴 걸 알아채면) 걸린 걸 풀고 시세·급등락·지킴이·청산 연결을 바로 새로 해요.
+{const RS={hid:0,last:Date.now(),busy:0};
+const resume=why=>{const now=Date.now();if(now-RS.busy<4000)return;RS.busy=now;
+ if(S.loading&&((RS.hid&&now-RS.hid>15000)||why==='gap'))S.loading=false;
+ try{if(S.live&&S.mkt==='coin'&&$('auto')&&$('auto').checked)load(true)}catch(e){}
+ setTimeout(()=>{for(const f of[()=>typeof liqWs==='function'&&liqWs(),()=>typeof spkTick==='function'&&spkTick(),()=>typeof pgRender==='function'&&pgRender(),()=>typeof favTick==='function'&&favTick(),()=>typeof AL!=='undefined'&&AL.on&&alTick(),()=>typeof newsLoad==='function'&&newsLoad(),()=>typeof aimRemote==='function'&&aimRemote()]){try{f()}catch(e){}}},1500)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)RS.hid=Date.now();else resume('vis')});
+window.addEventListener('focus',()=>{if(RS.hid&&Date.now()-RS.hid>3000)resume('focus')});
+window.addEventListener('pageshow',e=>{if(e.persisted)resume('show')});
+window.addEventListener('online',()=>resume('online'));
+setInterval(()=>{const now=Date.now(),gap=now-RS.last;RS.last=now;if(gap>20000&&!document.hidden)resume('gap')},5000);
+window.__rrcResume=resume}
 }
 </script>
 </body>

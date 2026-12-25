@@ -28,7 +28,7 @@ def native(n):
 
 def ko_read(t):
     t = t.replace('KMS', '케이엠에스').replace('×', ' 곱하기 ')
-    t = re.sub(r'\s*=\s*\?', ' 는 얼마예요?', t).replace('=', ' 은 ').replace('→', ' ')
+    t = re.sub(r'\s*=\s*\?', ' 는 얼마예요?', t).replace('=', ' 은 ').replace('→', ' ').replace('+', ' 더하기 ')
     t = re.sub(r'(\d+)\.(\d+)', lambda m: sino(m.group(1)) + ' 점 ' + ' '.join(SINO[int(c)] if c != '0' else '영' for c in m.group(2)), t)
     t = re.sub(r'(\d+)\s*(' + COUNTERS + ')', lambda m: native(m.group(1)) + ' ' + m.group(2), t)
     t = re.sub(r'\d+', lambda m: sino(m.group(0)), t)
@@ -50,6 +50,7 @@ def main():
     for i, (h, t) in enumerate(todo):
         wav = '/tmp/' + h + '.wav'
         text = ko_read(t)
+        text = re.sub(r'[^가-힣0-9A-Za-z ,.!?\'"]', ' ', text).strip()
         if not re.search('[가-힣]', text):
             text = text + '.'
         try:

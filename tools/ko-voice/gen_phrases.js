@@ -23,6 +23,8 @@ setTimeout(()=>{g("D.lang='ko'");const out=new Set();const add=t=>{if(t!=null&&S
  add(K('Look where the short blue hand points.'));add(K('Look where the short blue hand points. And the long red hand?'));
  // 낱말 + 시각 (sayTime pre)
  for(const d of g('DAY'))add(K(W[d[0]][3]));
+ // 코드 안의 한국어 문장 (L·sayL 세 번째 말, 배우기 설명, 글자 등)
+ const src=[...dom.window.document.querySelectorAll('script')].map(x=>x.textContent).join('\n').replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'');for(const m of src.matchAll(/'([^'\\\n<>{}]*[가-힣][^'\\\n<>{}]*)'/g)){const t=m[1];if(t===t.trim()&&!/^[a-z]+:/.test(t)&&!/[;=()]/.test(t)&&!/^[.,:!?]/.test(t)&&(t.length>=3||/^[가-힣]$/.test(t)))add(t);}
  const arr=[...out].filter(t=>/[가-힣0-9]/.test(t));
  const H=s=>{let h=0x811c9dc5;for(const c of new TextEncoder().encode(s)){h^=c;h=Math.imul(h,0x01000193)>>>0;}return ('0000000'+h.toString(16)).slice(-8);};
  const key=t=>t.trim().replace(/\s+/g,' ').replace(/[.,!?:…~]+$/,'').trim();

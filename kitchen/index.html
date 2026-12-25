@@ -130,6 +130,8 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 .dring{border:4px solid #ff3b3b;border-radius:50%;box-sizing:border-box;box-shadow:0 0 0 2px #fff}
 .dhint{border:5px dashed #ffd84a;border-radius:50%;box-sizing:border-box;animation:pulse .6s infinite alternate}
 .dmiss{color:#ff3b3b;font-size:30px;font-weight:900;text-align:center;line-height:32px;text-shadow:0 0 3px #fff}
+.pzp{cursor:grab;touch-action:none;filter:drop-shadow(0 4px 3px #0007)}
+.pzup{filter:drop-shadow(0 12px 8px #0009);transform:scale(1.04)}
 .pstar{position:absolute;top:3px;right:5px;font-size:13px;font-weight:900;color:#ffe27a;background:#0009;border-radius:10px;padding:1px 6px;line-height:1.3}
 .lvb{border-radius:22px;border:4px solid #ffd85a;background:linear-gradient(#ff8a3d,#ff4f6d);display:flex;align-items:center;gap:10px;padding:0 14px;cursor:pointer;color:#fff;font-weight:900}
 .lvb.lock{background:#2a2660;border-color:#6b67b6;color:#c9c3ff}
@@ -1015,8 +1017,9 @@ const PLACES={
  cars:{key:'vehicles',icon:()=>carIconSVG(),col:'#9a3a1a',rounds:4},
  times:{key:'times',icon:()=>timesIconSVG(),col:'#2a6a9a',rounds:4},
  super:{key:'supermarket',icon:()=>superIconSVG(),col:'#b8443a',rounds:3},
- diff:{key:'spotdiff',icon:()=>diffIconSVG(),col:'#2f4fa8',rounds:3,nlv:5,easy:1}};
-const PORDER=['market','hosp','park','kinder','zoo','clock','shapes','cars','times','super','diff'];
+ diff:{key:'spotdiff',icon:()=>diffIconSVG(),col:'#2f4fa8',rounds:3,nlv:5,easy:1},
+ puzzle:{key:'puzzle',icon:()=>puzzleIconSVG(),col:'#8a4fb8',rounds:3,nlv:5,easy:1}};
+const PORDER=['market','hosp','park','kinder','zoo','clock','shapes','cars','times','super','diff','puzzle'];
 const NLV=pk=>(PLACES[pk]&&PLACES[pk].nlv)||3;
 let SES=null;
 /* 學習進度: 答對的題目這一關不再出現；答錯的題目之後會再出現一次複習 */
@@ -2323,6 +2326,65 @@ function diffLearn(lv,done){show('dif');drawRoundDots(dfDots);dfStop();dfPlay.in
   const go=box(dfPlay,110,586,140,48,'','btn pulse');go.style.cssText+=';font-size:22px;background:linear-gradient(#ff8a3d,#ff4f6d);border:3px solid #ffe27a';live(go,()=>L('開始 ▶','Start ▶','시작 ▶'));tap(go,()=>done());
   const sk=box(dfPlay,250,10,100,36,'','btn');sk.style.fontSize='16px';live(sk,()=>L('跳過 ⏭','Skip ⏭','건너뛰기 ⏭'));tap(sk,()=>done());}
 function diffIconSVG(){return SV('0 0 120 90','<rect x="6" y="10" width="48" height="66" rx="6" fill="#bfe8ff" stroke="#fff" stroke-width="3"/><rect x="66" y="10" width="48" height="66" rx="6" fill="#bfe8ff" stroke="#fff" stroke-width="3"/><circle cx="30" cy="50" r="10" fill="#ff4f6d"/><circle cx="90" cy="50" r="10" fill="#4fa3ff"/><circle cx="90" cy="50" r="16" fill="none" stroke="#ffd84a" stroke-width="4"/><circle cx="74" cy="62" r="16" fill="none" stroke="#3a2f86" stroke-width="6"/><path d="M85 74 L100 88" stroke="#3a2f86" stroke-width="7" stroke-linecap="round"/>');}
+
+/* ---------- 拼圖 (조각 퍼즐): 그림 49가지 × 배경 6가지, 조각 3 → 4 → 6 → 9 → 12개 ---------- */
+const PZW=300,PZH=210;
+const PZSUB=[].concat(VEH.map(k=>['v',k,k]),
+ ['bear','bunny','cat','dog','panda','chick','frog','monkey','giraffe','penguin','elephant'].map(k=>['a',k,k]),
+ [['tea','tea'],['chicken','chicken'],['xlb','xlb'],['mangoice','mangoice'],['sausage','sausage'],['tanghulu','tanghulu'],['pancake','pancake']].map(([d,w])=>['d',d,w]),
+ ['apple','banana','carrot','fish','watermelon','egg','milkbox','bread','tofu','rice','juice','cabbage'].map(k=>['g',k,k]),
+ [['house','house'],['tree','tree'],['sun','sun'],['flowerP','flower'],['balloonR','balloon'],['teddy','teddy'],['mushroom','mushroom']].map(([d,w])=>['i',d,w]));
+const PZBG=[['#bfe8ff','#9bd36b'],['#ffe9c4','#e8b47a'],['#d8c8ff','#a88ad8'],['#c8f2ff','#7fc9ff'],['#fff0f6','#ffb6cf'],['#e0ffe8','#7fd38a']];
+function pzSubSVG(s){const [t,k]=s;if(t==='v')return vehSVG(k);if(t==='a')return animalSVG(AN(k),'happy');if(t==='d')return dishSVG(k);if(t==='g')return goodsSVG(k);return DITEM[k][0]();}
+function pzPic(s,bg){const [a,b]=PZBG[bg];const sv=pzSubSVG(s).replace('<svg ','<svg x="24" y="14" width="252" height="186" preserveAspectRatio="xMidYMid meet" ');
+  return '<rect width="300" height="210" fill="'+a+'"/><rect y="150" width="300" height="60" fill="'+b+'"/><circle cx="262" cy="30" r="16" fill="#ffd84a" opacity=".8"/><path d="M20 40 q12 -14 26 0 q14 -10 22 4 h-48z" fill="#fff" opacity=".85"/>'+sv;}
+const PZLV=[[3,1],[2,2],[3,2],[3,3],[4,3]];
+const PZDESC=[['3片 · 簡單','3 pieces · easy','3조각 · 쉬움'],['4片','4 pieces','4조각'],['6片','6 pieces','6조각'],['9片 · 高手','9 pieces · expert','9조각 · 고수'],['12片 · 超高手','12 pieces · super expert','12조각 · 초고수']];
+LVDESC.puzzle=PZDESC;
+/* 퍼즐 조각 모양: 이웃끼리 같은 곡선을 쓰니 딱 맞물림 */
+function pzEdge(x0,y0,x1,y1,bx,by,t){const P=(s,k)=>(x0+(x1-x0)*s+bx*t*k).toFixed(1)+' '+(y0+(y1-y0)*s+by*t*k).toFixed(1);
+  if(!bx&&!by)return 'L'+P(1,0);
+  return 'L'+P(.36,0)+' C'+P(.30,.45)+' '+P(.26,1.05)+' '+P(.5,1.05)+' C'+P(.74,1.05)+' '+P(.70,.45)+' '+P(.64,0)+' L'+P(1,0);}
+function pzCut(cols,rows){const cw=PZW/cols,ch=PZH/rows,t=Math.min(cw,ch)*0.22;
+  const H=[],V=[];for(let r=0;r<=rows;r++){H[r]=[];for(let c=0;c<cols;c++)H[r][c]=(r===0||r===rows)?0:(Math.random()<.5?1:-1);}
+  for(let r=0;r<rows;r++){V[r]=[];for(let c=0;c<=cols;c++)V[r][c]=(c===0||c===cols)?0:(Math.random()<.5?1:-1);}
+  const ps=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=c*cw,y=r*ch;
+    const d='M'+x+' '+y+' '+pzEdge(x,y,x+cw,y,0,H[r][c],t)+' '+pzEdge(x+cw,y,x+cw,y+ch,V[r][c+1],0,t)+' '+pzEdge(x+cw,y+ch,x,y+ch,0,H[r+1][c],t)+' '+pzEdge(x,y+ch,x,y,V[r][c],0,t)+'Z';
+    ps.push({r,c,x,y,cw,ch,t,d});}
+  return ps;}
+const PZ=$('pzl');
+bleed(box(PZ,0,0,360,640,''),'lrtb').style.background='linear-gradient(#5a3a8a,#2a1d55)';
+const pzDots=topBar(PZ,()=>openLevels('puzzle'));
+const pzPlay=box(PZ,0,52,360,588,'');let pz=null;let PZUID=0;
+PLACES.puzzle.pool=()=>PZSUB.map((_,i)=>String(i));
+PLACES.puzzle.start=()=>{openPuzzle();};PLACES.puzzle.next=()=>{openPuzzle();};
+function openPuzzle(){show('pzl');drawRoundDots(pzDots);pzPlay.innerHTML='';setHint(null);const lv=SES.lv;const s=PZSUB[+curQ()];const bg=Math.floor(Math.random()*PZBG.length);const [cols,rows]=PZLV[lv-1];
+  const pic=pzPic(s,bg);const ps=pzCut(cols,rows);const BX=30,BY=44;pz={s,ps,done:0,lv,BX,BY,els:[]};
+  const tip=box(pzPlay,10,2,340,38,'','instr');tip.style.fontSize='18px';live(tip,()=>L('把拼圖拖到對的位置','Drag each piece to its place','조각을 맞는 자리로 끌어요')+'　'+rb('puzzle'));
+  /* 바탕판: 흐린 그림 + 조각 자리 윤곽 */
+  const board=box(pzPlay,BX-8,BY-8,PZW+16,PZH+16,'<svg viewBox="-8 -8 316 226" style="width:100%;height:100%"><rect x="-8" y="-8" width="316" height="226" rx="12" fill="#e8c48a" stroke="#a8743a" stroke-width="4"/><g opacity="'+(lv<=2?0.4:(lv<=4?0.25:0.12))+'">'+pic+'</g>'+ps.map(p=>'<path d="'+p.d+'" fill="none" stroke="#7a4a1a" stroke-width="2" stroke-dasharray="5 4"/>').join('')+'</svg>');
+  board.style.pointerEvents='none';
+  /* 조각 만들기 */
+  const tray={x0:6,y0:BY+PZH+24,x1:354,y1:584};
+  const gc=Math.min(ps.length,4),gr=Math.ceil(ps.length/gc);const slots=shuffle(ps.map((_,i)=>i));
+  ps.forEach((p,i)=>{const id='pzc'+(++PZUID);const w=p.cw+2*p.t,h=p.ch+2*p.t;
+    const svg='<svg viewBox="'+(p.x-p.t)+' '+(p.y-p.t)+' '+w+' '+h+'" style="width:100%;height:100%;overflow:visible"><defs><clipPath id="'+id+'"><path d="'+p.d+'"/></clipPath></defs><g clip-path="url(#'+id+')">'+pic+'</g><path d="'+p.d+'" fill="none" stroke="#fff" stroke-width="2.5"/><path d="'+p.d+'" fill="none" stroke="#0004" stroke-width="1"/></svg>';
+    const tx=BX+p.x-p.t,ty=BY+p.y-p.t;const sl=slots[i],gw=(tray.x1-tray.x0)/gc,gh=(tray.y1-tray.y0)/gr;const sx=Math.max(tray.x0-10,Math.min(tray.x1-w+10,tray.x0+(sl%gc+.5)*gw-w/2+rnd(-8,8))),sy=Math.max(tray.y0,Math.min(tray.y1-h,tray.y0+(Math.floor(sl/gc)+.5)*gh-h/2+rnd(-6,6)));
+    const e=box(pzPlay,sx,sy,w,h,svg,'pzp');e.style.zIndex=10+i;p.tx=tx;p.ty=ty;p.el=e;pz.els.push(e);pzDrag(e,p);});
+  sayL('拼拼看！是什麼呢？','Let\'s build the puzzle! What is it?','퍼즐을 맞춰 봐요! 뭐가 나올까요?');
+  if(lv===1&&SES.round===0){later(1200,()=>{const p=ps[0];if(p.placed)return;const tgt=box(pzPlay,p.tx+p.t,p.ty+p.t,p.cw,p.ch,'');tgt.style.pointerEvents='none';handDrag(p.el,tgt);setTimeout(()=>tgt.remove(),3000);});}}
+function pzDrag(e,p){let ox=0,oy=0,on=false;
+  const loc=ev=>{const r=pzPlay.getBoundingClientRect();return [(ev.clientX-r.left)/S,(ev.clientY-r.top)/S];};
+  e.addEventListener('pointerdown',ev=>{if(p.placed)return;ev.preventDefault();on=true;setHint(null);try{e.setPointerCapture(ev.pointerId);}catch(_){}const [lx,ly]=loc(ev);ox=lx-parseFloat(e.style.left);oy=ly-parseFloat(e.style.top);e.style.zIndex=100;e.classList.add('pzup');sfx.plop();});
+  e.addEventListener('pointermove',ev=>{if(!on)return;const [lx,ly]=loc(ev);e.style.left=Math.max(-40,Math.min(320,lx-ox))+'px';e.style.top=Math.max(-20,Math.min(560,ly-oy))+'px';});
+  const up=()=>{if(!on)return;on=false;e.classList.remove('pzup');const x=parseFloat(e.style.left),y=parseFloat(e.style.top);const tol=pz&&pz.lv>=4?20:30;
+    if(Math.hypot(x-p.tx,y-p.ty)<tol){pzPlace(p);}else{e.style.zIndex=20;if(Math.hypot(x-p.tx,y-p.ty)<90){miss();sfx.no();}}};
+  e.addEventListener('pointerup',up);e.addEventListener('pointercancel',up);}
+function pzPlace(p){p.placed=true;const e=p.el;e.style.left=p.tx+'px';e.style.top=p.ty+'px';e.style.zIndex=5;e.style.cursor='default';sfx.clink();pz.done++;const c=cen(e);burst(c.x,c.y,['✨'],6,50);
+  if(pz.done>=pz.ps.length){const w=pz.s[2];later(400,()=>{sfx.yay();confetti(40);if(WORDS[w]){learn(w);popHTML(rb(w),180,170);sayW(w);}});later(3000,()=>{if(cur==='pzl')roundDone();});}}
+/* 시험용: 조각 하나를 바로 맞추기 */
+function pzAuto(i){const p=pz&&pz.ps[i];if(p&&!p.placed)pzPlace(p);}
+function puzzleIconSVG(){return SV('0 0 120 90','<path d="M14 14 H54 V30 q10 -8 14 4 q-4 12 -14 4 V54 H38 q8 10 -4 14 q-12 -4 -4 -14 H14Z" fill="#ff8a3d" stroke="#fff" stroke-width="3"/><path d="M60 14 H106 V54 H82 q8 10 -4 14 q-12 -4 -4 -14 H60 V38 q10 8 14 -4 q-4 -12 -14 -4Z" fill="#4fa3ff" stroke="#fff" stroke-width="3"/><path d="M14 58 H106 V84 H14Z" fill="#7fe36b" stroke="#fff" stroke-width="3"/>');}
 
 /* ---------- 返回鍵 (Android) ---------- */
 window.kmsBack=function(){if(typeof FBO!=='undefined'&&FBO){fbClose();return true;}if(OV.style.display==='block'){OV.style.display='none';openLevels(SES?SES.pl:'market');return true;}

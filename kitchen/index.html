@@ -100,6 +100,12 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 .rrow{display:flex;justify-content:space-between;margin-top:3px}.rtot{margin-top:6px;font-size:22px;text-align:right}.rtot b{color:#ffe27a;font-size:30px}
 .tray{background:#2a6a5a;border:3px dashed #ffe27a;border-radius:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;padding:2px}.tcoin svg{width:48px;height:48px}
 .coin{cursor:pointer}
+.fblayer{background:rgba(10,8,30,.94);z-index:300}
+.fbcard{background:#1e1a50;border:4px solid #ffd85a;border-radius:22px}
+.fbt{font-size:24px;font-weight:900;color:#ffe27a}.fbs{font-size:19px;font-weight:900;color:#fff6c8;line-height:1.4}.fbs b{color:#ffe27a;font-size:26px}.fbm{font-size:20px!important;color:#7fe3ff!important;word-break:break-all}
+.fbchip{background:#2e2a78;border:3px solid #6b67b6;border-radius:14px;color:#fff6c8;font-weight:900;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.1;cursor:pointer}.fbchip small{font-size:13px;color:#c9c3ff}.fbchip.on{background:#ff7a3d;border-color:#ffe27a;color:#fff}.fbchip.on small{color:#fff}
+.fbta{width:100%;height:100%;box-sizing:border-box;background:#0f0c33;color:#fff;border:3px solid #ffd85a;border-radius:14px;font-size:18px;font-weight:700;padding:10px;resize:none;font-family:inherit}.fbta::placeholder{color:#b8b2ff}
+.fbbtn{background:#2e2a78;border:3px solid #ffd85a;font-size:17px}
 .tipbox{background:#2a1c5c;border:3px solid #ffd85a;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:2px 8px;text-align:center}
 .pdot{border-radius:50%;background:#ffe14d;border:4px solid #ff8a1f;box-shadow:0 0 14px #ffe14d;cursor:pointer}
 .steamc{position:absolute;border-radius:50%;background:#e9eefc;pointer-events:none;z-index:40}
@@ -172,7 +178,7 @@ function applyBleed(b){const e=b.el;const l=b.f.includes('l'),r=b.f.includes('r'
   e.style.left=(b.x-(l?EX:0))+'px';e.style.width=(b.w+(l?EX:0)+(r?EX:0))+'px';e.style.top=(b.y-(t?EY:0))+'px';e.style.height=(b.h+(t?EY:0)+(bo?EY:0))+'px';}
 /* 背景要延伸到螢幕邊邊: f = l r t b */
 function bleed(el,f){const b={el,f,x:parseFloat(el.style.left)||0,y:parseFloat(el.style.top)||0,w:parseFloat(el.style.width)||360,h:parseFloat(el.style.height)||0};BLEED.push(b);applyBleed(b);return el;}
-addEventListener('resize',()=>setTimeout(fit,60));addEventListener('orientationchange',()=>setTimeout(fit,200));
+addEventListener('resize',()=>setTimeout(()=>{const a=document.activeElement;if(a&&/TEXTAREA|INPUT/.test(a.tagName))return;/* 글 쓰는 중에는 키보드 때문에 화면 크기를 바꾸지 않음 */fit();},60));addEventListener('orientationchange',()=>setTimeout(fit,200));
 function box(p,x,y,w,h,html,cls){const e=document.createElement('div');e.className='a'+(cls?' '+cls:'');e.style.left=x+'px';e.style.top=y+'px';if(w!=null)e.style.width=w+'px';if(h!=null)e.style.height=h+'px';if(html!=null)e.innerHTML=html;p.appendChild(e);return e;}
 function cen(el){const r=el.getBoundingClientRect(),s=APP.getBoundingClientRect();return{x:(r.left+r.width/2-s.left)/S,y:(r.top+r.height/2-s.top)/S};}
 function toStage(cx,cy){const s=APP.getBoundingClientRect();return{x:(cx-s.left)/S,y:(cy-s.top)/S};}
@@ -890,7 +896,8 @@ function drawMap(){MP.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
     const c=box(MP,x,y,164,82,'<div class="ic" style="height:36px">'+P.icon()+'</div><div class="wl" style="font-size:17px;height:auto">'+wl(P.key)+'</div><div style="font-size:13px;color:#ffe27a;font-weight:900">⭐ '+st+' / 9</div>','place');
     c.style.background='linear-gradient('+P.col+',#1e1a50)';tap(c,()=>{sayW(P.key);openLevels(pk);});});
   const bk=live(box(MP,10,498,340,52,'','btn'),()=>'📒 '+L('貼紙簿','Sticker Book'));Object.assign(bk.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'22px',color:'#ffe9a0'});tap(bk,()=>openBook());
-  live(box(MP,10,556,340,48,''),()=>'<div style="font-size:17px;font-weight:900;color:#fff6c8;text-align:center;line-height:1.3">'+L('按「中/EN」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN to switch language')+'</div>');}
+  (function(){const fb=box(MP,70,600,220,36,'','btn fbbtn');live(fb,()=>'✉️ '+L('家長：意見回饋','Parents: Feedback'));tap(fb,()=>openFeedback());})();
+  live(box(MP,10,554,340,44,''),()=>'<div style="font-size:16px;font-weight:900;color:#fff6c8;text-align:center;line-height:1.3">'+L('按「中/EN」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN to switch language')+'</div>');}
 
 /* ---------- 關卡選擇 ---------- */
 const LVS=$('levels');let LVPL='market';
@@ -1949,8 +1956,47 @@ SCENES.super=[
  {A:'chick',B:'panda',Bm:'happy',who:'A',prop:'cartSVG',pp:[130,240,110,90],bg:'#8a5a2a',floor:'#c9b8a0',n:['小雞想推推車。','Chick wants to push the cart.'],q:['小雞應該怎麼做？','What should Chick do?'],
   opts:[{ic:E('🚶'),t:['扶著推車慢慢走','Hold the cart and walk slowly'],good:1,res:['慢慢走，好安全！','Walking slowly is safe!']},{ic:E('🧗'),t:['站在推車上衝','Stand on the cart and zoom'],anim:'climb',res:['好危險！會翻倒受傷。','Dangerous! It could tip over.']}],words:['walkslow']}];
 
+/* ---------- 家長意見回饋: 家長確認 → 寫意見 → 用 Email 寄出 (App 裡改成複製) ---------- */
+const APPVER='2026.12.25';
+const FB_MAIL='gimm98812@gmail.com';
+/* 最近的錯誤，回饋時一起附上，方便找問題 */
+const ERRLOG=[];window.addEventListener('error',e=>{try{ERRLOG.push(String(e.message||'')+' @'+String(e.lineno||''));if(ERRLOG.length>5)ERRLOG.shift();}catch(_){}});
+let FBO=null;
+function fbClose(){if(FBO){FBO.remove();FBO=null;}}
+function fbLayer(){fbClose();FBO=box(APP,0,0,360,640,'','fblayer');bleed(FBO,'lrtb');const inner=box(FBO,0,0,360,640,'');inner.style.left=EX+'px';inner.style.top=EY+'px';return inner;}
+/* 1) 家長確認: 小朋友不會不小心打開 */
+function openFeedback(){const L0=fbLayer();const a=6+Math.floor(Math.random()*4),b=5+Math.floor(Math.random()*4),ans=a+b;
+  const card=box(L0,20,120,320,360,'','fbcard');
+  const t=box(card,10,14,300,90,'');live(t,()=>'<div class="fbt">🔒 '+L('家長確認','Parents only')+'</div><div class="fbs">'+L('請回答：','Please answer:')+' <b>'+a+' + '+b+' = ?</b></div>');
+  const opts=shuffle([ans,ans+1,ans-1,ans+2]);opts.forEach((v,i)=>{const o=box(card,14+(i%2)*150,118+Math.floor(i/2)*92,142,80,'<span>'+v+'</span>','mopt');tap(o,()=>{if(v===ans)fbForm();else{sfx.no();fbClose();}});});
+  const x=box(card,268,8,44,42,'✕','round');tap(x,fbClose);}
+/* 2) 意見表 */
+function fbForm(){const L0=fbLayer();let cat=0;const cats=[['不方便','Inconvenient','불편 사항'],['有錯誤','Something broke','오류'],['建議','Idea','제안']];
+  const card=box(L0,10,40,340,560,'','fbcard');
+  const t=box(card,10,10,280,40,'');live(t,()=>'<div class="fbt">✉️ '+L('意見回饋','Send feedback')+'</div>');
+  const x=box(card,286,8,44,42,'✕','round');tap(x,fbClose);
+  const chips=cats.map((c,i)=>{const e=box(card,10+i*108,56,102,58,'','fbchip');live(e,()=>L(c[0],c[1])+'<br><small>'+c[2]+'</small>');tap(e,()=>{cat=i;chips.forEach((z,j)=>z.classList.toggle('on',j===i));});return e;});chips[0].classList.add('on');
+  const ta=document.createElement('textarea');ta.className='fbta';ta.maxLength=1000;ta.placeholder=L('請寫下遇到的問題或想法…（韓文、中文、英文都可以）','Write what happened or your idea… (Korean, Chinese or English is fine)');
+  const tw=box(card,10,122,320,192,'');tw.appendChild(ta);
+  const info=box(card,10,320,320,56,'');live(info,()=>'<div class="fbs" style="font-size:14px">'+L('會一起附上：版本、手機型號、畫面大小、最近的錯誤（不含個人資料）','Also attached: version, phone model, screen size, recent errors (no personal info)')+'</div>');
+  const mailTo=()=>{const sub='[KMS 快樂小鎮] '+cats[cat][2]+' / '+cats[cat][0];const body=(ta.value.trim()||'(내용 없음)')+'\n\n---\n'+fbInfo();return 'mailto:'+FB_MAIL+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body);};
+  const fullText=()=>'To: '+FB_MAIL+'\n[KMS 快樂小鎮] '+cats[cat][2]+'\n\n'+(ta.value.trim()||'')+'\n\n---\n'+fbInfo();
+  const inApp=!!window.KMSTTS;   /* 安卓 App 裡不能直接打開 Email，所以先複製 */
+  const send=box(card,10,384,320,70,'','btn pulse');Object.assign(send.style,{background:'linear-gradient(#7fe36b,#3f9a37)',border:'4px solid #ffe27a',fontSize:'24px'});
+  live(send,()=>inApp?'📋 '+L('複製內容','Copy message'):'📧 '+L('用 Email 寄出','Send by email'));
+  const msg=box(card,10,462,320,88,'');
+  const done=(copied)=>live(msg,()=>'<div class="fbs" style="font-size:15px">'+(inApp?(copied?'✅ '+L('已複製！請打開 Gmail，貼上後寄到：','Copied! Open Gmail, paste it and send to:'):L('請把內容寄到：','Please send it to:')):(copied?L('Email 沒有打開的話，內容已複製，請貼上寄到：','If no email app opened, the message is copied. Paste and send to:'):L('Email 沒有打開的話，請寄到：','If no email app opened, please send to:')))+'<br><b class="fbm">'+FB_MAIL+'</b></div>');
+  tap(send,()=>{if(!ta.value.trim()){bounce(ta.parentElement,'shake');ta.focus();return;}
+    if(inApp){done(fbCopy(fullText()));}else{try{location.href=mailTo();}catch(e){}later(1200,()=>done(fbCopy(fullText())));}sfx.ding();});
+  live(msg,()=>'<div class="fbs" style="font-size:15px">'+L('收件地址：','Goes to:')+'<br><b class="fbm">'+FB_MAIL+'</b></div>');}
+function fbInfo(){return 'app: '+APPVER+' | lang: '+D.lang+' | screen: '+innerWidth+'x'+innerHeight+' | app-type: '+(window.KMSTTS?'android-app':'web')+'\nua: '+navigator.userAgent+(ERRLOG.length?'\nerrors: '+ERRLOG.join(' ; '):'');}
+function fbCopy(text){try{const t=document.createElement('textarea');t.value=text;t.style.cssText='position:fixed;left:-999px;top:0;opacity:0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();if(ok)return true;}catch(e){}
+  try{if(navigator.clipboard){navigator.clipboard.writeText(text);return true;}}catch(e){}return false;}
+/* 標題畫面和地圖上的按鈕 */
+(function(){const b=box(TT,90,586,180,42,'','btn fbbtn');live(b,()=>'✉️ '+L('家長：意見回饋','Parents: Feedback'));tap(b,openFeedback);})();
+
 /* ---------- 返回鍵 (Android) ---------- */
-window.kmsBack=function(){if(OV.style.display==='block'){OV.style.display='none';openLevels(SES?SES.pl:'market');return true;}
+window.kmsBack=function(){if(typeof FBO!=='undefined'&&FBO){fbClose();return true;}if(OV.style.display==='block'){OV.style.display='none';openLevels(SES?SES.pl:'market');return true;}
   if(cur==='kitchen'){goStall();return true;}if(['stall','hosp','park','zoo','clk','scene','shp','car','mul','sup'].includes(cur)){openLevels(SES?SES.pl:'market');return true;}
   if(cur==='levels'||cur==='book'){openMap();return true;}if(cur==='map'){goTitle();return true;}return false;};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();else if(AC&&AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}});

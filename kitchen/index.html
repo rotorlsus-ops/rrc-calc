@@ -591,7 +591,10 @@ function koBuild(){const w={},s={};try{for(const k in KOW){if(WORDS[k])w[WORDS[k
   try{for(const k in KOW)if(WORDS[k])KOD.s[WORDS[k][3]]=KOW[k];}catch(e){}return KOD;}
 function KOT(en){if(en==null)return en;en=String(en);const d=KOD||koBuild();if(d.s[en]!=null)return d.s[en];
   for(const [re,f] of KOPAT){const m=en.match(re);if(m){const r=f(...m.slice(1));if(r!=null)return r;}}
-  const parts=en.split(/(?<=[.!?]) (?=[A-Z])/);if(parts.length>1){const tr=parts.map(p=>{const t=KOT(p);return t;});if(tr.every((t,i)=>t!==parts[i]||!/[A-Za-z]/.test(t))){KOMISS.delete(en);parts.forEach(p=>KOMISS.delete(p));return tr.join(' ');}}
+  const parts=en.split(/(?<=[.!?]) (?=[A-Z])/);if(parts.length>1){const tr=[];let i=0,ok=true;
+    while(i<parts.length){let j=parts.length,hit=null;for(;j>i;j--){const seg=parts.slice(i,j).join(' ');if(d.s[seg]!=null){hit=d.s[seg];break;}if(j===i+1){const t=KOT(seg);if(t!==seg||!/[A-Za-z]/.test(t))hit=t;break;}}
+      if(hit==null){ok=false;break;}tr.push(hit);i=Math.max(j,i+1);}
+    if(ok){KOMISS.delete(en);parts.forEach(p=>KOMISS.delete(p));return tr.join(' ');}}
   if(/[A-Za-z]/.test(en))KOMISS.add(en);return en;}
 const KOPAT=[
  [/^Level (\d)$/,n=>n+'단계'],
@@ -732,7 +735,7 @@ function koTime(h,m){return m===0?h+'시':(m===30?h+'시 반':h+'시 '+m+'분');
 /* 한국어 목소리: 미리 만든 음성 파일(ko/*.mp3)을 재생. 폰에 한국어 음성이 없어도, 설치한 앱에서도 나옴 */
 let KOIDX=null,koIdxTry=0;const KOBUF={};let koSrc=[];
 function koKey(t){return String(t).trim().replace(/\s+/g,' ').replace(/[.,!?:…~]+$/,'').trim();}
-function koHash(s){let h=0x811c9dc5;for(const c of new TextEncoder().encode(s)){h^=c;h=Math.imul(h,0x01000193)>>>0;}return ('0000000'+h.toString(16)).slice(-8);}
+function koHash(s){let h=0x811c9dc5;const u=unescape(encodeURIComponent(s));for(let i=0;i<u.length;i++){h^=u.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return ('0000000'+h.toString(16)).slice(-8);}
 function koLoadIdx(){if(KOIDX||koIdxTry>2)return;koIdxTry++;try{fetch('ko/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j)KOIDX=j;}).catch(()=>{});}catch(e){}}
 function koClips(text){if(!KOIDX)return null;const k=koKey(text);const h=koHash(k);if(KOIDX[h])return [h];
   const hs=k.split(/(?<=[.!?:,])\s+/).map(koKey).filter(Boolean).map(koHash);return hs.length&&hs.every(x=>KOIDX[x])?hs:null;}

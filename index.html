@@ -415,6 +415,8 @@ body .trade.jauto.jx>h3::after{content:" ▾ 접기";font-size:.8em;color:#ffd24
 .pronb small{color:#ced4da}
 .botrev{margin-top:10px}.botrev>summary{font-size:15px;font-weight:700;color:#f1f3f5}.botrev .note{color:#ced4da}
 details.more.botrev>summary{display:block;padding:10px 12px;line-height:1.5}
+/* 탭 바꿀 때 위로 튀지 않게 (12-25 다시): 칸 내용이 짧거나 아직 안 채워져도 화면 높이만큼은 자리를 잡아서, 탭 줄을 맨 위에 둘 수 있게 */
+.tabp:not([hidden]){min-height:100vh}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -2223,7 +2225,7 @@ async function anaApp(tf,kc,A,sym,fee,agg){const[H]=ANA_TF[tf]||[16],lo=!!ANA_LO
  jSave({auto:true,trial:true,ai:true,pre:tf,prx:prx?1:undefined,style:styOf(tf),paper:true,star:false,id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),sym,mkt:'coin',tf,unit:sym.replace(/USDT$/,''),dir:d,lev:1,e,s:sv,t:tv,qty:(P&&!P.bad&&P.qty)||1,cap:num('cap')||0,risk:num('riskp')||0,fee:(num('fee')||0)/100,rr:r.m,minrr:num('minrr')||2,liq:null,maxLev:null,margin:0,verdict:{t:'AI 학습',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:{wr:B.wr,ev:B.m,n:B.n,src:'복습·예습 (비슷했던 과거 대입)'},news:newsTag(),why:{entry:`예습 (${TFN[tf]||'30분'}봉${lo?', 현물 롱만':''}): 지금과 가장 비슷했던 과거 ${r.n}번의 실제 움직임을 대입해 보니, 이 자리에서 목표 먼저 ${Math.round(r.pw*100)}% · 손절 먼저 ${Math.round(r.ps*100)}% · 평균 ${sg(r.ev)}R${prx?` (진입 기준 ${sg(anaThr(tf))}R을 못 넘었지만 연습으로 들어가요. 연습 결과가 좋으면 기준이 스스로 내려가요)`:r.weak?' (약한 자리라 데이터 쌓기용)':''}. 복습(과거 다시 돌리기) ${B.n}번 평균 ${sg(B.m)}R${B.ok?'로 통과했어요.':', 아직 검증 전이라 모의로만 들어가요.'}`,stop:`${fmt(sv)} (ATR ${r.s}배)`,tp:`${fmt(tv)} (손절의 ${r.m}배)`},flags:[],status:'open',memo:'',filled:true,fillT:Date.now(),autoKey:key});renderJ()}
 function anaLive(tf){const A=J.list.filter(x=>x.pre&&!x.prx&&!x.fk&&(!tf||x.tf===tf)&&!x.past&&x.status==='closed'&&isFinite(x.R)),n=A.length,m=n?A.reduce((q,x)=>q+x.R,0)/n:0,p=vPval(A.map(x=>x.R));return{n,m,p,wr:n?A.filter(x=>x.R>0).length/n:0,ok:n>=30&&m>0&&p<=0.2}}
 // Termux가 보낸 상태(6시간마다): 버전·자가 점검·바뀐 점·급등락 타이밍·예습 진입 기준
-const RRC_BUILD='1798202816858';
+const RRC_BUILD='1798203660028';
 function termuxSt(){const o=store.get('termuxSt',null);return o&&o.v===3?o:null}
 function anaThr(tf){const o=termuxSt(),v=o&&o.thr&&o.thr[tf];return isFinite(v)?Math.max(-0.15,Math.min(0.3,+v)):0}
 function anaLiveT(tf){const o=termuxSt();if(!o||!o.live)return{n:0,m:0,ok:false};let best={n:0,m:0,ok:false};for(const d of['L','S']){const q=o.live[`R${tf}|${d}`];if(q&&q.n>best.n)best={n:q.n,m:q.m,p:q.p,wr:q.wr,ok:q.n>=30&&q.m>0&&q.p<=0.2,d}}return best}
@@ -3163,7 +3165,7 @@ $('qGo').addEventListener('click',async()=>{S.quickOn=true;const g=$('qGo');g.te
 const TABS=['v','w','g','a','m','c','i','l','j','x','p','r'];
 // 탭을 바꿔도 화면이 맨 위로 튀지 않게 (사용자 12-24): 탭마다 보던 자리를 기억해 돌아오면 그 자리로, 처음 여는 탭은 탭 줄 바로 아래부터 보여요.
 const TSCR={cur:null,y:{}};
-function tabSettle(t){const y=TSCR.y[t];const go=()=>{try{if(y!=null)window.scrollTo(0,y);else{const n=$('tabs');if(n&&n.getBoundingClientRect&&n.getBoundingClientRect().top<0)n.scrollIntoView({block:'start'})}}catch(e){}};go();try{requestAnimationFrame(()=>requestAnimationFrame(go))}catch(e){}}
+function tabSettle(t){const y=TSCR.y[t];const go=()=>{try{if(y!=null)window.scrollTo(0,y);else{const n=$('tabs');if(n&&n.getBoundingClientRect&&n.getBoundingClientRect().top<0)n.scrollIntoView({block:'start'})}}catch(e){}};go();try{requestAnimationFrame(()=>requestAnimationFrame(go))}catch(e){}/* 12-25: 내용이 늦게 채워지는 칸(차트분석·AI 학습 등)도 자리를 지키게 조금 뒤에 한 번 더 */setTimeout(go,250);setTimeout(go,700)}
 function showTab(t){if(!TABS.includes(t))t='v';try{const c=TSCR.cur||store.get('tab','v');if(c&&c!==t)TSCR.y[c]=window.scrollY||document.documentElement.scrollTop||0}catch(e){}const _same=TSCR.cur===t;TSCR.cur=t;for(const p of document.querySelectorAll('.tabp'))p.hidden=p.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));if(document.body.classList.contains('clean')&&['a','m','c','w','l','p','r'].includes(t)){const xb=$('tabs').querySelector('button[data-tab="x"]');if(xb)xb.setAttribute('aria-pressed','true')}store.set('tab',t);if(t==='w')try{sbRender()}catch(e){}if(t==='p')try{prRender()}catch(e){}if(t==='r')try{fkRender()}catch(e){}if(t==='g')drawChart();if(t==='m'){try{styleShow()}catch(e){}msigLoad(false)}if(t==='a')caLoad(false);if(!_same&&!showTab.noSettle)tabSettle(t)}
 function goTo(t,id,blk){showTab.noSettle=1;try{showTab(t)}finally{showTab.noSettle=0}const e=$(id);if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:blk||'start'})}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab)});

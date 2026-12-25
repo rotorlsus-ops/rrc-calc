@@ -494,17 +494,18 @@ function bestV(vs,want){let b=null,bs=-1;for(const v of vs){const s=scoreV(v,wan
 function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices()||[];if(!vs.length)return;vZh=bestV(vs,'zh');vEn=bestV(vs,'en');vKo=bestV(vs,'ko');}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
 function bridgeOk(lg){try{const b=window.KMSTTS;if(!b)return false;if(lg==='ko')return !!(b.okTag&&b.okTag('ko-KR'));/* 지금 설치된 앱(v1.2)은 한국어 목소리 연결이 없음 */if(b.okLang)return !!b.okLang(lg);return lg==='zh'&&!!b.ok();}catch(e){return false;}}
-function canSpeak(){const lg=D.lang;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:(lg==='ko'?vKo:vZh));}
+function canSpeak(){const lg=D.lang;if(lg==='ko'&&KOIDX&&AC)return true;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:(lg==='ko'?vKo:vZh));}
 /* 말하기: 아이가 알아듣게 천천히, 앞 말이 끝난 뒤 다음 말 (중간에 끊지 않음). 밀린 말은 마지막 하나만 기다린다 */
 const SPRATE={zh:.78,en:.85,ko:.9};let spUntil=0,spQ=null,spT=null,spCur='',spGen=0;
 function spEst(text,lg){const n=[...String(text)].length;if(lg==='ko')return 500+n*200/SPRATE.ko;return lg==='en'?500+n*95/SPRATE.en:500+n*330/SPRATE.zh;}
-function stopSpeak(){spQ=null;spUntil=0;spCur='';spGen++;clearTimeout(spT);try{if(window.KMSTTS)window.KMSTTS.stop();}catch(e){}try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
+function stopSpeak(){spQ=null;spUntil=0;spCur='';spGen++;clearTimeout(spT);try{koStop();}catch(e){}try{if(window.KMSTTS)window.KMSTTS.stop();}catch(e){}try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
 function say(text){if(!D.sound||!text)return;const lg=D.lang;text=String(text);const now=Date.now();
   if(now<spUntil){if(text===spCur||(spQ&&spQ.text===text))return;spQ={text,lg};clearTimeout(spT);spT=setTimeout(runSpQ,spUntil-now+120);return;}
   speakNow(text,lg);}
 function runSpQ(){if(!spQ)return;const j=spQ;spQ=null;if(!D.sound)return;speakNow(j.text,j.lg);}
 function spDone(g){if(g!==spGen)return;spUntil=0;spCur='';if(spQ){clearTimeout(spT);spT=setTimeout(runSpQ,150);}}
 function speakNow(text,lg){const est=spEst(text,lg);spCur=text;spUntil=Date.now()+est;const g=++spGen;duckMusic(est+300);
+  if(lg==='ko'&&AC){const hs=koClips(text);if(hs){try{if(AC.state!=='running')AC.resume();}catch(e){}koSpeak(hs,g);return;}}
   try{if(bridgeOk(lg)){const b=window.KMSTTS;if(lg==='ko'&&b.speakTag)b.speakTag(text,'ko-KR');else if(b.speakLang)b.speakLang(text,lg);else b.speak(text);return;}}catch(e){}
   if(!('speechSynthesis' in window)){spUntil=0;return;}if(!vZh||!vEn||!vKo)pickVoice();const v=lg==='en'?vEn:(lg==='ko'?vKo:vZh);
   try{const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
@@ -727,6 +728,19 @@ const KOSTR={
  'Put the block in its hole':'블록을 맞는 구멍에 넣어요','Drive it into the garage':'차고에 넣어요','What time is it?':'지금 몇 시예요?'};
 /* 시계: 한국어로 읽는 시각 (3시 반, 3시 15분) */
 function koTime(h,m){return m===0?h+'시':(m===30?h+'시 반':h+'시 '+m+'분');}
+
+/* 한국어 목소리: 미리 만든 음성 파일(ko/*.mp3)을 재생. 폰에 한국어 음성이 없어도, 설치한 앱에서도 나옴 */
+let KOIDX=null,koIdxTry=0;const KOBUF={};let koSrc=[];
+function koKey(t){return String(t).trim().replace(/\s+/g,' ').replace(/[.,!?:…~]+$/,'').trim();}
+function koHash(s){let h=0x811c9dc5;for(const c of new TextEncoder().encode(s)){h^=c;h=Math.imul(h,0x01000193)>>>0;}return ('0000000'+h.toString(16)).slice(-8);}
+function koLoadIdx(){if(KOIDX||koIdxTry>2)return;koIdxTry++;try{fetch('ko/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j)KOIDX=j;}).catch(()=>{});}catch(e){}}
+function koClips(text){if(!KOIDX)return null;const k=koKey(text);const h=koHash(k);if(KOIDX[h])return [h];
+  const hs=k.split(/(?<=[.!?:,])\s+/).map(koKey).filter(Boolean).map(koHash);return hs.length&&hs.every(x=>KOIDX[x])?hs:null;}
+function koGet(h){if(!KOBUF[h])KOBUF[h]=fetch('ko/'+h+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).catch(e=>{delete KOBUF[h];throw e;});return KOBUF[h];}
+function koStop(){for(const s of koSrc){try{s.stop();}catch(e){}}koSrc=[];}
+function koSpeak(hs,g){Promise.all(hs.map(koGet)).then(bufs=>{if(g!==spGen||!AC)return;let t=AC.currentTime+.04;const t0=t;
+  for(const b of bufs){const s=AC.createBufferSource();s.buffer=b;s.connect(master);s.start(t);koSrc.push(s);t+=b.duration+.14;}
+  const ms=(t-t0)*1000;spUntil=Date.now()+ms;duckMusic(ms+200);setTimeout(()=>spDone(g),ms);}).catch(()=>spDone(g));}
 
 /* ---------- 圖案 (SVG，全部自己畫) ---------- */
 function lerpC(a,b,t){const pa=a.match(/\w\w/g).map(h=>parseInt(h,16)),pb=b.match(/\w\w/g).map(h=>parseInt(h,16));return '#'+pa.map((v,i)=>Math.round(v+(pb[i]-v)*Math.max(0,Math.min(1,t))).toString(16).padStart(2,'0')).join('');}
@@ -995,7 +1009,7 @@ const DARK=new Set(['kitchen','hosp','park','zoo','scene','clk','shp','car','mul
 function show(id){GEN++;for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id===id);cur=id;setHint(null);stopSpeak();$('bg').style.visibility=DARK.has(id)?'hidden':'visible';OV.style.display='none';}
 const TOG=[];
 function togBtn(p,x,y,kind){const e=box(p,x,y,kind==='ruby'?78:46,42,'','round');if(kind==='ruby')e.style.borderRadius='21px';if(kind==='lang')e.style.fontSize='17px';
-  tap(e,()=>{if(kind==='sound')setSound(!D.sound);else if(kind==='music'){setMusic(!D.music);}else if(kind==='lang'){D.lang=D.lang==='zh'?'en':(D.lang==='en'?'ko':'zh');save();refreshAll();if(cur==='book')drawBook();sayL('中文','English','한국어');}else if(kind==='ruby'){D.ruby=D.ruby==='zy'?'py':(D.ruby==='py'?'none':'zy');save();refreshAll();}});
+  tap(e,()=>{if(kind==='sound')setSound(!D.sound);else if(kind==='music'){setMusic(!D.music);}else if(kind==='lang'){D.lang=D.lang==='zh'?'en':(D.lang==='en'?'ko':'zh');save();if(D.lang==='ko')koLoadIdx();refreshAll();if(cur==='book')drawBook();sayL('中文','English','한국어');}else if(kind==='ruby'){D.ruby=D.ruby==='zy'?'py':(D.ruby==='py'?'none':'zy');save();refreshAll();}});
   TOG.push([kind,e]);refreshToggles();return e;}
 function refreshToggles(){for(const [k,e] of TOG){if(k==='sound'){e.textContent=D.sound?'🔊':'🔇';e.classList.toggle('off',!D.sound);}
   else if(k==='music'){e.textContent='♪';e.classList.toggle('off',!D.music||!D.sound);}
@@ -2032,7 +2046,7 @@ function qtyParts(k,n){return numParts(n,true).concat([GOODS[k][0]]);}
 function goodsRb(k,n){const p=n?qtyParts(k,n):[];const w=WORDS[k];if(D.lang==='ko')return '<span class="w en ko">'+KOW[k]+(n?' '+n+KOCNT[k]:'')+'</span>';if(D.lang==='en')return '<span class="w en">'+(n?n+' ':'')+(n>1?GOODS[k][1]:w[3])+'</span>';
   return rbRaw(p.map(x=>x[0]).join('')+w[0],p.map(x=>x[1]).concat([w[1]]).join(' '),p.map(x=>x[2]).concat([w[2]]).join(' '),'');}
 function goodsSay(k,n){if(D.lang==='ko')return KOW[k]+(n?' '+(KONAT[n]||n)+' '+KOCNT[k]:'');return D.lang==='en'?n+' '+(n>1?GOODS[k][1]:WORDS[k][3]):qtyParts(k,n).map(x=>x[0]).join('')+WORDS[k][0];}
-function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));if(D.lang==='ko')return '엄마 말: '+it.join(', ')+' 사 주세요.';return D.lang==='en'?'Mom says: please buy '+it.join(' and ')+'.':'媽媽說：請買'+it.join('和')+'。';}
+function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));if(D.lang==='ko')return '엄마 심부름: '+it.join(', ')+'. 이렇게 사 주세요.';return D.lang==='en'?'Mom says: please buy '+it.join(' and ')+'.':'媽媽說：請買'+it.join('和')+'。';}
 
 const SU=$('sup');
 bleed(box(SU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#ffe9c4,#ffd89a)';
@@ -2121,7 +2135,7 @@ function superLearn(lv,done){show('sup');drawRoundDots(suDots);suPlay.innerHTML=
     if(s.tryGet){const [k,n]=s.tryGet[0];nx.style.display='none';const ks=shuffle([k,'apple','milkbox'].filter((x,i,a)=>a.indexOf(x)===i)).slice(0,3);const els={};ks.forEach((kk,i)=>{els[kk]=gbox(10+i*118,10,kk);});
       const ct=box(H,100,200,170,138,cartSVG());const cnt=box(H,10,150,150,44,'','tipbox');let got=0;const upd=()=>live(cnt,()=>'<span style="font-size:24px;font-weight:900;color:#ffe27a">'+got+' / '+n+'</span>');upd();
       for(const kk in els)drag(els[kk],{word:kk,targets:[ct],onDrop:()=>{if(busy)return false;if(kk!==k){sfx.no();bounce(els[kk],'shake');sayL('不是這個喔，要'+WORDS[k][0],'Not that one. We need '+GOODS[k][1]);return false;}
-        got++;upd();sfx.plop();bounce(ct);say(D.lang==='ko'?(KONAT[got]||String(got)):D.lang==='en'?String(got):numParts(got,true).map(x=>x[0]).join(''));if(got>=n)L8(700,finish);return false;}});
+        got++;upd();sfx.plop();bounce(ct);say(D.lang==='ko'?String(got):D.lang==='en'?String(got):numParts(got,true).map(x=>x[0]).join(''));if(got>=n)L8(700,finish);return false;}});
       sayL(s.say[0],s.say[1]);setHint(()=>handDrag(els[k],ct));return;}
     if(s.tryPay){const total=s.tryPay;nx.style.display='none';const tr=box(H,10,10,340,90,'','tray');const sm=box(H,10,108,340,44,'','tipbox');let paid=0;const upd=()=>live(sm,()=>'<span style="font-size:22px;font-weight:900;color:#fff6c8">'+L('付了','Paid')+' '+paid+' / '+total+' '+L('元','dollars')+'</span>');upd();
       [1,5,10].forEach((v,i)=>{const c=box(H,30+i*104,170,96,96,coinSVG(v),'coin');tap(c,()=>{if(busy)return;paid+=v;const e=document.createElement('span');e.className='tcoin';e.innerHTML=coinSVG(v);tr.appendChild(e);sfx.coin();upd();
@@ -2391,7 +2405,7 @@ window.kmsBack=function(){if(typeof FBO!=='undefined'&&FBO){fbClose();return tru
   if(cur==='kitchen'){goStall();return true;}if(['stall','hosp','park','zoo','clk','scene','shp','car','mul','sup','dif','pzl'].includes(cur)){openLevels(SES?SES.pl:'market');return true;}
   if(cur==='levels'||cur==='book'){openMap();return true;}if(cur==='map'){goTitle();return true;}return false;};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();else if(AC&&AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}});
-fit();show('title');refreshAll();
+fit();show('title');refreshAll();if(D.lang==='ko')koLoadIdx();
 try{const mo=new MutationObserver(fitSoon);mo.observe(APP,{childList:true,subtree:true,characterData:true});mo.observe(OV,{childList:true,subtree:true});}catch(e){}
 addEventListener('resize',()=>setTimeout(fitSoon,120));
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}

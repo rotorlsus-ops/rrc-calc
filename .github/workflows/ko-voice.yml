@@ -1,0 +1,51 @@
+name: ko-voice
+# KMS 快樂小鎮: 한국어 대사 음성 파일(kitchen/ko/*.mp3) 만들기. 무료 MeloTTS(MIT) 사용, 없는 파일만 새로 만든다.
+on:
+  push:
+    branches: [main]
+    paths: ["kitchen/ko/phrases.json", "tools/ko-voice/**", ".github/workflows/ko-voice.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: { group: ko-voice, cancel-in-progress: false }
+jobs:
+  make:
+    runs-on: ubuntu-22.04
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - name: Install MeloTTS
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q torch==2.1.2 torchaudio==2.1.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q git+https://github.com/myshell-ai/MeloTTS.git
+          python -m unidic download
+      - name: Make voice files
+        run: python tools/ko-voice/synth.py kitchen/ko/phrases.json kitchen/ko ${{ matrix.part }} 6
+      - uses: actions/upload-artifact@v4
+        with: { name: "ko-${{ matrix.part }}", path: "kitchen/ko/*.mp3", if-no-files-found: ignore }
+  commit:
+    needs: make
+    if: always()
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/ko, pattern: "ko-*", merge-multiple: true }
+      - name: Add files and index
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p kitchen/ko && cp -n /tmp/ko/*.mp3 kitchen/ko/ 2>/dev/null || true
+          python tools/ko-voice/index.py kitchen/ko
+          git config user.name "rotorlsus-ops"
+          git config user.email "rotorlsus-ops@users.noreply.github.com"
+          git add kitchen/ko
+          git diff --cached --quiet && exit 0
+          git commit -q -m "KMS 快樂小鎮: Korean voice files"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep $((i*5)); done
+      - name: Rebuild site
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

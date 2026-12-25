@@ -8,6 +8,7 @@ setTimeout(()=>{g("D.lang='ko'");const out=new Set();const add=t=>{if(t!=null&&S
  add('동전으로 내요');add('고마워요');add('이렇게 사 주세요');add('엄마 심부름');add('그거 말고요');
  const foods=['tea','chicken','xlb','mangoice','sausage','tanghulu','pancake','milk','green','mango','berry','tomato','pepper','chili','banana','bamboo','carrot','leaf','fish','watermelon'];
  for(const a of foods){add(K('I want '+en(a)));add(K('The customer wants '+en(a)));add(K('Done! '+en(a)));add(K('Pour in the '+en(a)));}
+ for(let lv=1;lv<=3;lv++)for(const id of g('PLACES.market.pool('+lv+')')){const [a,b]=id.split(':');add(K('I want '+en(a)+(b?' with '+en(b):'')));add(K('The customer wants '+en(a)));}
  for(const [a,bs] of [['tea',['milk','green','mango']],['chicken',['pepper','chili']],['tanghulu',['berry','tomato']],['mangoice',['mango']],['pancake',['egg']],['sausage',['garlic']]])for(const b of bs)add(K('I want '+en(a)+' with '+en(b)));
  for(const z of g('ZOOANI'))add(K('The '+en(z.k)+' wants '+en(z.food)));
  for(const x of ['swing','slide','seesaw','sandbox'])add(K('I want to play on the '+en(x)));

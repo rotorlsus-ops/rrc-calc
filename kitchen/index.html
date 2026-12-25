@@ -1679,8 +1679,8 @@ function minuteRing(){let o='<svg viewBox="0 0 300 300">';for(let i=0;i<12;i++){
 function minNum(m){return m===0?12:m/5;}
 function clockExplain(h,m){const t=timeWord(h,m);
   if(m===0)return [`短針指到${h}，長針指到12，是${t.zh}。`,`The short hand points to ${h}. The long hand is on 12. It's ${t.enSay}.`,`짧은바늘은 ${h}, 긴바늘은 12에 있어요. ${t.ko}예요.`];
-  if(m===30)return [`短針在${h}和${h%12+1}中間，長針指到6，是${t.zh}。`,`The short hand is between ${h} and ${h%12+1}. The long hand is on 6. It's ${t.enSay}.`,`짧은바늘은 ${h}와 ${h%12+1} 사이, 긴바늘은 6에 있어요. ${t.ko}이에요.`];
-  return [`短針在${h}後面，長針指到${minNum(m)}，就是${m}分，是${t.zh}。`,`The short hand is just past ${h}. The long hand is on ${minNum(m)}, that's ${m} minutes. It's ${t.enSay}.`,`짧은바늘은 ${h}를 조금 지났고, 긴바늘은 ${minNum(m)}에 있어요. ${m}분이에요. ${t.ko}이에요.`];}
+  if(m===30)return [`短針在${h}和${h%12+1}中間，長針指到6，是${t.zh}。`,`The short hand is between ${h} and ${h%12+1}. The long hand is on 6. It's ${t.enSay}.`,'짧은바늘은 '+jo(String(h),'과','와')+' '+(h%12+1)+' 사이, 긴바늘은 6에 있어요. '+t.ko+'이에요.'];
+  return [`短針在${h}後面，長針指到${minNum(m)}，就是${m}分，是${t.zh}。`,`The short hand is just past ${h}. The long hand is on ${minNum(m)}, that's ${m} minutes. It's ${t.enSay}.`,'짧은바늘은 '+jo(String(h),'을','를')+' 조금 지났고, 긴바늘은 '+minNum(m)+'에 있어요. '+m+'분이에요. '+t.ko+'이에요.'];}
 function mkDial(lv){const face=box(cPlay,CFX,CFY,240,240,clockFaceSVG());const hh=box(cPlay,CFX,CFY,240,240,handSVG('h')),mh=box(cPlay,CFX,CFY,240,240,handSVG('m'));hh.style.pointerEvents=mh.style.pointerEvents='none';hh.style.zIndex=mh.style.zIndex=3;
   const pin=box(cPlay,172,198,16,16,'');pin.style.cssText+=';background:#3a2418;border-radius:50%;z-index:4';if(lv===3)minuteRing();
   const set=(H,M,anim)=>{for(const e of [hh,mh])e.style.transition=anim?'transform 1s ease-in-out':'';hh.style.transform='rotate('+((H%12)*30+M*.5)+'deg)';mh.style.transform='rotate('+(M*6)+'deg)';};

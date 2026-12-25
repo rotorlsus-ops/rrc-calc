@@ -2193,8 +2193,8 @@ function aiSrcStat(){const o={};for(const k in AI_SRC)o[k]={n:0,m:0,last10:0,pau
 let AISS={at:0,v:null};function aiSrcOk(k){if(Date.now()-AISS.at>60000||!AISS.v){AISS={at:Date.now(),v:aiSrcStat()}}return true}function aiSrcPaused(k){if(Date.now()-AISS.at>60000||!AISS.v){AISS={at:Date.now(),v:aiSrcStat()}}const q=AISS.v[k];return!!(q&&q.pause)}
 
 // 봇 성적표: AI 학습 모의 매매를 자동매매봇처럼 모두 따랐다면 어땠는지 (누적 R 그래프·승률·가장 크게 잃은 구간). 주문 없음, 기록만.
-function botCard(){const C=J.list.filter(x=>x.ai&&!x.past&&!x.sh&&x.status==='closed'&&isFinite(x.R)).sort((a,b)=>(a.exitT||0)-(b.exitT||0));const sg2=v=>(v>=0?'+':'')+v.toFixed(2);
- if(!C.length)return`<div class="bot"><div class="msub">봇 성적표</div><p class="note">AI 학습 모의 매매가 끝나면 여기서 봇처럼 성적을 보여 드려요. 아직 끝난 게 없어요.</p></div>`;
+function botCard(){const CA=J.list.filter(x=>x.ai&&!x.past&&!x.sh&&x.status==='closed'&&isFinite(x.R)).sort((a,b)=>(a.exitT||0)-(b.exitT||0)),isPr=x=>(x.autoKey||'').split('|')[0]==='X',PR=CA.filter(isPr),C=CA.filter(x=>!isPr(x)) /* 연습 자리는 데이터 쌓기용이라 따라 할 성적에서 따로 보여요 (사용자 12-26 "심각하다") */;const sg2=v=>(v>=0?'+':'')+v.toFixed(2);
+ if(!C.length)return`<div class="bot"><div class="msub">봇 성적표</div><p class="note">AI 학습 모의 매매가 끝나면 여기서 봇처럼 성적을 보여 드려요. 아직 끝난 게 없어요.${PR.length?`<br>연습 자리 ${PR.length}번 ${sg2(PR.reduce((q,x)=>q+x.R,0))}R은 데이터 쌓기용이라 성적에서 뺐어요.`:''}</p></div>`;
  let cum=0,pk=0,dd=0,gw=0,gl=0,w=0;const pts=[0];for(const x of C){cum+=x.R;pts.push(cum);pk=Math.max(pk,cum);dd=Math.max(dd,pk-cum);if(x.R>0){w++;gw+=x.R}else gl-=x.R}
  const n=C.length,avg=cum/n,wk=Date.now()-7*864e5,W=C.filter(x=>(x.exitT||0)>=wk),ws=W.reduce((q,x)=>q+x.R,0),pf=gl>0?gw/gl:null,p=vPval(C.map(x=>x.R));
  const mn=Math.min(...pts),mx=Math.max(...pts),rg=mx-mn||1,Wd=300,H=90,px=i=>(i/(pts.length-1||1)*Wd).toFixed(1),py=v=>(H-4-(v-mn)/rg*(H-8)).toFixed(1),path=pts.map((v,i)=>(i?'L':'M')+px(i)+' '+py(v)).join(''),z=py(0);
@@ -2202,7 +2202,7 @@ function botCard(){const C=J.list.filter(x=>x.ai&&!x.past&&!x.sh&&x.status==='cl
  const src=Object.entries(AI_SRC).map(([k,nm])=>{const A=C.filter(x=>(x.autoKey||'').split('|')[0]===k);return A.length?`${nm} ${A.length}번 ${sg2(A.reduce((q,x)=>q+x.R,0))}R`:''}).filter(Boolean).join(' · ');
  return`<div class="bot"><div class="msub">봇 성적표 (AI 모의를 모두 따랐다면)</div><svg viewBox="0 0 ${Wd} ${H}" class="botg" preserveAspectRatio="none"><line x1="0" x2="${Wd}" y1="${z}" y2="${z}" stroke="#5b6573" stroke-dasharray="4 4"/><path d="${path}" fill="none" stroke="${cum>=0?'#2ee6a0':'#ff6b7f'}" stroke-width="2.5"/></svg>
  <div class="botn"><span>합계 <b class="${cum>=0?'mg':'mr'}">${sg2(cum)}R</b></span><span>끝남 <b>${n}번</b></span><span>승률 <b>${Math.round(w/n*100)}%</b></span><span>평균 <b class="${avg>=0?'mg':'mr'}">${sg2(avg)}R</b></span><span>가장 크게 잃은 구간 <b class="mr">${sg2(-dd)}R</b></span><span>이익/손실 비율 <b>${pf==null?'-':pf.toFixed(2)}</b></span><span>이번 주 <b class="${ws>=0?'mg':'mr'}">${W.length}번 ${sg2(ws)}R</b></span></div>
- <p class="note">${vd}${src?'<br>'+src:''}<br>1R은 손절 한 번 크기예요. 비용 뺀 모의 기록이고, 주문은 없어요.</p>${revCard(C)}</div>`}
+ <p class="note">${vd}${src?'<br>'+src:''}<br>${PR.length?`<br>연습 자리 ${PR.length}번 ${sg2(PR.reduce((q,x)=>q+x.R,0))}R은 데이터 쌓기용(따라 하는 자리 아님)이라 위 합계에서 뺐어요.`:''}<br>1R은 손절 한 번 크기예요. 비용 뺀 모의 기록이고, 주문은 없어요.</p>${revCard(CA)}</div>`}
 // 반대로 했다면 (사용자 12-25 "반대로 했다면 수익인거잖아"): 같은 진입가에서 방향만 뒤집고, 손절↔목표도 뒤집어요(원래 목표가 반대의 손절, 원래 손절이 반대의 목표).
 // 가격이 간 길은 같아서 결과가 정확히 뒤집히고, 수수료·슬리피지는 똑같이 한 번 더 내요. 반대 R = −(원래 가격 움직임 + 비용) ÷ 원래 목표 거리.
 function revR(x){const rk=Math.abs(x.e-(x.s0??x.s)),rt=x.t!=null?Math.abs(x.t-x.e):0;if(!(rk>0)||!(rt>0)||!isFinite(x.pR)||!isFinite(x.R))return null;const cR=Math.max(0,x.pR-x.R);return-(x.pR+cR)*rk/rt}
@@ -2232,7 +2232,7 @@ async function anaApp(tf,kc,A,sym,fee,agg){const[H]=ANA_TF[tf]||[16],lo=!!ANA_LO
  jSave({auto:true,trial:true,ai:true,pre:tf,prx:prx?1:undefined,style:styOf(tf),paper:true,star:false,id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),sym,mkt:'coin',tf,unit:sym.replace(/USDT$/,''),dir:d,lev:1,e,s:sv,t:tv,qty:(P&&!P.bad&&P.qty)||1,cap:num('cap')||0,risk:num('riskp')||0,fee:(num('fee')||0)/100,rr:r.m,minrr:num('minrr')||2,liq:null,maxLev:null,margin:0,verdict:{t:'AI 학습',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:{wr:B.wr,ev:B.m,n:B.n,src:'복습·예습 (비슷했던 과거 대입)'},news:newsTag(),why:{entry:`예습 (${TFN[tf]||'30분'}봉${lo?', 현물 롱만':''}): 지금과 가장 비슷했던 과거 ${r.n}번의 실제 움직임을 대입해 보니, 이 자리에서 목표 먼저 ${Math.round(r.pw*100)}% · 손절 먼저 ${Math.round(r.ps*100)}% · 평균 ${sg(r.ev)}R${prx?` (진입 기준 ${sg(anaThr(tf))}R을 못 넘었지만 연습으로 들어가요. 연습 결과가 좋으면 기준이 스스로 내려가요)`:r.weak?' (약한 자리라 데이터 쌓기용)':''}. 복습(과거 다시 돌리기) ${B.n}번 평균 ${sg(B.m)}R${B.ok?'로 통과했어요.':', 아직 검증 전이라 모의로만 들어가요.'}`,stop:`${fmt(sv)} (ATR ${r.s}배)`,tp:`${fmt(tv)} (손절의 ${r.m}배)`},flags:[],status:'open',memo:'',filled:true,fillT:Date.now(),autoKey:key});renderJ()}
 function anaLive(tf){const A=J.list.filter(x=>x.pre&&!x.prx&&!x.fk&&(!tf||x.tf===tf)&&!x.past&&x.status==='closed'&&isFinite(x.R)),n=A.length,m=n?A.reduce((q,x)=>q+x.R,0)/n:0,p=vPval(A.map(x=>x.R));return{n,m,p,wr:n?A.filter(x=>x.R>0).length/n:0,ok:n>=30&&m>0&&p<=0.2}}
 // Termux가 보낸 상태(6시간마다): 버전·자가 점검·바뀐 점·급등락 타이밍·예습 진입 기준
-const RRC_BUILD='1798214545974';
+const RRC_BUILD='1798217185008';
 function termuxSt(){const o=store.get('termuxSt',null);return o&&o.v===3?o:null}
 function anaThr(tf){const o=termuxSt(),v=o&&o.thr&&o.thr[tf];return isFinite(v)?Math.max(-0.15,Math.min(0.3,+v)):0}
 function anaLiveT(tf){const o=termuxSt();if(!o||!o.live)return{n:0,m:0,ok:false};let best={n:0,m:0,ok:false};for(const d of['L','S']){const q=o.live[`R${tf}|${d}`];if(q&&q.n>best.n)best={n:q.n,m:q.m,p:q.p,wr:q.wr,ok:q.n>=30&&q.m>0&&q.p<=0.2,d}}return best}

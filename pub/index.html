@@ -2477,6 +2477,20 @@ function chStats(K,A,pat,cost){const n=K.length,keys=aimPKs().filter(k=>pat[k]),
  out.sort((x,y)=>(y.ok-x.ok)||(y.tm-x.tm));const ok=out.filter(x=>x.ok);
  const act=ok.filter(x=>nowB.includes(x.b)&&pre[x.a][last]-pre[x.a][Math.max(0,last-CH_W)]>0);return{ok:ok.slice(0,8),act,cand:out.length,at:K[last].t}}
 
+// 놓친 자리 학습 (사용자 12-25 "급등·급락에 탈 자리 충분했는데 놓쳐"): 과거에 H봉 안에 thr 넘게 움직인 큰 움직임의 시작점을 다 찾고,
+// 그 직전(0~2봉 전)에 자주 먼저 나온 신호를 골라요(평소보다 2배 넘게 자주). 그 신호가 뜰 때마다 움직임 방향으로 들어갔다면(손절 ATR 1.5배·목표 3R·2H봉 안에 끝)
+// 앞 70%에서도 뒤 30%(안 쓴 기간)에서도 비용 빼고 플러스인 것만 후보로 남겨요. 주문 없음, 모의 채점용.
+function mlLab(K,atr,i,d,cost,H){const n=K.length,a=atr[i];if(i+1>=n||!(a>0))return null;const sl=1.5*a,e=K[i].c,s=e-d*sl,t=e+d*3*sl;for(let j=i+1;j<n&&j<=i+2*H;j++){const c=K[j];if(d===1?c.l<=s:c.h>=s)return(-sl-cost*(e+s))/sl;if(d===1?c.h>=t:c.l<=t)return(3*sl-cost*(e+t))/sl}if(i+2*H>=n)return null;const x=K[i+2*H].c;return(d*(x-e)-cost*(e+x))/sl}
+function missLearn(K,A,pat,cost,H,thr){const n=K.length,atr=A.atr;if(n<600)return null;const st=250,cut=Math.floor(st+(n-st)*0.7);
+ const mv=[];let lastL=-1e9,lastS=-1e9;for(let i=st;i<n-H;i++){const r=K[i+H].c/K[i].c-1;if(r>=thr&&i-lastL>H){mv.push({i,d:1,r});lastL=i}else if(r<=-thr&&i-lastS>H){mv.push({i,d:-1,r});lastS=i}}
+ const keys=aimPKs().filter(k=>pat[k]),edge={};for(const k of keys){const a=pat[k],E=[];for(let i=st;i<n;i++)if(a[i]&&!a[i-1])E.push(i);edge[k]=E}
+ const near=(E,i)=>{let lo=0,hi=E.length-1;while(lo<=hi){const m=(lo+hi)>>1;if(E[m]<i-2)lo=m+1;else if(E[m]>i)hi=m-1;else return true}return false};
+ const out=[];for(const d of[1,-1]){const M=mv.filter(x=>x.d===d&&x.i<cut);if(M.length<10)continue;for(const k of keys){const E=edge[k];if(E.length<20)continue;const hit=M.filter(x=>near(E,x.i)).length;if(hit<6)continue;const base=E.filter(i=>i<cut).length/(cut-st)*3,lift=(hit/M.length)/Math.max(1e-9,base);if(lift<2)continue;
+   const tr=[],te=[];for(const i of E){const R=mlLab(K,atr,i,d,cost,H);if(R==null)continue;(i<cut?tr:te).push(R)}const av=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;if(tr.length<30||te.length<10)continue;const mt=av(tr),me=av(te);if(mt>0.05&&me>0)out.push({k,d,lift:+lift.toFixed(2),hit,tr:{n:tr.length,m:+mt.toFixed(3)},te:{n:te.length,m:+me.toFixed(3),wr:+(te.filter(x=>x>0).length/te.length).toFixed(3)}})}}
+ out.sort((a,b)=>b.te.m-a.te.m);const C=out.slice(0,6);
+ const last30=mv.filter(x=>K[x.i].t>=K[n-1].t-30*864e5),caught=last30.filter(x=>C.some(c=>c.d===x.d&&near(edge[c.k],x.i))).length;
+ return{moves:mv.length,mL:mv.filter(x=>x.d>0).length,mS:mv.filter(x=>x.d<0).length,last30:last30.length,caught,cands:C}}
+
 // 급등·급락 계산 (앱과 Termux가 같이 씀). 5분봉으로 5분·15분·1시간·4시간 움직임, 거래량 배수, 대응책 숫자.
 const SPK_WIN=[[1,'5분',0.6],[3,'15분',0.9],[12,'1시간',1.6],[48,'4시간',3]],SPK_W1=[[1,'1분',0.4],[3,'3분',0.6]],SPK_V1=3;
 const spkF=v=>{const x=Math.abs(v);return(+v).toFixed(x>=1000?0:x>=10?2:4)},spkSg=v=>(v>=0?'+':'')+v.toFixed(1);

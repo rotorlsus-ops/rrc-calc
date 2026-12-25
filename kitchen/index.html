@@ -37,6 +37,7 @@ body{background:#1b1f48;font-family:"PingFang TC","Noto Sans TC","Noto Sans CJK 
 .panel{background:#2e2a78;border:3px solid #ffd85a;border-radius:16px}
 .w{display:inline-block;white-space:nowrap}
 .w.en{white-space:normal}
+.w.ko{word-break:keep-all}
 ruby{ruby-position:over}
 rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 .wl{height:40px;text-align:center;font-size:20px;font-weight:900;color:#fff6c8;text-shadow:0 2px 0 #000a;line-height:1.1;padding-top:2px}
@@ -125,6 +126,7 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 .place{border-radius:20px;border:4px solid #ffd85a;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden;box-shadow:0 6px 0 #0005}
 .place .ic{height:84px;width:100%;margin-top:4px}
 .place .wl{font-size:21px;height:auto}
+.pstar{position:absolute;top:3px;right:5px;font-size:13px;font-weight:900;color:#ffe27a;background:#0009;border-radius:10px;padding:1px 6px;line-height:1.3}
 .lvb{border-radius:22px;border:4px solid #ffd85a;background:linear-gradient(#ff8a3d,#ff4f6d);display:flex;align-items:center;gap:10px;padding:0 14px;cursor:pointer;color:#fff;font-weight:900}
 .lvb.lock{background:#2a2660;border-color:#6b67b6;color:#c9c3ff}
 .opt{background:#2e2a78;border:3px solid #ffd85a;border-radius:18px;display:flex;align-items:center;gap:10px;padding:4px 12px;cursor:pointer;font-weight:900;font-size:21px;color:#fff6c8;text-align:left;line-height:1.25}
@@ -196,10 +198,10 @@ let D={stars:0,served:{},words:{},sound:true,music:true,ruby:'zy',lang:'zh',lv:{
 try{Object.assign(D,JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'))}catch(e){}
 for(const k of ['served','words','lv','best'])if(!D[k]||typeof D[k]!=='object')D[k]={};
 for(const k of ['words','lv','best','mast','rev'])if(Array.isArray(D[k]))D[k]={};
-if(typeof D.stars!=='number'||!isFinite(D.stars))D.stars=0;if(D.lang!=='en')D.lang='zh';if(!['zy','py','none'].includes(D.ruby))D.ruby='zy';
+if(typeof D.stars!=='number'||!isFinite(D.stars))D.stars=0;if(!['en','ko'].includes(D.lang))D.lang='zh';if(!['zy','py','none'].includes(D.ruby))D.ruby='zy';
 for(const k of ['mast','rev'])if(D[k]&&typeof D[k]==='object')for(const j in D[k])if(!Array.isArray(D[k][j]))D[k][j]=[];
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(D))}catch(e){}}
-const L=(zh,en)=>D.lang==='en'?en:zh;
+const L=(zh,en,ko)=>D.lang==='en'?en:(D.lang==='ko'?(ko!=null?ko:KOT(en)):zh);
 
 /* ---------- 字卡: [字, 注音, 拼音, English] ---------- */
 const WORDS={
@@ -372,9 +374,9 @@ const WORDS={
  walkslow:['慢慢走','ㄇㄢˋ ㄇㄢˋ ㄗㄡˇ','màn màn zǒu','Walk slowly']
 };
 const BOOKWORDS=Object.keys(WORDS);
-function rbRaw(zh,zy,py,en){if(D.lang==='en')return '<span class="w en">'+en+'</span>';const ch=[...zh];if(D.ruby==='none')return '<span class="w">'+zh+'</span>';const sy=(D.ruby==='py'?py:zy).split(' ');let i=0;return '<span class="w">'+ch.map(c=>/[，。！？、]/.test(c)?c:'<ruby>'+c+'<rt>'+(sy[i++]||'')+'</rt></ruby>').join('')+'</span>';}
+function rbRaw(zh,zy,py,en){if(D.lang==='en')return '<span class="w en">'+en+'</span>';if(D.lang==='ko')return '<span class="w en ko">'+(en?KOT(en):zh)+'</span>';const ch=[...zh];if(D.ruby==='none')return '<span class="w">'+zh+'</span>';const sy=(D.ruby==='py'?py:zy).split(' ');let i=0;return '<span class="w">'+ch.map(c=>/[，。！？、]/.test(c)?c:'<ruby>'+c+'<rt>'+(sy[i++]||'')+'</rt></ruby>').join('')+'</span>';}
 function rb(key){const w=WORDS[key];if(!w)return key;return rbRaw(w[0],w[1],w[2],w[3]);}
-function wt(key){const w=WORDS[key];return w?(D.lang==='en'?w[3]:w[0]):key;}
+function wt(key){const w=WORDS[key];return w?(D.lang==='en'?w[3]:(D.lang==='ko'?(KOW[key]||w[3]):w[0])):key;}
 function wl(key){return '<span data-w="'+key+'">'+rb(key)+'</span>';}
 /* 抽籤袋: 一輪全部出過一次才會重來，下次打開也接著抽，不會一直出現同一題 */
 function nextFrom(key,items){if(!D.bags)D.bags={};if(!D.bagLast)D.bagLast={};let b=D.bags[key];
@@ -463,26 +465,27 @@ function setSound(v){D.sound=v;save();if(master)master.gain.value=v?1:0;if(!v)st
 function setMusic(v){D.music=v;save();refreshToggles();}
 
 /* ---------- 說話 (手機內建語音：中文 zh-TW / English) ---------- */
-let vZh=null,vEn=null;
+let vZh=null,vEn=null,vKo=null;
 /* 목소리 고르기: 아이폰의 장난감 목소리(Bubbles, Zarvox, Grandpa…)와 광둥어는 빼고, 자연스러운 대만 국어·미국 영어 목소리를 고른다 */
 const ODDV=/albert|bad ?news|bahh|bells|boing|bubbles|cellos|deranged|good ?news|hysterical|jester|junior|organ|pipe ?organ|ralph|superstar|trinoids|whisper|wobble|zarvox|fred|kathy|eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|novelty/i;
 function scoreV(v,want){const n=v.name||'',lg=(v.lang||'').replace('_','-');let s=0;if(ODDV.test(n))return -1;
   if(want==='zh'){if(/^zh-TW|^cmn-.*TW|Hant-TW/i.test(lg))s+=100;else if(/^zh-CN|^cmn|^zh-Hans|^zh$/i.test(lg))s+=60;else if(/^zh-(HK|MO)|yue/i.test(lg))s+=5;else return -1;
     if(/meijia|美佳|國語|国语|taiwan|臺灣|台灣|hsiaochen|hsiaoyu|yating|hanhan|tingting|婷婷|google/i.test(n))s+=20;}
+  else if(want==='ko'){if(/^ko/i.test(lg))s+=100;else return -1;if(/yuna|sora|heami|sunhi|seoyeon|jimin|유나|google/i.test(n))s+=20;}
   else{if(/^en-US/i.test(lg))s+=100;else if(/^en-(GB|AU|CA|IE|NZ)/i.test(lg))s+=70;else if(/^en/i.test(lg))s+=50;else return -1;
     if(/samantha|ava|allison|susan|nicky|google us english|aria|jenny|zira|karen|moira|serena/i.test(n))s+=20;}
   /* 아이용: 밝은 여자 목소리를 먼저, 낮은 남자 목소리는 뒤로 */
-  if(/meijia|美佳|tingting|婷婷|hsiaochen|hsiaoyu|曉臻|曉雨|yating|hanhan|xiaoxiao|huihui|female|女|samantha|ava|allison|susan|nicky|zira|aria|jenny|karen|moira|serena|tessa|victoria|kate/i.test(n))s+=15;
+  if(/yuna|sora|heami|sunhi|seoyeon|jimin|유나|meijia|美佳|tingting|婷婷|hsiaochen|hsiaoyu|曉臻|曉雨|yating|hanhan|xiaoxiao|huihui|female|女|samantha|ava|allison|susan|nicky|zira|aria|jenny|karen|moira|serena|tessa|victoria|kate/i.test(n))s+=15;
   if(/\bmale\b|男|alex|daniel|tom|aaron|arthur|gordon|lee|oliver|rishi|guy|david|mark|james|kangkang|zhiwei|yunjhe|yunxi|li-mu|sinji/i.test(n))s-=15;
   if(/enhanced|premium|高品質|natural|neural/i.test(n))s+=10;if(v.localService)s+=3;if(v.default)s+=2;return s;}
 function bestV(vs,want){let b=null,bs=-1;for(const v of vs){const s=scoreV(v,want);if(s>bs){bs=s;b=v;}}return bs>=0?b:null;}
-function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices()||[];if(!vs.length)return;vZh=bestV(vs,'zh');vEn=bestV(vs,'en');}
+function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices()||[];if(!vs.length)return;vZh=bestV(vs,'zh');vEn=bestV(vs,'en');vKo=bestV(vs,'ko');}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
-function bridgeOk(lg){try{const b=window.KMSTTS;if(!b)return false;if(b.okLang)return !!b.okLang(lg);return lg==='zh'&&!!b.ok();}catch(e){return false;}}
-function canSpeak(){const lg=D.lang;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:vZh);}
+function bridgeOk(lg){try{const b=window.KMSTTS;if(!b)return false;if(lg==='ko')return !!(b.okTag&&b.okTag('ko-KR'));/* 지금 설치된 앱(v1.2)은 한국어 목소리 연결이 없음 */if(b.okLang)return !!b.okLang(lg);return lg==='zh'&&!!b.ok();}catch(e){return false;}}
+function canSpeak(){const lg=D.lang;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:(lg==='ko'?vKo:vZh));}
 /* 말하기: 아이가 알아듣게 천천히, 앞 말이 끝난 뒤 다음 말 (중간에 끊지 않음). 밀린 말은 마지막 하나만 기다린다 */
-const SPRATE={zh:.78,en:.85};let spUntil=0,spQ=null,spT=null,spCur='',spGen=0;
-function spEst(text,lg){const n=[...String(text)].length;return lg==='en'?500+n*95/SPRATE.en:500+n*330/SPRATE.zh;}
+const SPRATE={zh:.78,en:.85,ko:.9};let spUntil=0,spQ=null,spT=null,spCur='',spGen=0;
+function spEst(text,lg){const n=[...String(text)].length;if(lg==='ko')return 500+n*200/SPRATE.ko;return lg==='en'?500+n*95/SPRATE.en:500+n*330/SPRATE.zh;}
 function stopSpeak(){spQ=null;spUntil=0;spCur='';spGen++;clearTimeout(spT);try{if(window.KMSTTS)window.KMSTTS.stop();}catch(e){}try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
 function say(text){if(!D.sound||!text)return;const lg=D.lang;text=String(text);const now=Date.now();
   if(now<spUntil){if(text===spCur||(spQ&&spQ.text===text))return;spQ={text,lg};clearTimeout(spT);spT=setTimeout(runSpQ,spUntil-now+120);return;}
@@ -490,14 +493,14 @@ function say(text){if(!D.sound||!text)return;const lg=D.lang;text=String(text);c
 function runSpQ(){if(!spQ)return;const j=spQ;spQ=null;if(!D.sound)return;speakNow(j.text,j.lg);}
 function spDone(g){if(g!==spGen)return;spUntil=0;spCur='';if(spQ){clearTimeout(spT);spT=setTimeout(runSpQ,150);}}
 function speakNow(text,lg){const est=spEst(text,lg);spCur=text;spUntil=Date.now()+est;const g=++spGen;duckMusic(est+300);
-  try{if(bridgeOk(lg)){const b=window.KMSTTS;if(b.speakLang)b.speakLang(text,lg);else b.speak(text);return;}}catch(e){}
-  if(!('speechSynthesis' in window)){spUntil=0;return;}if(!vZh||!vEn)pickVoice();const v=lg==='en'?vEn:vZh;
+  try{if(bridgeOk(lg)){const b=window.KMSTTS;if(lg==='ko'&&b.speakTag)b.speakTag(text,'ko-KR');else if(b.speakLang)b.speakLang(text,lg);else b.speak(text);return;}}catch(e){}
+  if(!('speechSynthesis' in window)){spUntil=0;return;}if(!vZh||!vEn||!vKo)pickVoice();const v=lg==='en'?vEn:(lg==='ko'?vKo:vZh);
   try{const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
-    if(v){u.voice=v;u.lang=v.lang;}else u.lang=lg==='en'?'en-US':'zh-TW';u.rate=SPRATE[lg]||.8;u.pitch=1.2;
+    if(v){u.voice=v;u.lang=v.lang;}else u.lang=lg==='en'?'en-US':(lg==='ko'?'ko-KR':'zh-TW');u.rate=SPRATE[lg]||.8;u.pitch=1.2;
     u.onend=()=>spDone(g);u.onerror=()=>spDone(g);
     /* 음악 소리를 줄인 다음 살짝 쉬고 말해야 첫소리가 씹히지 않는다 */
     setTimeout(()=>{if(g!==spGen)return;try{speechSynthesis.speak(u);}catch(e){}},busy?140:70);}catch(e){}}
-function sayL(zh,en){say(L(zh,en));}
+function sayL(zh,en,ko){say(L(zh,en,ko));}
 function sayW(key){learn(key);say(wt(key));}
 
 /* ---------- 特效 ---------- */
@@ -546,6 +549,171 @@ function scrub(el,need,onProg,onDone,onPt){let on=false,lx=0,ly=0,p=0,done=false
     const n=performance.now();if(d>2&&n-lastS>110){lastS=n;(el.dataset.snd==='roll'?sfx.roll:sfx.scrub)();}
     if(p>=1){done=true;onDone();}});
   const up=()=>{on=false;if(onPt)onPt(null);};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);}
+
+/* ---------- 한국어 (D.lang==='ko'): 영어 문장을 한국어로 바꿔 보여 주고 말한다 ---------- */
+var KOD=null,KOMISS=new Set();
+const KOW={nightmarket:'야시장',hospital:'병원',park:'놀이터',kinder:'유치원',zoo:'동물원',clock:'시계',tea:'버블티',chicken:'닭튀김',xlb:'샤오롱바오',mangoice:'망고 빙수',sausage:'구운 소시지',tanghulu:'탕후루',pancake:'파전병',
+ milk:'밀크티',green:'녹차',mango:'망고',berry:'딸기',tomato:'토마토',pearl:'타피오카 펄',ice:'얼음',straw:'빨대',cup:'컵',meat:'닭고기',flour:'밀가루',oil:'튀김 냄비',pepper:'후추',chili:'고춧가루',bag:'종이봉투',
+ dough:'만두피',filling:'고기소',steamer:'찜기',lid:'뚜껑',shave:'빙수',condmilk:'연유',icecream:'아이스크림',grill:'석쇠',garlic:'마늘',stick:'꼬치',sugar:'설탕',egg:'달걀',scallion:'파',doughball:'반죽',griddle:'철판',
+ hello:'안녕하세요',welcome:'어서 오세요',want:'주세요',thanks:'고마워요',yummy:'맛있어요',great:'잘했어요',n1:'하나',n2:'둘',n3:'셋',n4:'넷',n5:'다섯',n6:'여섯',
+ doctor:'의사 선생님',fever:'열이 나요',cough:'기침',hurt:'다쳤어요',toothache:'이가 아파요',tummy:'배가 아파요',steth:'청진기',thermo:'체온계',medicine:'약',towel:'수건',cotton:'솜',bandage:'붕대',toothbrush:'칫솔',water:'물',hotbag:'찜질 주머니',better:'다 나았어요',
+ swing:'그네',slide:'미끄럼틀',seesaw:'시소',sandbox:'모래놀이',push:'밀기',up:'위',down:'아래',fun:'재밌어요',treasure:'보물',wantplay:'놀고 싶어요',wanteat:'먹고 싶어요',nothanks:'괜찮아요',
+ monkey:'원숭이',giraffe:'기린',penguin:'펭귄',elephant:'코끼리',banana:'바나나',bamboo:'대나무',carrot:'당근',leaf:'나뭇잎',fish:'물고기',watermelon:'수박',
+ bear:'곰돌이',bunny:'토끼',cat:'고양이',dog:'강아지',panda:'판다',chick:'병아리',frog:'개구리',owl:'선생님',
+ borrow:'나도 같이 놀아도 돼?',turns:'차례대로',sorry:'미안해',itsok:'괜찮아',helpme:'도와주세요',washhands:'손 씻기',lineup:'줄 서기',areyouok:'괜찮아?',tidy:'장난감 정리',gently:'살살 내려놓기',brave:'무섭지 않아요',covermouth:'입 가리기',hellodoc:'선생님, 안녕하세요',trashcan:'쓰레기통',quiet:'작게 말하기',nofeed:'먹이 주지 않기',safe:'조심해요',
+ wakeup:'일어나기',goschool:'유치원 가기',snack:'간식 시간',lunch:'점심시간',nap:'낮잠 시간',hometime:'집에 가기',bath:'목욕 시간',sleep:'잘 시간',whattime:'몇 시',shorthand:'짧은바늘',longhand:'긴바늘',
+ shapes:'도형 상자',circle:'동그라미',triangle:'세모',square:'네모',heart:'하트',star:'별',cross:'십자 모양',hexagon:'육각형',red:'빨간색',yellow:'노란색',blue:'파란색',greenc:'초록색',purple:'보라색',orange:'주황색',putin:'넣기',
+ vehicles:'탈것',garage:'차고',car:'승용차',truck:'대형 트럭',bus:'버스',scooter:'오토바이',taxi:'택시',police:'경찰차',firetruck:'소방차',ambulance:'구급차',bike:'자전거',garbage:'쓰레기차',train:'기차',digger:'포클레인',greenlight:'초록불',seatbelt:'안전벨트',helmet:'헬멧',
+ times:'구구단',supermarket:'슈퍼마켓',apple:'사과',milkbox:'우유',bread:'빵',tofu:'두부',rice:'쌀',juice:'주스',cabbage:'양배추',payfirst:'먼저 계산하기',walkslow:'천천히 걷기'};
+/* 슈퍼마켓 세는 말 */
+const KOCNT={apple:'개',banana:'개',carrot:'개',fish:'마리',watermelon:'통',egg:'개',milkbox:'병',bread:'개',tofu:'모',rice:'봉지',juice:'병',cabbage:'통'};
+const KONAT=['','한','두','세','네','다섯','여섯','일곱','여덟','아홉','열'];
+function koBat(w){const s=String(w).replace(/[^가-힣0-9]+$/,'');const c=s.slice(-1);if(/[0-9]/.test(c))return '013678'.includes(c);const k=c.charCodeAt(0)-0xAC00;return k>=0&&k<11172&&k%28!==0;}
+function jo(w,a,b){return w+(koBat(w)?a:b);}   /* jo('사과','을','를') */
+function koWord(en){en=String(en).trim();const d=KOD||koBuild();return d.w[en.toLowerCase()]||KOD.s[en]||en;}
+function koBuild(){const w={},s={};try{for(const k in KOW){if(WORDS[k])w[WORDS[k][3].toLowerCase()]=KOW[k];}for(const k in GOODS)w[GOODS[k][1].toLowerCase()]=KOW[k];}catch(e){}
+  KOD={w,s:Object.assign({},KOSTR)};for(const k in w)if(!KOD.s[k])KOD.s[k]=w[k];
+  /* 낱말 원래 대소문자 그대로도 찾게 */
+  try{for(const k in KOW)if(WORDS[k])KOD.s[WORDS[k][3]]=KOW[k];}catch(e){}return KOD;}
+function KOT(en){if(en==null)return en;en=String(en);const d=KOD||koBuild();if(d.s[en]!=null)return d.s[en];
+  for(const [re,f] of KOPAT){const m=en.match(re);if(m){const r=f(...m.slice(1));if(r!=null)return r;}}
+  const parts=en.split(/(?<=[.!?]) (?=[A-Z])/);if(parts.length>1){const tr=parts.map(p=>{const t=KOT(p);return t;});if(tr.every((t,i)=>t!==parts[i]||!/[A-Za-z]/.test(t))){KOMISS.delete(en);parts.forEach(p=>KOMISS.delete(p));return tr.join(' ');}}
+  if(/[A-Za-z]/.test(en))KOMISS.add(en);return en;}
+const KOPAT=[
+ [/^Level (\d)$/,n=>n+'단계'],
+ [/^Learned (\d+) \/ (\d+)$/,(a,b)=>a+' / '+b+' 배움'],
+ [/^Learned (\d+) \/ (\d+) words$/,(a,b)=>'낱말 '+a+' / '+b+'개 배움'],
+ [/^I want (.+) with (.+)$/,(a,b)=>koWord(b)+' 넣은 '+koWord(a)+' 주세요'],
+ [/^I want to play on the (.+)$/,a=>jo(koWord(a),'을','를')+' 타고 싶어요'],
+ [/^I want (.+)$/,a=>koWord(a)+' 주세요'],
+ [/^Done! (.+)$/,a=>koWord(a)+' 완성!'],
+ [/^The customer wants (.+)$/,a=>'손님은 '+jo(koWord(a),'을','를')+' 원해요'],
+ [/^Pour in the (.+)$/,a=>jo(koWord(a),'을','를')+' 부어요'],
+ [/^The (.+) wants (.+)$/,(a,b)=>jo(koWord(a),'은','는')+' '+jo(koWord(b),'을','를')+' 먹고 싶어요'],
+ [/^(.+)\. What time is it\?$/,a=>koWord(a)+'. 지금 몇 시예요?'],
+ [/^Put the (\S+) (.+) in$/,(c,k)=>koWord(c)+' '+jo(koWord(k),'을','를')+' 넣어요'],
+ [/^Put the (.+) in$/,k=>jo(koWord(k),'을','를')+' 넣어요'],
+ [/^Drive the (.+) into the garage$/,a=>jo(koWord(a),'을','를')+' 차고에 넣어요'],
+ [/^This is the (.+), not the (.+)$/,(a,b)=>'이건 '+koWord(a)+'예요. '+jo(koWord(b),'이','가')+' 아니에요'],
+ [/^The (.+)!$/,a=>koWord(a)+'!'],
+ [/^(\d+) times (\d+)\. What is it\?$/,(a,b)=>a+' 곱하기 '+jo(b,'은','는')+'?'],
+ [/^(\d+) times (\d+) is (\d+)!$/,(a,b,c)=>a+' 곱하기 '+jo(b,'은','는')+' '+c+'!'],
+ [/^Start at (\d+) and count by \d+s$/,a=>a+'부터 '+a+'씩 뛰어 세어요'],
+ [/^In order! Next is (\d+)$/,a=>'순서대로 눌러요! 다음은 '+a],
+ [/^Think: (.+)$/,a=>'생각해 봐요: '+a],
+ [/^Think again: (.+)$/,a=>'다시 생각해 봐요: '+KOT(a)],
+ [/^Think again\. (.+)$/,a=>'다시 생각해 봐요. '+KOT(a)],
+ [/^Right! (.+)$/,a=>'맞아요! '+KOT(a)],
+ [/^Mom didn't ask for (.+)$/,a=>'엄마는 '+jo(koWord(a),'을','를')+' 사 오라고 안 했어요'],
+ [/^That's enough (.+)!$/,a=>koWord(a)+'는 다 담았어요!'],
+ [/^The total is (\d+) dollars\. Pay with coins\.$/,a=>'모두 '+a+'원이에요. 동전으로 내요.'],
+ [/^Exactly (\d+) dollars! Thank you!$/,a=>'딱 '+a+'원! 고마워요!'],
+ [/^ dollars?$/,()=>'원'],
+ [/^Not that one\. We need (.+)$/,a=>'그거 말고요. '+jo(koWord(a),'이','가')+' 필요해요'],
+ [/^Look where the short blue hand points\.( And the long red hand\?)?$/,b=>'파란 짧은바늘이 어디를 가리키는지 봐요.'+(b?' 빨간 긴바늘은요?':'')],
+ [/^The short hand goes to (\d+)(?:, the long hand to (\d+))?\. Look at the glowing numbers!$/,(h,m)=>'짧은바늘은 '+h+'에'+(m?', 긴바늘은 '+m+'에':'')+' 가요. 반짝이는 숫자를 봐요!'],
+ [/^(.+)\. Set the clock to$/,a=>koWord(a)+'. 시계를 맞춰요:'],
+ [/^([A-Z][a-z]+(?: [a-z]+)?)\.$/,a=>{const k=koWord(a);return k===a?null:k+'.';}],
+ [/^Push the swing (\d+) times$/,n=>'그네를 '+(KONAT[+n]||n)+' 번 밀어요'],
+ [/^Your turn! Set (\d+):(\d\d)$/,(h,m)=>'해 봐요! '+h+'시 '+(+m)+'분으로 맞춰요'],
+];
+const KOSTR={
+ ' dollars':'원','dollars':'원',' on the ':' → ',' or ':' 또는 ','hour':'몇 시','minutes':'몇 분',
+ '12 vehicles · listen':'탈것 12개 · 듣기','15 dollars = 10 + 5':'15원 = 10 + 5','2s and 5s · count plates':'2단·5단 · 접시 세기','3 foods · pictures':'음식 3개 · 그림','3 shapes · pictures':'도형 3개 · 그림',
+ '3, 6, 9, 12, 15, 18, 21, 24, 27. Jump by 3!':'3, 6, 9, 12, 15, 18, 21, 24, 27. 3씩 뛰어요!','3s and 4s · skip count':'3단·4단 · 뛰어 세기','4 vehicles · pictures':'탈것 4개 · 그림',
+ '4, 8, 12, 16, 20, 24, 28, 32, 36. Jump by 4!':'4, 8, 12, 16, 20, 24, 28, 32, 36. 4씩 뛰어요!','5 on each plate, 3 plates. 5, 10, 15. 5 times 3 is 15!':'접시마다 5개, 접시가 3개. 5, 10, 15. 5 곱하기 3은 15!',
+ '5 shapes · colors':'도형 5개 · 색깔','6 times 2 is the same as 2 times 6. Both are 12. Stuck? Swap them!':'6 곱하기 2는 2 곱하기 6이랑 같아요. 둘 다 12. 모르겠으면 바꿔 봐요!',
+ '6s to 9s · remember':'6~9단 · 외우기','7 foods · listen':'음식 7개 · 듣기','7 foods · words':'음식 7개 · 글자','7 shapes · listen':'도형 7개 · 듣기','8 vehicles · words':'탈것 8개 · 글자',
+ '9, 18, 27, 36, 45, 54, 63, 72, 81. The tens go up, the ones go down!':'9, 18, 27, 36, 45, 54, 63, 72, 81. 십의 자리는 올라가고 일의 자리는 내려가요!',
+ 'Add a straw':'빨대 꽂기','Add an egg':'달걀 깨 넣기','Add four':'네 개 꽂기','Add garlic':'마늘 올리기','Add mango':'망고 올리기','Add tapioca pearls':'타피오카 펄 넣기','Add the filling':'고기소 올리기','Add the stick':'꼬치 꽂기','Add three ice cubes':'얼음 세 개 넣기',
+ 'Again':'다시','All clean! Time for a snack!':'깨끗해졌어요! 간식 먹자!','All done! Frog is so brave!':'다 끝났어요! 개구리 정말 용감해요!','All tidy! The classroom is clean!':'정리 끝! 교실이 깨끗해요!',
+ 'Also attached: version, phone model, screen size, recent errors (no personal info)':'같이 보내요: 버전, 폰 기종, 화면 크기, 최근 오류 (개인 정보 없음)',
+ 'Always say thank you.':'항상 고맙다고 말해요.','Ask: "Can I play too?"':'"나도 같이 놀아도 돼?" 하고 물어보기','Be brave, stay still, count 1-2-3':'용감하게 가만히, 하나 둘 셋',
+ 'Bear has been on the swing a long time. Bunny is waiting.':'곰돌이가 그네를 오래 탔어요. 토끼가 기다리고 있어요.','Bear is angry and holding a toy car.':'곰돌이가 화가 나서 장난감 자동차를 들고 있어요.',
+ 'Bear is playing with a toy car. Bunny wants to play too.':'곰돌이가 장난감 자동차로 놀아요. 토끼도 같이 놀고 싶어요.','Bear says: "Sure, let\'s take turns!"':'곰돌이: "좋아, 차례대로 놀자!"',
+ 'Brush the teeth':'이 닦기','Buckle the seat belt':'안전벨트 매기','Bunny is happy. Thanks, Bear!':'토끼가 기뻐요. 고마워, 곰돌이!','Bunny is riding a scooter to school.':'토끼가 오토바이를 타고 유치원에 가요.',
+ 'Bunny visits Doctor Owl.':'토끼가 부엉이 의사 선생님께 왔어요.','Bunny waited so long and feels sad.':'토끼가 너무 오래 기다려서 속상해요.','Bunny wants a better look at the elephant.':'토끼가 코끼리를 더 가까이 보고 싶어요.',
+ "Bunny's shoelace is loose.":'토끼 신발 끈이 풀렸어요.','CHICKEN':'닭고기','CHILI':'고춧가루','Check the temperature':'체온 재기','Checkout':'계산대',
+ 'Chick fell down and is crying.':'병아리가 넘어져서 울어요.','Chick slipped on the trash!':'병아리가 쓰레기를 밟고 미끄러졌어요!','Chick stopped crying. Thank you, Kitty!':'병아리가 울음을 그쳤어요. 고마워, 고양이!',
+ 'Chick tripped on a toy!':'병아리가 장난감에 걸려 넘어졌어요!','Chick wants to cross the road. The light is red.':'병아리가 길을 건너고 싶어요. 지금은 빨간불이에요.','Chick wants to push the cart.':'병아리가 카트를 밀고 싶어요.',
+ "Chick's turn to slide! Wheee!":'병아리 차례! 슝~','Clean it with cotton':'솜으로 닦기',"Click! Seat belt on. Let's go!":'딸깍! 안전벨트 맸어요. 출발!','Climb the fence':'울타리 넘어가기',
+ 'Coins: 1, 5 and 10 dollars':'동전: 1원, 5원, 10원','Cook, then tap to flip':'익으면 눌러서 뒤집기','Cool towel on the forehead':'이마에 시원한 수건',
+ 'Copied! Open Gmail, paste it and send to:':'복사했어요! Gmail을 열고 붙여넣어 이 주소로 보내요:','Copy message':'내용 복사','Cough at a friend':'친구한테 기침하기','Count':'세기',
+ 'Count by 3s':'3씩 세기','Count by 4s':'4씩 세기','Count by 5s: 5, 10, 15':'5씩 세기: 5, 10, 15','Count how many · words':'몇 개인지 세기 · 글자','Count the plates. How many in all?':'접시를 세어요. 모두 몇 개예요?',
+ 'Count to three and wait':'셋까지 세고 기다리기','Count to three for the green light':'셋 세면서 초록불 기다리기','Count together: 1, 2, 3!':'같이 세어요: 하나, 둘, 셋!','Count: 2 apples':'세기: 사과 두 개','Counting words':'세는 말',
+ 'Cover the mouth with a tissue':'휴지로 입 가리기','Cry and kick':'울면서 발차기','Cry, scream and kick':'울고 소리 지르고 발차기','Cut to the front':'앞으로 새치기하기',
+ 'Cutting in line makes others upset.':'새치기하면 다른 사람이 속상해요.','Cutting makes others upset.':'새치기하면 다른 사람이 속상해요.','Dangerous! A car could hit you.':'위험해요! 차에 부딪힐 수 있어요.',
+ 'Dangerous! It could tip over.':'위험해요! 넘어질 수 있어요.','Dangerous! You could fall.':'위험해요! 떨어질 수 있어요.','Dip it in sugar':'설탕 시럽 묻히기','Dirty hands can make your tummy hurt.':'더러운 손으로 먹으면 배가 아파요.',
+ 'Doctor says: "Hello! How do you feel?"':'의사 선생님: "안녕! 어디가 아프니?"','Done':'완성','Done! Tap it':'다 됐어요! 눌러요','Done! Tap to take it out':'다 됐어요! 눌러서 꺼내요','Drag it into the cart':'카트로 끌어다 넣어요',
+ 'Drink warm water':'따뜻한 물 마시기','Drizzle condensed milk':'연유 뿌리기','Drop it on the ground':'바닥에 버리기','Each number = 5 minutes for the long hand':'긴바늘 숫자 한 칸 = 5분',
+ 'Each number the long hand moves is 5 minutes. 5, 10, 15. The red numbers help you.':'긴바늘이 숫자 한 칸 가면 5분이에요. 5, 10, 15. 빨간 숫자가 도와줘요.',
+ 'Each plate has 2. There are 3 plates. 2, 4, 6. Six in all! 2 times 3 is 6.':'접시마다 2개, 접시가 3개. 2, 4, 6. 모두 여섯 개! 2 곱하기 3은 6.','Eat right away':'바로 먹기',
+ 'English':'English','Every 5 minutes':'5분씩','Everyone is in line for the slide.':'모두 미끄럼틀 타려고 줄을 섰어요.','Everyone is in line to get water.':'모두 물 마시려고 줄을 섰어요.','FRYER':'튀김기',
+ 'Finish the level before':'앞 단계를 먼저 해요','For 15 dollars, first put 10, then 5. Exactly 15!':'15원은 먼저 10원, 그다음 5원. 딱 15원!','Friends':'동물 친구',
+ 'Frog fell down at the playground.':'개구리가 놀이터에서 넘어졌어요.','Frog needs a shot and feels a little scared.':'개구리가 주사를 맞아야 해서 조금 무서워요.','Frog says: "I\'m fine, thank you!"':'개구리: "괜찮아, 고마워!"',
+ 'Give Puppy a tissue':'강아지에게 휴지 주기','Give it to the customer':'손님에게 드려요','Give it to the customer! 👉':'손님에게 드려요! 👉','Give the car to Bunny. Take turns!':'토끼에게 자동차를 줘요. 차례대로!',
+ 'Give the swing to Bunny':'토끼에게 그네 양보하기','Go without a helmet':'헬멧 없이 가기','Go! ▶':'출발! ▶','Goes to:':'받는 주소:','Good Habits Theater':'좋은 습관 극장','Got everything!':'다 담았어요!',
+ "Grabbing makes Bear sad. Don't grab!":'뺏으면 곰돌이가 속상해요. 뺏지 마요!','Great job! Remember:':'잘했어요! 기억해요:','Green light! Chick crosses safely, holding hands.':'초록불! 병아리가 손잡고 안전하게 건너요.','Half past':'반',
+ 'Happy Town':'행복 마을','Helmet on. Your head is safe!':'헬멧 썼어요. 머리가 안전해요!','Help up and ask "Are you okay?"':'일으켜 주고 "괜찮아?" 물어보기','Hide and say nothing':'숨고 아무 말 안 하기',
+ 'Hold the cart and walk slowly':'카트 잡고 천천히 걷기','Hot water bag on the tummy':'배에 찜질 주머니','I feel better! Thank you, doctor!':'다 나았어요! 고맙습니다, 선생님!','I got hurt':'다쳤어요','I have a fever':'열이 나요',
+ 'I keep coughing':'기침이 계속 나요','Idea':'제안','If no email app opened, please send to:':'메일 앱이 안 열리면 이 주소로 보내요:','If no email app opened, the message is copied. Paste and send to:':'메일 앱이 안 열리면 내용이 복사돼 있어요. 붙여넣어 이 주소로 보내요:',
+ 'Inconvenient':'불편 사항',"It doesn't fit. Try another hole":'안 맞아요. 다른 구멍에 넣어 봐요',"It's Kitty's turn. Great!":'고양이 차례예요. 잘했어요!','Just grab the car':'자동차 그냥 뺏기','KMS Night Market':'KMS 야시장',
+ 'Keep going ▶':'계속 ▶','Keep it all to yourself':'혼자 다 갖고 놀기','Kitty is sad. Say sorry!':'고양이가 속상해요. 미안하다고 해요!','Kitty is watching the monkey.':'고양이가 원숭이를 보고 있어요.',
+ 'Kitty says: "It\'s okay!"':'고양이: "괜찮아!"','Laugh at Chick':'병아리 놀리기','Laugh at Frog':'개구리 놀리기','Laughing makes a friend feel worse.':'놀리면 친구가 더 속상해요.','Learn':'배우기','Learned':'배움',
+ 'Leave them and run off':'그냥 두고 도망가기','Let Bunny have a turn':'토끼에게 차례 주기',"Let's count plate by plate":'접시를 하나씩 세어 봐요',"Let's go!":'출발!',"Let's play":'놀자','Level clear! Great job!':'단계 통과! 잘했어요!',
+ 'Line up, care, ask for help':'줄 서기, 친구 돌보기, 도움 청하기','Listen':'듣기','Listen again':'다시 듣기','Listen to Mom · pay with coins':'엄마 말 듣기 · 동전으로 계산','Listen with the stethoscope':'청진기로 들어 보기',
+ 'Listen. What is the answer?':'잘 들어요. 답이 뭐예요?',"Long hand on 12 means o'clock":'긴바늘이 12에 있으면 정각',"Long hand on 12. Four o'clock.":'긴바늘이 12에 있어요. 4시 정각.','Long hand on 3 means 15 minutes':'긴바늘이 3에 있으면 15분',
+ 'Long hand on 6 means half past':'긴바늘이 6에 있으면 반',"Look at Mom's list":'엄마 목록을 봐요',"Look! The short hand points to 3. It is three o'clock.":'봐요! 짧은바늘이 3을 가리켜요. 3시예요.','MILK':'연유',
+ 'Magic 9s: tens go up, ones go down':'마법의 9단: 십의 자리는 올라가고 일의 자리는 내려가요','Many people are in line for fried chicken.':'닭튀김을 사려고 사람들이 줄을 섰어요.','Map':'지도','Mom':'엄마',"Mom's list":'엄마 목록',
+ "Mom's list says apple. Find the apple on the shelf!":'엄마 목록에 사과가 있어요. 선반에서 사과를 찾아요!','Moving around can hurt. Be brave.':'움직이면 더 아파요. 용감하게!','My tooth hurts':'이가 아파요','My tummy hurts':'배가 아파요',
+ 'Near the center: short hand. Outside: long hand':'가운데 쪽: 짧은바늘, 바깥쪽: 긴바늘','Next ▶':'다음 ▶','No germs spread. Great!':'세균이 안 퍼졌어요. 잘했어요!','Not this block. Listen again':'이 블록이 아니에요. 다시 들어 봐요','Not this one':'이게 아니에요',
+ "Now it's Frog's turn. Great!":'이제 개구리 차례예요. 잘했어요!',"O'clock":'정각','One apple, one banana, one bottle of milk, one fish.':'사과 한 개, 바나나 한 개, 우유 한 병, 생선 한 마리.','One item · pictures':'물건 1개 · 그림',
+ 'Open and eat before paying':'계산 전에 뜯어서 먹기','PANCAKE':'파전병','PEPPER':'후추','PUSH':'누르기','Paid':'낸 돈','Paid first. So polite!':'먼저 계산했어요. 정말 예의 발라요!','Panda finished eating and has a wrapper.':'판다가 다 먹고 포장지가 남았어요.',
+ 'Panda gets in the car. Time to go!':'판다가 차에 탔어요. 출발할 시간!','Parents only':'부모님 확인','Parents: Feedback':'부모님: 의견 보내기','Pat Chick to comfort':'병아리 토닥토닥 달래 주기','Pat Frog gently':'개구리 살살 토닥이기',
+ 'Pay first, then eat':'먼저 계산하고 먹기','Pick a flavor':'맛을 골라요','Pick a fruit':'과일을 골라요','Pictures':'그림','Play again':'다시 하기','Play and learn together!':'같이 놀고 같이 배워요!',
+ 'Playtime is over. Toys are all over the floor.':'놀이 시간이 끝났어요. 장난감이 바닥에 가득해요.','Please answer:':'답해 주세요:','Please send it to:':'이 주소로 보내요:','Pound the chicken':'닭고기 두드리기','Press the red button':'빨간 버튼 누르기',
+ 'Press the red button to seal':'빨간 버튼을 눌러 뚜껑 붙이기','Pretend nothing happened and run':'모른 척하고 도망가기','Puppy has a cookie. The penguin looks hungry.':'강아지가 과자를 갖고 있어요. 펭귄이 배고파 보여요.',
+ 'Puppy is in the waiting room and needs to cough.':'강아지가 대기실에서 기침이 나오려고 해요.',"Puppy knocked over Kitty's blocks by accident.":'강아지가 실수로 고양이 블록을 무너뜨렸어요.','Puppy picked up cookies and wants to eat them.':'강아지가 과자를 집어서 먹고 싶어요.',
+ 'Push the friend in front':'앞 친구 밀기','Pushing is dangerous!':'밀면 위험해요!','Put it down gently and say "I\'m angry"':'살살 내려놓고 "나 화났어" 말하기','Put it in the bag':'봉투에 담기','Put it in the fryer':'튀김 냄비에 넣기',
+ 'Put it in the steamer':'찜기에 넣기','Put it in the trash can':'쓰레기통에 버리기','Put it on the grill':'석쇠에 올리기','Put on a bandage':'붕대 감기','Put on a helmet':'헬멧 쓰기','Put on the lid':'뚜껑 덮기',
+ 'Put the dough on the griddle':'반죽을 철판에 올리기','Put the toys gently in the toy box':'장난감을 장난감 상자에 살살 넣기','Put the toys in the toy box':'장난감을 장난감 상자에 넣기',"Read the sign and don't feed":'안내판 읽고 먹이 주지 않기',
+ 'Ready! Tap to open':'다 됐어요! 눌러서 열어요','Rinse with water':'물로 헹구기','Rub on the flour':'밀가루 묻히기','Rub to make shaved ice':'비벼서 빙수 만들기','Run across the road':'길로 뛰어가기','SUGAR':'설탕',
+ 'Say "Hello, doctor!"':'"선생님, 안녕하세요!" 인사하기','Say "Sorry" and build it again':'"미안해" 하고 다시 쌓아 주기','Say "Teacher, please help me"':'"선생님, 도와주세요" 말하기','Say "Thank you!"':'"고맙습니다!" 말하기',
+ 'Say "Thank you, teacher"':'"선생님, 고맙습니다" 말하기','Scrub':'문질러요','Scrub!':'문질러요!','Scrub, scrub your hands':'손을 싹싹 문질러요','Scrunch it':'꾹꾹 누르기','Scrunch it to spread':'꾹꾹 눌러 펴기',
+ 'Send by email':'메일로 보내기','Send feedback':'의견 보내기','Share, be gentle, tidy up':'나눠 쓰기, 살살 하기, 정리하기','Shout and bang the fence':'소리 지르고 울타리 두드리기','Skip ⏭':'건너뛰기 ⏭',
+ "Snack time! Panda's hands are dirty.":'간식 시간! 판다 손이 더러워요.','Something broke':'오류','Sorry, wash hands, thank you':'미안해, 손 씻기, 고마워','Sprinkle green onion':'파 뿌리기','Sprinkle pepper or chili':'후추나 고춧가루 뿌리기',
+ 'Stand on the cart and zoom':'카트에 올라타고 쌩쌩','Stand up on the seat':'의자 위에 서기','Stay behind the fence':'울타리 뒤에 있기','Sticker Book':'스티커북','Strawberry or tomato?':'딸기? 토마토?','Swap it! 6 × 2 = 2 × 6':'바꿔요! 6 × 2 = 2 × 6',
+ 'Swipe to roll the dough':'왔다 갔다 밀어서 만두피 밀기','Take cough syrup':'기침 시럽 먹기','Take it and walk away':'갖고 가 버리기','Take it and walk off':'갖고 가 버리기','Take medicine':'약 먹기','Talk quietly and watch':'작게 말하며 구경하기',
+ 'Tap 3 times to rebuild':'세 번 눌러 다시 쌓기','Tap the dots to fold':'점을 눌러 접기','Tap to flip it':'눌러서 뒤집기','Tap 中/EN to switch language':'中·EN·한 버튼으로 언어를 바꿔요','Teacher gives Bunny a cookie.':'선생님이 토끼에게 과자를 줘요.',
+ 'Teacher is so happy!':'선생님이 정말 기뻐해요!',"Teacher ties Bunny's shoe!":'선생님이 토끼 신발 끈을 묶어 줘요!','Thank you! Yummy!':'고마워요! 맛있어요!','The customer wants: ':'손님 주문: ','The doctor wants to help. Say hello!':'의사 선생님이 도와주실 거예요. 인사해요!',
+ 'The elephant sprays water to say hi!':'코끼리가 물을 뿜으며 인사해요!','The germs went to Kitty!':'세균이 고양이한테 갔어요!',
+ 'The long hand goes to 6, half way round. Half past four. The short hand is between 4 and 5.':'긴바늘이 반 바퀴 돌아 6에 가요. 4시 반이에요. 짧은바늘은 4와 5 사이에 있어요.',
+ "The long hand is on 12, the short hand is on 8. Eight o'clock.":'긴바늘은 12, 짧은바늘은 8. 8시예요.',"The long hand is on 3. That's 15 minutes. Three fifteen.":'긴바늘이 3에 있어요. 15분이에요. 3시 15분.',
+ 'The monkey got scared and hid.':'원숭이가 놀라서 숨었어요.','The monkey waves at Kitty!':'원숭이가 고양이에게 손을 흔들어요!','The night market stays clean!':'야시장이 깨끗해요!','The owner feels sad. Say thank you!':'가게 주인이 서운해요. 고맙다고 해요!',
+ 'The owner smiles: "You\'re welcome!"':'가게 주인이 웃어요: "천만에요!"','The penguin got a tummy ache.':'펭귄이 배가 아파요.','The shop owner hands Puppy a bubble tea.':'가게 주인이 강아지에게 버블티를 줘요.','The short blue hand tells the hour':'파란 짧은바늘은 몇 시인지 알려 줘요',
+ 'The zookeeper will feed the penguin fish!':'사육사가 펭귄에게 물고기를 줄 거예요!','There is a long line at the checkout.':'계산대에 줄이 길어요.','Thirty eight point five. A fever!':'38.5도. 열이 나요!',
+ 'This is 1 dollar, 5 dollars and 10 dollars. 10 is the biggest!':'이건 1원, 5원, 10원이에요. 10원이 제일 커요!','Throw the car at Kitty':'고양이한테 자동차 던지기','Throw the cookie to the penguin':'펭귄한테 과자 던지기','Throw the wrapper in the trash':'포장지를 쓰레기통에 버리기',
+ 'Throwing toys hurts people. Never throw toys!':'장난감을 던지면 사람이 다쳐요. 절대 던지지 마요!','Thump thump':'쿵쿵','Tidy up the toys together':'같이 장난감 정리하기','Times = counting groups':'곱하기 = 묶음 세기',
+ 'Too much! Try again. Use 10s first, then 5s and 1s.':'너무 많아요! 다시 해요. 10원 먼저, 그다음 5원과 1원.','Too much. Try again':'너무 많아요. 다시 해요','Total':'모두','Turn the short hand to the number':'짧은바늘을 숫자로 돌려요',
+ 'Two apples. Put in two times: one, two!':'사과 두 개. 두 번 넣어요: 하나, 둘!','Use calm words so others understand.':'차분하게 말로 하면 친구가 알아들어요.','Use your finger to drag the apple into the cart.':'손가락으로 사과를 카트에 끌어다 넣어요.',
+ 'Using words is great. Kitty gives Bear a hug.':'말로 하니 정말 좋아요. 고양이가 곰돌이를 꼭 안아 줘요.','Wait at the back of the line':'줄 맨 뒤에서 기다리기','Wait at the end of the line':'줄 맨 뒤에서 기다리기','Wait for the green light':'초록불 기다리기',
+ 'Wait in line':'줄 서서 기다리기','Walking slowly is safe!':'천천히 걸으면 안전해요!','Wash hands with soap':'비누로 손 씻기',"We can't eat before paying!":'계산하기 전에는 먹으면 안 돼요!','What is the answer?':'답이 뭐예요?',
+ 'What should Bear do?':'곰돌이는 어떻게 할까요?','What should Bunny do?':'토끼는 어떻게 할까요?','What should Bunny say first?':'토끼는 먼저 뭐라고 할까요?','What should Bunny say?':'토끼는 뭐라고 할까요?','What should Chick do?':'병아리는 어떻게 할까요?',
+ 'What should Frog do?':'개구리는 어떻게 할까요?','What should Kitty do?':'고양이는 어떻게 할까요?','What should Panda do first?':'판다는 먼저 뭘 할까요?','What should Panda do?':'판다는 어떻게 할까요?','What should Puppy do?':'강아지는 어떻게 할까요?',
+ 'What should Puppy say?':'강아지는 뭐라고 할까요?','Wheee!':'슝~!',"When the long red hand is on 12, it's o'clock":'빨간 긴바늘이 12에 있으면 정각이에요','Word Cards':'낱말 카드','Words':'글자',
+ 'Write what happened or your idea… (Korean, Chinese or English is fine)':'불편한 점이나 아이디어를 적어 주세요… (한국어, 중국어, 영어 모두 돼요)','You could fall when the car stops!':'차가 멈출 때 넘어질 수 있어요!',
+ 'You could hurt your head. Wear a helmet!':'머리를 다칠 수 있어요. 헬멧을 써요!','You got it! Great job!':'해냈어요! 잘했어요!','You learned this level!':'이 단계를 배웠어요!','Your turn! 3 bananas':'해 봐요! 바나나 세 개',
+ 'Your turn! 6 times 3. Think of 3 times 6.':'해 봐요! 6 곱하기 3. 3 곱하기 6을 생각해요.','Your turn! 6 × 3 = ?':'해 봐요! 6 × 3 = ?',
+ 'Your turn! Near the middle turns the short hand, outside turns the long hand. Set half past two.':'해 봐요! 가운데 쪽은 짧은바늘, 바깥쪽은 긴바늘이 돌아요. 2시 반으로 맞춰요.',
+ 'Your turn! Pay 12 dollars':'해 봐요! 12원 내기','Your turn! Pay 12 dollars. Use 10 first, then 1s.':'해 봐요! 12원을 내요. 10원 먼저, 그다음 1원.','Your turn! Put a banana in the cart':'해 봐요! 바나나를 카트에 넣어요',
+ 'Your turn! Put a banana in the cart.':'해 봐요! 바나나를 카트에 넣어요.','Your turn! Put in three bananas.':'해 봐요! 바나나 세 개를 넣어요.','Your turn! Set 6:10':'해 봐요! 6시 10분으로 맞춰요','Your turn! Set half past 2':'해 봐요! 2시 반으로 맞춰요',
+ 'Your turn! Set ten past six. The long hand goes on 2.':'해 봐요! 6시 10분으로 맞춰요. 긴바늘은 2에 가요.','Your turn! Start at 3, jump by 3. Tap in order.':'해 봐요! 3부터 3씩 뛰어요. 순서대로 눌러요.',
+ 'Your turn! Tap each plate and count.':'해 봐요! 접시를 하나씩 누르며 세어요.','Your turn! Tap each plate to count':'해 봐요! 접시를 하나씩 눌러 세어요','Your turn! Tap in order: 3, 6, 9…':'해 봐요! 순서대로 눌러요: 3, 6, 9…',
+ 'Your turn! Turn the short hand to 5':'해 봐요! 짧은바늘을 5로 돌려요','Your turn! Turn the short hand to 5.':'해 봐요! 짧은바늘을 5로 돌려요.','Korean':'한국어',
+ 'Drag your friend to the top':'친구를 위로 끌어 올려요','Tap the high side to push it down':'높은 쪽을 눌러 내려요','Dig in the sandbox':'모래를 파 봐요','Think again: ':'다시 생각해 봐요: ','Set the clock to':'시계를 맞춰요:',
+ 'Put the block in its hole':'블록을 맞는 구멍에 넣어요','Drive it into the garage':'차고에 넣어요','What time is it?':'지금 몇 시예요?'};
+/* 시계: 한국어로 읽는 시각 (3시 반, 3시 15분) */
+function koTime(h,m){return m===0?h+'시':(m===30?h+'시 반':h+'시 '+m+'분');}
 
 /* ---------- 圖案 (SVG，全部自己畫) ---------- */
 function lerpC(a,b,t){const pa=a.match(/\w\w/g).map(h=>parseInt(h,16)),pb=b.match(/\w\w/g).map(h=>parseInt(h,16));return '#'+pa.map((v,i)=>Math.round(v+(pb[i]-v)*Math.max(0,Math.min(1,t))).toString(16).padStart(2,'0')).join('');}
@@ -814,12 +982,12 @@ const DARK=new Set(['kitchen','hosp','park','zoo','scene','clk','shp','car','mul
 function show(id){GEN++;for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id===id);cur=id;setHint(null);stopSpeak();$('bg').style.visibility=DARK.has(id)?'hidden':'visible';OV.style.display='none';}
 const TOG=[];
 function togBtn(p,x,y,kind){const e=box(p,x,y,kind==='ruby'?78:46,42,'','round');if(kind==='ruby')e.style.borderRadius='21px';if(kind==='lang')e.style.fontSize='17px';
-  tap(e,()=>{if(kind==='sound')setSound(!D.sound);else if(kind==='music'){setMusic(!D.music);}else if(kind==='lang'){D.lang=D.lang==='zh'?'en':'zh';save();refreshAll();if(cur==='book')drawBook();sayL('中文','English');}else if(kind==='ruby'){D.ruby=D.ruby==='zy'?'py':(D.ruby==='py'?'none':'zy');save();refreshAll();}});
+  tap(e,()=>{if(kind==='sound')setSound(!D.sound);else if(kind==='music'){setMusic(!D.music);}else if(kind==='lang'){D.lang=D.lang==='zh'?'en':(D.lang==='en'?'ko':'zh');save();refreshAll();if(cur==='book')drawBook();sayL('中文','English','한국어');}else if(kind==='ruby'){D.ruby=D.ruby==='zy'?'py':(D.ruby==='py'?'none':'zy');save();refreshAll();}});
   TOG.push([kind,e]);refreshToggles();return e;}
 function refreshToggles(){for(const [k,e] of TOG){if(k==='sound'){e.textContent=D.sound?'🔊':'🔇';e.classList.toggle('off',!D.sound);}
   else if(k==='music'){e.textContent='♪';e.classList.toggle('off',!D.music||!D.sound);}
-  else if(k==='lang'){e.textContent=D.lang==='zh'?'中':'EN';}
-  else if(k==='ruby'){e.textContent=D.ruby==='zy'?'ㄅㄆㄇ':(D.ruby==='py'?'pīnyīn':'字');e.style.display=D.lang==='en'?'none':'flex';}}}
+  else if(k==='lang'){e.textContent=D.lang==='zh'?'中':(D.lang==='en'?'EN':'한');}
+  else if(k==='ruby'){e.textContent=D.ruby==='zy'?'ㄅㄆㄇ':(D.ruby==='py'?'pīnyīn':'字');e.style.display=D.lang!=='zh'?'none':'flex';}}}
 /* 遊戲中的上方列: 返回、進度點、語言、聲音 */
 function topBar(p,onBack){const b=box(p,10,10,46,42,'◀','round');tap(b,onBack);const dots=box(p,58,10,192,42,'','dots');togBtn(p,254,10,'lang');togBtn(p,304,10,'sound');return dots;}
 function drawRoundDots(el){if(!SES||!el)return;const tot=SES.rounds+(SES.scene?1:0);const done=SES.round+(SES.sceneDone?1:0);el.innerHTML=Array.from({length:tot},(_,i)=>'<i class="'+(i<done?'d':(i===done?'c':''))+'"></i>').join('');}
@@ -875,7 +1043,7 @@ function trophySVG(){return SV('0 0 100 90','<path d="M30 8 H70 V30 Q70 54 50 58
 /* ---------- 標題 ---------- */
 const TT=$('title');
 box(TT,120,96,120,40,'KMS','pill');
-live(box(TT,0,142,360,70,''),()=>'<div style="font-size:'+(D.lang==='en'?40:50)+'px;font-weight:900;color:#ffe27a;text-align:center;text-shadow:0 0 18px #ff9f40,0 4px 0 #8a3b00">'+L('快樂小鎮','Happy Town')+'</div>');
+live(box(TT,0,142,360,70,''),()=>'<div style="font-size:'+(D.lang==='zh'?50:(D.lang==='ko'?44:40))+'px;font-weight:900;color:#ffe27a;text-align:center;text-shadow:0 0 18px #ff9f40,0 4px 0 #8a3b00">'+L('快樂小鎮','Happy Town')+'</div>');
 live(box(TT,0,218,360,40,''),()=>'<div style="font-size:20px;font-weight:900;color:#fff6c8;text-align:center">'+L('一起去玩、一起學！','Play and learn together!')+'</div>');
 [[ANIMALS[0],10,300],[ANIMALS[4],120,286],[ANIMALS[1],230,300]].forEach(([a,x,y],i)=>{const e=box(TT,x,y,120,132,animalSVG(a,'happy'),'bob');e.style.animationDelay=(i*.3)+'s';});
 box(TT,0,410,360,30,'<svg viewBox="0 0 360 30" preserveAspectRatio="none"><rect width="360" height="30" fill="#c98a4b"/><rect width="360" height="8" fill="#e8b47a"/></svg>');
@@ -893,11 +1061,11 @@ function drawMap(){MP.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
   togBtn(MP,154,10,'ruby');togBtn(MP,236,10,'lang');togBtn(MP,286,10,'sound');
   PORDER.forEach((pk,i)=>{const P=PLACES[pk];const x=i%2?186:10,y=58+Math.floor(i/2)*88;
     const st=[1,2,3].reduce((a,l)=>a+(D.best[pk+l]||0),0);
-    const c=box(MP,x,y,164,82,'<div class="ic" style="height:36px">'+P.icon()+'</div><div class="wl" style="font-size:17px;height:auto">'+wl(P.key)+'</div><div style="font-size:13px;color:#ffe27a;font-weight:900">⭐ '+st+' / 9</div>','place');
+    const c=box(MP,x,y,164,82,'<div class="ic" style="height:34px;margin-top:2px">'+P.icon()+'</div><div class="wl" style="font-size:17px;height:auto">'+wl(P.key)+'</div><div class="pstar">⭐'+st+'/9</div>','place');c.style.justifyContent='center';
     c.style.background='linear-gradient('+P.col+',#1e1a50)';tap(c,()=>{sayW(P.key);openLevels(pk);});});
   const bk=live(box(MP,10,498,340,52,'','btn'),()=>'📒 '+L('貼紙簿','Sticker Book'));Object.assign(bk.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'22px',color:'#ffe9a0'});tap(bk,()=>openBook());
   (function(){const fb=box(MP,70,600,220,36,'','btn fbbtn');live(fb,()=>'✉️ '+L('家長：意見回饋','Parents: Feedback'));tap(fb,()=>openFeedback());})();
-  live(box(MP,10,554,340,44,''),()=>'<div style="font-size:16px;font-weight:900;color:#fff6c8;text-align:center;line-height:1.3">'+L('按「中/EN」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN to switch language')+'</div>');}
+  live(box(MP,10,554,340,44,''),()=>'<div style="font-size:16px;font-weight:900;color:#fff6c8;text-align:center;line-height:1.3">'+L('按「中/EN/한」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN/한 to switch language','中·EN·한 버튼으로 언어를 바꿔요')+'</div>');}
 
 /* ---------- 關卡選擇 ---------- */
 const LVS=$('levels');let LVPL='market';
@@ -944,7 +1112,7 @@ function playScene(sc,done){show('scene');SC.innerHTML='';const g=GEN;
   order.forEach((oi,j)=>{const o=sc.opts[oi];const e=live(box(optsWrap,0,j*118,340,108,'','opt'),()=>'<div class="oi">'+o.ic+'</div><div>'+L(o.t[0],o.t[1])+'</div>');optEls.push([e,o]);
     tap(e,()=>{if(chosen||e.classList.contains('dim'))return;choose(o,e);});});
   /* 讀題目，再一個一個讀選項 */
-  const readOpts=()=>{let t=0;const lenOf=s=>D.lang==='en'?s.split(' ').length*380+600:[...s].length*260+500;
+  const readOpts=()=>{let t=0;const lenOf=s=>D.lang==='ko'?[...s].length*200+600:D.lang==='en'?s.split(' ').length*380+600:[...s].length*260+500;
     speakAll();t+=lenOf(L(sc.n[0]+sc.q[0],sc.n[1]+' '+sc.q[1]));
     optEls.forEach(([e,o],i)=>{later(t,()=>{if(chosen)return;optEls.forEach(x=>x[0].classList.remove('hl'));e.classList.add('hl');say(L(o.t[0],o.t[1]));later(lenOf(L(o.t[0],o.t[1])),()=>e.classList.remove('hl'));});t+=lenOf(L(o.t[0],o.t[1]))+300;});};
   later(400,readOpts);
@@ -1157,7 +1325,7 @@ function item(x,y,w,h,svg,word){return tmp(x,y,w,h,'<div class="ic">'+svg+'</div
 function countWord(n){const p=prodEl?cen(prodEl):{x:180,y:260};popWord('n'+n,p.x,p.y-90);}
 function startCook(k){cookGen++;kind=k;si=0;ks={dots:[],order:cust?cust.vr:null};steps=RECIPES[k];show('kitchen');runStep();}
 function clearK(){for(const e of [...K.querySelectorAll('.tmp')])e.remove();if(stopLoop){stopLoop();stopLoop=null;}hideHint();}
-function runStep(){stepGen++;const g=stepGen,cg=cookGen;clearK();setHint(null);renderDots();const st=steps[si];instr(()=>st.t(),st.s());
+function runStep(){stepGen++;const g=stepGen,cg=cookGen;clearK();setHint(null);renderDots();const st=steps[si];instr(()=>D.lang==='ko'?'<span class="w en ko">'+st.s()+'</span>':st.t(),st.s());
   let fired=false;const A={alive:()=>g===stepGen&&cg===cookGen&&cur==='kitchen',
     next:()=>{if(fired||!A.alive())return;fired=true;stepGen++;setHint(null);if(stopLoop){stopLoop();stopLoop=null;}sfx.ding();const p=prodEl&&prodEl.isConnected?cen(prodEl):{x:180,y:260};burst(p.x,p.y,['✨','⭐'],9);
       setTimeout(()=>{if(cg!==cookGen||cur!=='kitchen')return;si++;if(si>=steps.length)finishDish();else runStep();},800);}};
@@ -1461,9 +1629,9 @@ function timeWord(h,m){let p=numParts(h,true).concat([['點','ㄉㄧㄢˇ','diǎ
   if(m===30)p.push(['半','ㄅㄢˋ','bàn']);else if(m>0){if(m<10)p.push(['零','ㄌㄧㄥˊ','líng']);p=p.concat(numParts(m,false));p.push(['分','ㄈㄣ','fēn']);}
   const en=m===0?h+' o\'clock':(m===30?'half past '+h:h+':'+String(m).padStart(2,'0'));
   const enSay=m===0?EN_N[h]+' o\'clock':(m===30?'half past '+EN_N[h]:EN_N[h]+' '+(m<10?'oh '+['','one','two','three','four','five','six','seven','eight','nine'][m]:m));
-  return {zh:p.map(x=>x[0]).join(''),zy:p.map(x=>x[1]).join(' '),py:p.map(x=>x[2]).join(' '),en,enSay,digital:h+':'+String(m).padStart(2,'0')};}
-function rbTime(t){return rbRaw(t.zh,t.zy,t.py,t.en);}
-function sayTime(t,pre){say(D.lang==='en'?(pre?pre[1]+' ':'')+t.enSay:(pre?pre[0]:'')+t.zh);}
+  return {zh:p.map(x=>x[0]).join(''),zy:p.map(x=>x[1]).join(' '),py:p.map(x=>x[2]).join(' '),en,enSay,ko:koTime(h,m),digital:h+':'+String(m).padStart(2,'0')};}
+function rbTime(t){return D.lang==='ko'?'<span class="w en ko">'+t.ko+'</span>':rbRaw(t.zh,t.zy,t.py,t.en);}
+function sayTime(t,pre){if(D.lang==='ko'){say((pre?KOT(pre[1])+' ':'')+t.ko);return;}say(D.lang==='en'?(pre?pre[1]+' ':'')+t.enSay:(pre?pre[0]:'')+t.zh);}
 function randTime(lv,baseH){const h=baseH||1+Math.floor(Math.random()*12);if(lv===1)return [h,0];if(lv===2)return [h,pick([0,30,30])];return [h,5*Math.floor(Math.random()*12)];}
 let ck=null;PLACES.clock.pool=()=>DAY.map((_,i)=>String(i));
 PLACES.clock.start=()=>{openClock();};PLACES.clock.next=()=>{openClock();};
@@ -1476,9 +1644,9 @@ function minuteRing(){let o='<svg viewBox="0 0 300 300">';for(let i=0;i<12;i++){
   const e=box(cPlay,CFX-30,CFY-30,300,300,o+'</svg>');e.style.pointerEvents='none';e.style.zIndex=4;return e;}
 function minNum(m){return m===0?12:m/5;}
 function clockExplain(h,m){const t=timeWord(h,m);
-  if(m===0)return [`短針指到${h}，長針指到12，是${t.zh}。`,`The short hand points to ${h}. The long hand is on 12. It's ${t.enSay}.`];
-  if(m===30)return [`短針在${h}和${h%12+1}中間，長針指到6，是${t.zh}。`,`The short hand is between ${h} and ${h%12+1}. The long hand is on 6. It's ${t.enSay}.`];
-  return [`短針在${h}後面，長針指到${minNum(m)}，就是${m}分，是${t.zh}。`,`The short hand is just past ${h}. The long hand is on ${minNum(m)}, that's ${m} minutes. It's ${t.enSay}.`];}
+  if(m===0)return [`短針指到${h}，長針指到12，是${t.zh}。`,`The short hand points to ${h}. The long hand is on 12. It's ${t.enSay}.`,`짧은바늘은 ${h}, 긴바늘은 12에 있어요. ${t.ko}예요.`];
+  if(m===30)return [`短針在${h}和${h%12+1}中間，長針指到6，是${t.zh}。`,`The short hand is between ${h} and ${h%12+1}. The long hand is on 6. It's ${t.enSay}.`,`짧은바늘은 ${h}와 ${h%12+1} 사이, 긴바늘은 6에 있어요. ${t.ko}이에요.`];
+  return [`短針在${h}後面，長針指到${minNum(m)}，就是${m}分，是${t.zh}。`,`The short hand is just past ${h}. The long hand is on ${minNum(m)}, that's ${m} minutes. It's ${t.enSay}.`,`짧은바늘은 ${h}를 조금 지났고, 긴바늘은 ${minNum(m)}에 있어요. ${m}분이에요. ${t.ko}이에요.`];}
 function mkDial(lv){const face=box(cPlay,CFX,CFY,240,240,clockFaceSVG());const hh=box(cPlay,CFX,CFY,240,240,handSVG('h')),mh=box(cPlay,CFX,CFY,240,240,handSVG('m'));hh.style.pointerEvents=mh.style.pointerEvents='none';hh.style.zIndex=mh.style.zIndex=3;
   const pin=box(cPlay,172,198,16,16,'');pin.style.cssText+=';background:#3a2418;border-radius:50%;z-index:4';if(lv===3)minuteRing();
   const set=(H,M,anim)=>{for(const e of [hh,mh])e.style.transition=anim?'transform 1s ease-in-out':'';hh.style.transform='rotate('+((H%12)*30+M*.5)+'deg)';mh.style.transform='rotate('+(M*6)+'deg)';};
@@ -1523,7 +1691,7 @@ function openClock(){const lv=SES.lv;if(SES.round===0&&!SES.learned){SES.learned
   show('clk');drawRoundDots(cDots);cPlay.innerHTML='';const di=+curQ();const kind=(di+SES.lv)%2?'set':'read';const d=DAY[di];const [h,m]=randTime(lv,d[1]);
   ck={kind,h,m,t:timeWord(h,m),day:d,st:'q',wrong:0};
   const ins=box(cPlay,10,2,340,62,'','instr');ins.style.position='absolute';
-  live(ins,()=>'<span style="font-size:1.25em">'+d[2]+'</span>'+rb(d[0])+'　'+(kind==='read'?(D.lang==='en'?'<span class="w en">What time is it?</span>':rbRaw('現在','ㄒㄧㄢˋ ㄗㄞˋ','xiàn zài','')+rb('whattime')+'？'):(D.lang==='en'?'Set to ':rbRaw('撥到','ㄅㄛ ㄉㄠˋ','bō dào',''))+' <span style="color:#ffe27a">'+rbTime(ck.t)+'</span>'));
+  live(ins,()=>'<span style="font-size:1.25em">'+d[2]+'</span>'+rb(d[0])+'　'+(kind==='read'?(D.lang==='ko'?'<span class="w en ko">지금 몇 시예요?</span>':D.lang==='en'?'<span class="w en">What time is it?</span>':rbRaw('現在','ㄒㄧㄢˋ ㄗㄞˋ','xiàn zài','')+rb('whattime')+'？'):(D.lang==='ko'?'맞춰 봐요: ':D.lang==='en'?'Set to ':rbRaw('撥到','ㄅㄛ ㄉㄠˋ','bō dào',''))+' <span style="color:#ffe27a">'+rbTime(ck.t)+'</span>'));
   const dl=mkDial(lv);ck.face=dl.face;ck.hh=dl.hh;ck.mh=dl.mh;ck.setHands=(H,M,an)=>dl.set(H,M,an);legend(lv);
   const hintNums=()=>{clearGlow();glowNum(h,'#3a7bff');if(lv>1)glowNum(minNum(m),'#ff4f6d');};
   if(kind==='read'){dl.set(h,m);const opts=[[h,m]];while(opts.length<3){const o=randTime(lv);if(!opts.some(x=>x[0]===o[0]&&x[1]===o[1]))opts.push(o);}
@@ -1532,7 +1700,7 @@ function openClock(){const lv=SES.lv;if(SES.round===0&&!SES.learned){SES.learned
     shuffle(opts).forEach((o,i)=>{const tw=timeWord(o[0],o[1]);const e=live(box(cPlay,10,370+i*70,340,62,'','opt'),()=>'<div class="oi" style="font-size:22px;width:70px">'+tw.digital+'</div><div style="font-size:24px">'+rbTime(tw)+'</div>');
       tap(e,()=>{if(ck.st!=='q'||e.classList.contains('dim'))return;if(o[0]===h&&o[1]===m){clockRight();return;}
         miss();ck.wrong++;sfx.no();bounce(e,'shake');e.classList.add('dim');hintNums();
-        const ex=clockExplain(h,m);if(ck.wrong===1)sayL('看藍色短針指到哪裡？'+(lv>1?'紅色長針呢？':''),'Look where the short blue hand points.'+(lv>1?' And the long red hand?':''));else sayL(ex[0],ex[1]);});});}
+        const ex=clockExplain(h,m);if(ck.wrong===1)sayL('看藍色短針指到哪裡？'+(lv>1?'紅色長針呢？':''),'Look where the short blue hand points.'+(lv>1?' And the long red hand?':''));else sayL(ex[0],ex[1],ex[2]);});});}
   else{const st={H:12,M:0};dl.set(12,0);sayTime(ck.t,[WORDS[d[0]][0]+'，撥到',WORDS[d[0]][3]+'. Set the clock to']);
     dialDrag(dl,lv,st);if(lv===1)later(1500,()=>glowNum(h,'#3a7bff'));
     const tip=live(box(cPlay,10,364,340,50,'','tipbox'),()=>'<div style="text-align:center;font-size:19px;font-weight:900;color:#fff6c8">'+(lv===1?L('轉動短針指到數字','Turn the short hand to the number'):L('靠近中間轉短針，外圈轉長針','Near the center: short hand. Outside: long hand'))+'</div>');
@@ -1541,10 +1709,10 @@ function openClock(){const lv=SES.lv;if(SES.round===0&&!SES.learned){SES.learned
     tap(ok,()=>{if(ck.st!=='q')return;if(st.H===h&&st.M===m){clockRight();return;}
       miss();ck.wrong++;sfx.no();bounce(dl.face,'shake');hintNums();
       if(ck.wrong===1){sayL(`短針要指到${h}`+(lv>1?`，長針要指到${minNum(m)}`:'')+'。看發亮的數字！',`The short hand goes to ${h}`+(lv>1?`, the long hand to ${minNum(m)}`:'')+'. Look at the glowing numbers!');}
-      else{/* 두 번 틀리면 정답 바늘을 천천히 움직여 보여 주고 설명 */ck.st='show';dl.set(h,m,true);const ex=clockExplain(h,m);sayL(ex[0],ex[1]);later(1200,()=>{const p=cen(dl.face);burst(p.x,p.y,['✨'],8,90);});later(5200,()=>{if(cur==='clk'&&ck&&ck.st==='show'){ck.st='done';roundDone();}});}});
+      else{/* 두 번 틀리면 정답 바늘을 천천히 움직여 보여 주고 설명 */ck.st='show';dl.set(h,m,true);const ex=clockExplain(h,m);sayL(ex[0],ex[1],ex[2]);later(1200,()=>{const p=cen(dl.face);burst(p.x,p.y,['✨'],8,90);});later(5200,()=>{if(cur==='clk'&&ck&&ck.st==='show'){ck.st='done';roundDone();}});}});
     setHint(()=>handTap(dl.face));}}
 function clockRight(){ck.st='ok';sfx.yay();confetti(30);ck.setHands(ck.h,ck.m);const p=cen(ck.face);burst(p.x,p.y,['⭐','✨','💛'],12,110);popHTML(rbTime(ck.t),180,120);
-  const ex=clockExplain(ck.h,ck.m);later(300,()=>sayL('答對了！'+ex[0],'Right! '+ex[1]));learn(ck.day[0]);later(3400,()=>roundDone());}
+  const ex=clockExplain(ck.h,ck.m);later(300,()=>sayL('答對了！'+ex[0],'Right! '+ex[1],'맞아요! '+ex[2]));learn(ck.day[0]);later(3400,()=>roundDone());}
 
 /* ---------- 貼紙簿 / 字卡 ---------- */
 const B=$('book');let bookTab='animals';
@@ -1561,7 +1729,7 @@ function drawBook(){B.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
       area.appendChild(c);if(n)tap(c,()=>{sayW(a.k);bounce(c);});});}
   else{const got=BOOKWORDS.filter(k=>D.words[k]).length;const h=document.createElement('div');h.style.cssText='width:100%;font-size:18px;font-weight:900;color:#fff6c8;text-align:center';h.textContent=L('學會了 '+got+' / '+BOOKWORDS.length+' 個字卡','Learned '+got+' / '+BOOKWORDS.length+' words');area.appendChild(h);
     BOOKWORDS.forEach(k=>{const has=!!D.words[k];const c=document.createElement('div');c.className='card'+(has?'':' lock');c.style.width='102px';c.style.minHeight='78px';c.style.padding='4px';
-      c.innerHTML=has?'<div style="font-size:'+(D.lang==='en'?17:21)+'px;font-weight:900;color:#fff6c8">'+rb(k)+'</div><div style="font-size:15px;font-weight:900;color:#e6e2ff">'+(D.lang==='en'?WORDS[k][0]:WORDS[k][3])+'</div>':'<div style="font-size:26px;color:#6c63d6">？</div>';area.appendChild(c);
+      c.innerHTML=has?'<div style="font-size:'+(D.lang==='zh'?21:17)+'px;font-weight:900;color:#fff6c8">'+rb(k)+'</div><div style="font-size:15px;font-weight:900;color:#e6e2ff">'+(D.lang!=='zh'?WORDS[k][0]:WORDS[k][3])+'</div>':'<div style="font-size:26px;color:#6c63d6">？</div>';area.appendChild(c);
       if(has)tap(c,()=>{sayW(k);bounce(c);});});}}
 
 
@@ -1608,7 +1776,7 @@ function openShapes(){show('shp');drawRoundDots(sDots);sPlay.innerHTML='';const 
   const ask=()=>{if(sq.mode==='pic')return '<div class="fill" style="width:56px;height:56px">'+blockSVG(k,col)+'</div><div class="bt">'+rb(k)+'</div>';
     if(sq.mode==='word')return '<div style="font-size:17px">'+rb(col)+'</div><div style="font-size:19px">'+rb(k)+'</div>';return askHTML('listen');};
   live(bb,ask);bb.style.display='flex';tap(bb,()=>speakShape());
-  const ins=box(sPlay,10,4,186,110,'','instr');ins.style.position='absolute';ins.style.fontSize='19px';live(ins,()=>D.lang==='en'?'<span class="w en">Put the block in its hole</span>':'把積木'+rb('putin'));
+  const ins=box(sPlay,10,4,186,110,'','instr');ins.style.position='absolute';ins.style.fontSize='19px';live(ins,()=>D.lang==='ko'?'<span class="w en ko">블록을 맞는 구멍에 넣어요</span>':D.lang==='en'?'<span class="w en">Put the block in its hole</span>':'把積木'+rb('putin'));
   later(500,speakShape);if(sq.mode==='pic')setHint(()=>handDrag(sq.el,sq.holes[k]));}
 function speakShape(){learn(sq.k);learn(sq.col);learn('putin');if(SES.lv===1)sayL('把'+WORDS[sq.k][0]+'放進去','Put the '+WORDS[sq.k][3]+' in');else sayL('把'+WORDS[sq.col][0]+'的'+WORDS[sq.k][0]+'放進去','Put the '+WORDS[sq.col][3]+' '+WORDS[sq.k][3]+' in');}
 function dropBlock(e,h){if(!sq||sq.st!=='ask')return false;const k2=e.dataset.k,c2=e.dataset.c;
@@ -1617,7 +1785,7 @@ function dropBlock(e,h){if(!sq||sq.st!=='ask')return false;const k2=e.dataset.k,
   sq.st='in';e.dataset.lock=1;const q=cen(h);const bw=parseFloat(e.style.width);e.classList.remove('back');e.style.transform='';e.style.left=(q.x-bw/2)+'px';e.style.top=(q.y-60-bw/2)+'px';
   e.animate([{transform:'scale(1)',opacity:1},{transform:'scale(.75)',opacity:1,offset:.4},{transform:'scale(.2) translateY(20px)',opacity:0}],{duration:700,fill:'forwards'});
   sfx.clunk();later(300,()=>sfx.plop());h.innerHTML=holeSVG(k2);burst(q.x,q.y,['✨','⭐'],10,70);
-  later(800,()=>{popHTML(rb(sq.col)+' '+rb(sq.k),180,120);say(D.lang==='en'?WORDS[sq.col][3]+' '+WORDS[sq.k][3]:WORDS[sq.col][0]+'的'+WORDS[sq.k][0]);sfx.yay();});
+  later(800,()=>{popHTML(rb(sq.col)+' '+rb(sq.k),180,120);say(D.lang==='ko'?KOW[sq.col]+' '+KOW[sq.k]:D.lang==='en'?WORDS[sq.col][3]+' '+WORDS[sq.k][3]:WORDS[sq.col][0]+'的'+WORDS[sq.k][0]);sfx.yay();});
   later(2600,()=>{sq.st='done';roundDone();});return 'stay';}
 function fallbackPic(){if(sq.wrong>=2&&sq.mode!=='pic'){sq.mode='pic';live(sq.bb,()=>'<div class="fill" style="width:56px;height:56px">'+blockSVG(sq.k,sq.col)+'</div><div class="bt">'+rb(sq.k)+'</div>');}if(sq.wrong>=2)setHint(()=>handDrag(sq.el,sq.holes[sq.k]));}
 
@@ -1697,7 +1865,7 @@ function openCars(){show('car');drawRoundDots(cDots2);crPlay.innerHTML='';const 
   const ask=()=>cq.mode==='pic'?'<div class="fill" style="width:110px;height:66px">'+vehSVG(k)+'</div><div class="bt">'+rb(k)+'</div>':(cq.mode==='word'?'<div style="font-size:24px">'+rb(k)+'</div>':askHTML('listen'));
   live(bb,ask);bb.style.display='flex';tap(bb,()=>speakCar(true));
   const ins=box(crPlay,10,4,186,120,'','instr');ins.style.position='absolute';ins.style.fontSize='21px';
-  live(ins,()=>D.lang==='en'?'<span class="w en">Drive it into the garage</span>':'把車開進'+rb('garage'));
+  live(ins,()=>D.lang==='ko'?'<span class="w en ko">차고에 넣어요</span>':D.lang==='en'?'<span class="w en">Drive it into the garage</span>':'把車開進'+rb('garage'));
   later(500,()=>speakCar(true));if(cq.mode==='pic')setHint(()=>handDrag(cq.el,gar));}
 function speakCar(withSound){if(!cq)return;learn(cq.k);learn('garage');sayL('把'+WORDS[cq.k][0]+'開進車庫','Drive the '+WORDS[cq.k][3]+' into the garage');if(withSound&&SES&&SES.lv===3)later(2600,()=>{if(cq&&cq.st==='ask')vehSound(cq.k);});}
 function dropCar(e,gar){if(!cq||cq.st!=='ask')return false;const v=e.dataset.k;
@@ -1706,7 +1874,7 @@ function dropCar(e,gar){if(!cq||cq.st!=='ask')return false;const v=e.dataset.k;
     return false;}
   cq.st='in';e.dataset.lock=1;e.classList.remove('back');e.style.transform='';e.style.left='98px';e.style.top='206px';e.style.width='164px';e.style.height='96px';e.style.zIndex=5;
   vehSound(v);burst(180,230,['✨','⭐','🎉'],12,80);
-  later(900,()=>{popHTML(rb(v),180,130);say(D.lang==='en'?'The '+WORDS[v][3]+'!':WORDS[v][0]+'！');sfx.yay();});
+  later(900,()=>{popHTML(rb(v),180,130);say(D.lang==='ko'?KOW[v]+'!':D.lang==='en'?'The '+WORDS[v][3]+'!':WORDS[v][0]+'！');sfx.yay();});
   later(2200,()=>{gar.innerHTML=garageSVG(false);e.style.display='none';sfx.clunk();});
   later(3200,()=>{cq.st='done';roundDone();});return 'stay';}
 
@@ -1748,7 +1916,7 @@ function skipStrip(a,n,y){const wrap=box(mPlay,10,y,340,56,'');const w=Math.min(
   for(let i=1;i<=n;i++){const e=box(wrap,x0+(i-1)*(w+4),0,w,52,'<span>'+(a*i)+'</span>','sbox');els.push(e);}return els;}
 /* 跳著數: 一個一個亮起來 */
 function countUp(a,els,step,from){step=step||800;from=from||0;els.forEach((e,i)=>later(from+i*step,()=>{e.classList.add('lit');const bd=e.querySelector('.pbadge');if(bd)bd.textContent=(i+1)*a;sfx.tick();}));
-  say(D.lang==='en'?els.map((_,i)=>(i+1)*a).join(', '):els.map((_,i)=>numZh((i+1)*a)).join('、'));}
+  say(D.lang!=='zh'?els.map((_,i)=>(i+1)*a).join(', '):els.map((_,i)=>numZh((i+1)*a)).join('、'));}
 function mulOpts(a,b){const ans=a*b;const c=[a*(b+1),a*(b-1),(a+1)*b,(a-1)*b,ans+1,ans-1,ans+2,ans+10].filter(x=>x>0&&x!==ans);const out=[ans];for(const x of shuffle(c)){if(out.length>=3)break;if(!out.includes(x))out.push(x);}return shuffle(out);}
 
 function openMul(){const lv=SES.lv;if(SES.round===0&&!SES.learned){SES.learned=1;mulLearn(lv,()=>openMul());return;}
@@ -1798,14 +1966,14 @@ function mulLearn(lv,done){show('mul');drawRoundDots(mDots);mPlay.innerHTML='';m
     const top=s.eq||s.quiz?88:20;
     if(s.plates){const [a,b]=s.plates;const wrap=box(holder,0,top,360,b>5?200:120,'');const els=[];const rows=b>5?2:1,cols=Math.ceil(b/rows),w=(340-(cols-1)*6)/cols,ph=((b>5?200:120)-(rows-1)*6)/rows;
       for(let i=0;i<b;i++){const r=Math.floor(i/cols),c=i%cols;els.push(box(wrap,10+c*(w+6),r*(ph+6),w,ph,'<div class="pitems">'+Array.from({length:a},()=>itemSVG(a)).join('')+'</div><div class="pbadge"></div>','plate'));}
-      if(s.tap){let n=0;nx.style.display='none';els.forEach(e=>tap(e,()=>{if(busy||e.classList.contains('lit'))return;n++;e.classList.add('lit');e.querySelector('.pbadge').textContent=n*a;say(D.lang==='en'?String(n*a):numZh(n*a));
+      if(s.tap){let n=0;nx.style.display='none';els.forEach(e=>tap(e,()=>{if(busy||e.classList.contains('lit'))return;n++;e.classList.add('lit');e.querySelector('.pbadge').textContent=n*a;say(D.lang!=='zh'?String(n*a):numZh(n*a));
           if(n===b){L8(900,()=>{const eq=holder.querySelector('.eqbox');if(eq)live(eq,()=>'<span class="eqn">'+a+' × '+b+' = <b>'+(a*b)+'</b></span><div class="eqr">'+rhymeRb(a,b)+'</div>');finish();});}}));
         sayL(s.say[0],s.say[1]);setHint(()=>handTap(els.find(e=>!e.classList.contains('lit'))||els[0]));return;}
       sayL(s.say[0],s.say[1]);els.forEach((e,i)=>L8(2200+i*700,()=>{e.classList.add('lit');e.querySelector('.pbadge').textContent=(i+1)*a;sfx.tick();}));}
     if(s.strip){const [a,n]=s.strip;const w=Math.min(60,(340-(n-1)*4)/n),x0=(340-(n*w+(n-1)*4))/2;const els=[];
       for(let i=1;i<=n;i++)els.push(box(holder,10+x0+(i-1)*(w+4),top+40,w,56,'<span>'+(a*i)+'</span>','sbox'));
       if(s.tapStrip){let k=0;nx.style.display='none';els.forEach((e,i)=>tap(e,()=>{if(busy)return;if(i!==k){sfx.no();bounce(e,'shake');sayL('照順序，下一個是'+(a*(k+1)),'In order! Next is '+(a*(k+1)));return;}
-          k++;e.classList.add('lit');sfx.tick();say(D.lang==='en'?String(a*k):numZh(a*k));if(k===n)L8(800,finish);else setHint(()=>handTap(els[k]));}));
+          k++;e.classList.add('lit');sfx.tick();say(D.lang!=='zh'?String(a*k):numZh(a*k));if(k===n)L8(800,finish);else setHint(()=>handTap(els[k]));}));
         sayL(s.say[0],s.say[1]);setHint(()=>handTap(els[0]));return;}
       sayL(s.say[0],s.say[1]);els.forEach((e,i)=>L8(900+i*620,()=>{e.classList.add('lit');sfx.tick();}));}
     if(s.quiz){const [a,b]=s.quiz;const e=box(holder,10,0,340,72,'','eqbox');live(e,()=>'<span class="eqn">'+a+' × '+b+' = <b>?</b></span>');
@@ -1844,10 +2012,10 @@ function superIconSVG(){return SV('0 0 200 110','<rect x="10" y="20" width="180"
   '<g transform="translate(118 58) scale(.42)">'+cartSVG().replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(24 66) scale(.34)">'+goodsSVG('juice').replace(/<\/?svg[^>]*>/g,'')+'</g>');}
 
 function qtyParts(k,n){return numParts(n,true).concat([GOODS[k][0]]);}
-function goodsRb(k,n){const p=n?qtyParts(k,n):[];const w=WORDS[k];if(D.lang==='en')return '<span class="w en">'+(n?n+' ':'')+(n>1?GOODS[k][1]:w[3])+'</span>';
+function goodsRb(k,n){const p=n?qtyParts(k,n):[];const w=WORDS[k];if(D.lang==='ko')return '<span class="w en ko">'+KOW[k]+(n?' '+n+KOCNT[k]:'')+'</span>';if(D.lang==='en')return '<span class="w en">'+(n?n+' ':'')+(n>1?GOODS[k][1]:w[3])+'</span>';
   return rbRaw(p.map(x=>x[0]).join('')+w[0],p.map(x=>x[1]).concat([w[1]]).join(' '),p.map(x=>x[2]).concat([w[2]]).join(' '),'');}
-function goodsSay(k,n){return D.lang==='en'?n+' '+(n>1?GOODS[k][1]:WORDS[k][3]):qtyParts(k,n).map(x=>x[0]).join('')+WORDS[k][0];}
-function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));return D.lang==='en'?'Mom says: please buy '+it.join(' and ')+'.':'媽媽說：請買'+it.join('和')+'。';}
+function goodsSay(k,n){if(D.lang==='ko')return KOW[k]+(n?' '+(KONAT[n]||n)+' '+KOCNT[k]:'');return D.lang==='en'?n+' '+(n>1?GOODS[k][1]:WORDS[k][3]):qtyParts(k,n).map(x=>x[0]).join('')+WORDS[k][0];}
+function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));if(D.lang==='ko')return '엄마 말: '+it.join(', ')+' 사 주세요.';return D.lang==='en'?'Mom says: please buy '+it.join(' and ')+'.':'媽媽說：請買'+it.join('和')+'。';}
 
 const SU=$('sup');
 bleed(box(SU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#ffe9c4,#ffd89a)';
@@ -1885,7 +2053,7 @@ function dropGood(k){if(!sp||sp.st!=='shop')return;const it=sp.list.find(x=>x[0]
   sp.got[k]=have+1;sfx.plop();bounce(sp.cart);
   const ic=document.createElement('span');ic.className='cic';ic.innerHTML=goodsSVG(k);sp.inCart.appendChild(ic);
   const row=sp.card.querySelector('.lrow[data-k="'+k+'"] .lc');if(row){row.textContent=sp.got[k]+'/'+it[1];if(sp.got[k]>=it[1])row.parentElement.classList.add('done');}
-  say(D.lang==='en'?String(sp.got[k]):numParts(sp.got[k],true).map(x=>x[0]).join('')+GOODS[k][0][0]+WORDS[k][0]);
+  say(D.lang==='ko'?KOW[k]+' '+(KONAT[sp.got[k]]||sp.got[k])+' '+KOCNT[k]:D.lang==='en'?String(sp.got[k]):numParts(sp.got[k],true).map(x=>x[0]).join('')+GOODS[k][0][0]+WORDS[k][0]);
   if(sp.list.every(([kk,n])=>(sp.got[kk]||0)>=n)){sp.st='full';setHint(null);later(900,()=>{sfx.yay();confetti(30);sayL('都買齊了！','Got everything!');
     if(sp.lv===3)later(1600,()=>checkout());else later(2200,()=>{sp.st='done';roundDone();});});}
   else{const nx=sp.list.find(([kk,n])=>(sp.got[kk]||0)<n);if(sp.mode==='pic'&&nx)setHint(()=>handDrag(sp.shelf[nx[0]],sp.cart));}}
@@ -1902,7 +2070,7 @@ function checkout(){sp.st='pay';const total=sp.list.reduce((s,[k,n])=>s+GOODS[k]
 function payCoin(v){if(!sp||sp.st!=='pay')return;sp.paid.push(v);const s=sp.paid.reduce((a,b)=>a+b,0);const e=document.createElement('span');e.className='tcoin';e.innerHTML=coinSVG(v);sp.tray.appendChild(e);sfx.coin();sp.upd();
   if(s===sp.total){sp.st='paid';later(500,()=>{sfx.yay();confetti(40);sayL('剛好'+sp.total+'元！謝謝光臨！','Exactly '+sp.total+' dollars! Thank you!');later(2600,()=>{sp.st='done';roundDone();});});}
   else if(s>sp.total){miss();sp.wrong++;sfx.no();sayL('太多了！再試一次，先用10元，再用5元和1元。','Too much! Try again. Use 10s first, then 5s and 1s.');sp.st='reset';later(1200,()=>{if(sp&&sp.st==='reset'){sp.paid=[];sp.tray.innerHTML='';sp.upd();sp.st='pay';}});}
-  else say(D.lang==='en'?String(s):numParts(s,false).map(x=>x[0]).join('')+'元');}
+  else say(D.lang==='ko'?s+'원':D.lang==='en'?String(s):numParts(s,false).map(x=>x[0]).join('')+'元');}
 
 /* ----- 先學一學 ----- */
 const SLEARN=[
@@ -1936,7 +2104,7 @@ function superLearn(lv,done){show('sup');drawRoundDots(suDots);suPlay.innerHTML=
     if(s.tryGet){const [k,n]=s.tryGet[0];nx.style.display='none';const ks=shuffle([k,'apple','milkbox'].filter((x,i,a)=>a.indexOf(x)===i)).slice(0,3);const els={};ks.forEach((kk,i)=>{els[kk]=gbox(10+i*118,10,kk);});
       const ct=box(H,100,200,170,138,cartSVG());const cnt=box(H,10,150,150,44,'','tipbox');let got=0;const upd=()=>live(cnt,()=>'<span style="font-size:24px;font-weight:900;color:#ffe27a">'+got+' / '+n+'</span>');upd();
       for(const kk in els)drag(els[kk],{word:kk,targets:[ct],onDrop:()=>{if(busy)return false;if(kk!==k){sfx.no();bounce(els[kk],'shake');sayL('不是這個喔，要'+WORDS[k][0],'Not that one. We need '+GOODS[k][1]);return false;}
-        got++;upd();sfx.plop();bounce(ct);say(D.lang==='en'?String(got):numParts(got,true).map(x=>x[0]).join(''));if(got>=n)L8(700,finish);return false;}});
+        got++;upd();sfx.plop();bounce(ct);say(D.lang==='ko'?(KONAT[got]||String(got)):D.lang==='en'?String(got):numParts(got,true).map(x=>x[0]).join(''));if(got>=n)L8(700,finish);return false;}});
       sayL(s.say[0],s.say[1]);setHint(()=>handDrag(els[k],ct));return;}
     if(s.tryPay){const total=s.tryPay;nx.style.display='none';const tr=box(H,10,10,340,90,'','tray');const sm=box(H,10,108,340,44,'','tipbox');let paid=0;const upd=()=>live(sm,()=>'<span style="font-size:22px;font-weight:900;color:#fff6c8">'+L('付了','Paid')+' '+paid+' / '+total+' '+L('元','dollars')+'</span>');upd();
       [1,5,10].forEach((v,i)=>{const c=box(H,30+i*104,170,96,96,coinSVG(v),'coin');tap(c,()=>{if(busy)return;paid+=v;const e=document.createElement('span');e.className='tcoin';e.innerHTML=coinSVG(v);tr.appendChild(e);sfx.coin();upd();

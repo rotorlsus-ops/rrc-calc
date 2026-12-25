@@ -87,6 +87,19 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
 .mopt.dim{opacity:.35}.mopt.right{background:#3f9a37;border-color:#fff36b}
 .eqbox{background:#1e1a50;border:3px solid #ffd85a;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;cursor:pointer}
 .eqn{font-size:40px;font-weight:900;color:#fff}.eqn b{color:#ffe27a}.eqr{font-size:22px;font-weight:900;color:#ffe27a}
+.shelf{background:#8a5a2a;border:4px solid #5a3416;border-radius:12px;box-shadow:inset 0 -10px 0 #6a4220,inset 0 116px 0 -108px #6a4220}
+.good{background:#2e2a78;border:3px solid #ffd85a;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:2px;z-index:10}
+.good .gl{font-size:16px;height:auto;color:#fff6c8}
+.listcard{background:#1e1a50;border:3px solid #ffd85a;border-radius:16px;padding:4px 8px;color:#fff6c8;font-weight:900;cursor:pointer;z-index:8;overflow:hidden}
+.listcard .lt{font-size:16px;color:#ffe27a}.lrow{display:flex;align-items:center;gap:6px;font-size:17px;margin-top:2px}.lrow .li{width:36px;height:32px;display:inline-block}.lrow .li svg{width:36px;height:32px}
+.lrow .lq{font-size:26px}.lrow .ln{flex:1}.lrow .lc{font-size:20px;color:#ffe27a;min-width:38px;text-align:right}.lrow.done .lc{color:#7fe36b}.lrow.done .lc::after{content:' ✓'}
+.cartin{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:0;z-index:12;pointer-events:none}.cic svg{width:30px;height:28px}
+.pilltag{background:#ff7a3d;border:2px solid #ffe27a;border-radius:12px;color:#fff;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center}
+.paypane{background:#1e1a50;border:4px solid #ffd85a;border-radius:20px;z-index:40}
+.receipt{background:#2e2a78;border:3px solid #6b67b6;border-radius:14px;color:#fff6c8;font-weight:900;padding:4px 10px;font-size:18px}.receipt .lt{color:#ffe27a;font-size:18px}
+.rrow{display:flex;justify-content:space-between;margin-top:3px}.rtot{margin-top:6px;font-size:22px;text-align:right}.rtot b{color:#ffe27a;font-size:30px}
+.tray{background:#2a6a5a;border:3px dashed #ffe27a;border-radius:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;padding:2px}.tcoin svg{width:48px;height:48px}
+.coin{cursor:pointer}
 .tipbox{background:#2a1c5c;border:3px solid #ffd85a;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:2px 8px;text-align:center}
 .pdot{border-radius:50%;background:#ffe14d;border:4px solid #ff8a1f;box-shadow:0 0 14px #ffe14d;cursor:pointer}
 .steamc{position:absolute;border-radius:50%;background:#e9eefc;pointer-events:none;z-index:40}
@@ -135,6 +148,7 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
   <div id="shp" class="scr"></div>
   <div id="car" class="scr"></div>
   <div id="mul" class="scr"></div>
+  <div id="sup" class="scr"></div>
   <div id="book" class="scr"></div>
   <div id="ov"></div>
   <div id="fx"></div>
@@ -339,7 +353,17 @@ const WORDS={
  greenlight:['綠燈','ㄌㄩˋ ㄉㄥ','lǜ dēng','Green light'],
  seatbelt:['安全帶','ㄢ ㄑㄩㄢˊ ㄉㄞˋ','ān quán dài','Seat belt'],
  helmet:['安全帽','ㄢ ㄑㄩㄢˊ ㄇㄠˋ','ān quán mào','Helmet'],
- times:['九九乘法','ㄐㄧㄡˇ ㄐㄧㄡˇ ㄔㄥˊ ㄈㄚˇ','jiǔ jiǔ chéng fǎ','Times Tables']
+ times:['九九乘法','ㄐㄧㄡˇ ㄐㄧㄡˇ ㄔㄥˊ ㄈㄚˇ','jiǔ jiǔ chéng fǎ','Times Tables'],
+ supermarket:['超市','ㄔㄠ ㄕˋ','chāo shì','Supermarket'],
+ apple:['蘋果','ㄆㄧㄥˊ ㄍㄨㄛˇ','píng guǒ','Apple'],
+ milkbox:['牛奶','ㄋㄧㄡˊ ㄋㄞˇ','niú nǎi','Milk'],
+ bread:['麵包','ㄇㄧㄢˋ ㄅㄠ','miàn bāo','Bread'],
+ tofu:['豆腐','ㄉㄡˋ ˙ㄈㄨ','dòu fu','Tofu'],
+ rice:['米','ㄇㄧˇ','mǐ','Rice'],
+ juice:['果汁','ㄍㄨㄛˇ ㄓ','guǒ zhī','Juice'],
+ cabbage:['高麗菜','ㄍㄠ ㄌㄧˋ ㄘㄞˋ','gāo lì cài','Cabbage'],
+ payfirst:['先付錢','ㄒㄧㄢ ㄈㄨˋ ㄑㄧㄢˊ','xiān fù qián','Pay first'],
+ walkslow:['慢慢走','ㄇㄢˋ ㄇㄢˋ ㄗㄡˇ','màn màn zǒu','Walk slowly']
 };
 const BOOKWORDS=Object.keys(WORDS);
 function rbRaw(zh,zy,py,en){if(D.lang==='en')return '<span class="w en">'+en+'</span>';const ch=[...zh];if(D.ruby==='none')return '<span class="w">'+zh+'</span>';const sy=(D.ruby==='py'?py:zy).split(' ');let i=0;return '<span class="w">'+ch.map(c=>/[，。！？、]/.test(c)?c:'<ruby>'+c+'<rt>'+(sy[i++]||'')+'</rt></ruby>').join('')+'</span>';}
@@ -358,7 +382,7 @@ function live(el,fn){el._r=fn;el.innerHTML=fn();LIVE.add(el);return el;}
 /* 字太長(像 Strawberry)放不下時，自動把字縮小，不會跑出框外 */
 function fitWords(){const roots=[document.querySelector('.scr.on'),OV,fxL];for(const r of roots){if(!r)continue;for(const s of r.querySelectorAll('.w')){const c=s.parentElement&&(s.parentElement.closest('.wl,.a')||s.parentElement);if(!c||!c.clientWidth)continue;if(s._fs){s.style.fontSize='';s._fs=0;}if(c.scrollWidth<=c.clientWidth+1)continue;let f=parseFloat(getComputedStyle(s).fontSize)||16,n=0;while(c.scrollWidth>c.clientWidth+1&&f>9&&n++<24){f-=1;s.style.fontSize=f+'px';s._fs=1;}}}}
 /* 질문 카드·말풍선·보기 버튼: 글씨가 카드보다 크면 카드에 들어갈 때까지 글씨 전체를 줄인다 */
-function fitBoxes(){const roots=[document.querySelector('.scr.on'),OV];for(const r of roots){if(!r)continue;for(const e of r.querySelectorAll('.instr,.bubble,.opt,.narr,.tipbox,.eqbox')){if(!e.clientHeight||!e.clientWidth||e.offsetParent===null)continue;
+function fitBoxes(){const roots=[document.querySelector('.scr.on'),OV];for(const r of roots){if(!r)continue;for(const e of r.querySelectorAll('.instr,.bubble,.opt,.narr,.tipbox,.eqbox,.listcard,.receipt')){if(!e.clientHeight||!e.clientWidth||e.offsetParent===null)continue;
     const over=()=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2;
     /* 이 카드와 안쪽 글씨 크기를 같은 비율로 줄인다 (원래 크기는 기억해 둠) */
     const els=[e,...e.querySelectorAll('[style*="font-size"],.w')];
@@ -780,7 +804,7 @@ function fitBg(){const sv=$('bg').firstChild;if(sv)sv.setAttribute('viewBox',(-E
 
 /* ---------- 畫面、按鈕 ---------- */
 let cur='title';
-const DARK=new Set(['kitchen','hosp','park','zoo','scene','clk','shp','car','mul']);
+const DARK=new Set(['kitchen','hosp','park','zoo','scene','clk','shp','car','mul','sup']);
 function show(id){GEN++;for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id===id);cur=id;setHint(null);stopSpeak();$('bg').style.visibility=DARK.has(id)?'hidden':'visible';OV.style.display='none';}
 const TOG=[];
 function togBtn(p,x,y,kind){const e=box(p,x,y,kind==='ruby'?78:46,42,'','round');if(kind==='ruby')e.style.borderRadius='21px';if(kind==='lang')e.style.fontSize='17px';
@@ -804,8 +828,9 @@ const PLACES={
  clock:{key:'clock',icon:()=>clockIconSVG(),col:'#1a3a8a',rounds:4},
  shapes:{key:'shapes',icon:()=>shapeIconSVG(),col:'#2f7a74',rounds:4},
  cars:{key:'vehicles',icon:()=>carIconSVG(),col:'#9a3a1a',rounds:4},
- times:{key:'times',icon:()=>timesIconSVG(),col:'#2a6a9a',rounds:4}};
-const PORDER=['market','hosp','park','kinder','zoo','clock','shapes','cars','times'];
+ times:{key:'times',icon:()=>timesIconSVG(),col:'#2a6a9a',rounds:4},
+ super:{key:'supermarket',icon:()=>superIconSVG(),col:'#b8443a',rounds:3}};
+const PORDER=['market','hosp','park','kinder','zoo','clock','shapes','cars','times','super'];
 let SES=null;
 /* 學習進度: 答對的題目這一關不再出現；答錯的題目之後會再出現一次複習 */
 function prog(pl,lv){const k=pl+lv;if(!D.mast)D.mast={};if(!D.rev)D.rev={};if(!D.mast[k])D.mast[k]=[];if(!D.rev[k])D.rev[k]=[];return {k,m:D.mast[k],r:D.rev[k]};}
@@ -817,7 +842,7 @@ function buildQueue(pl,lv,n){const pool=poolOf(pl,lv);const P=prog(pl,lv);
   const q=[];if(fresh.length)q.push(fresh.shift());
   while(q.length<n&&(rev.length||fresh.length)){if(rev.length)q.push(rev.shift());if(q.length<n&&fresh.length)q.push(fresh.shift());}
   if(!q.length)q.push(pick(pool));save();return q;}
-function startLevel(pl,lv){const q=buildQueue(pl,lv,PLACES[pl].rounds);SES={pl,lv,round:0,queue:q,base:q.length,rounds:q.length,requeued:[],qwrong:0,wrong:0,scene:['market','hosp','park','zoo','cars'].includes(pl),sceneDone:false};PLACES[pl].start();}
+function startLevel(pl,lv){const q=buildQueue(pl,lv,PLACES[pl].rounds);SES={pl,lv,round:0,queue:q,base:q.length,rounds:q.length,requeued:[],qwrong:0,wrong:0,scene:['market','hosp','park','zoo','cars','super'].includes(pl),sceneDone:false};PLACES[pl].start();}
 function curQ(){return SES.queue[SES.round];}
 function scoreQ(){const id=curQ();const P=prog(SES.pl,SES.lv);
   if(SES.qwrong===0){if(!P.m.includes(id))P.m.push(id);const i=P.r.indexOf(id);if(i>=0)P.r.splice(i,1);}
@@ -860,12 +885,12 @@ function drawMap(){MP.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
   const hb=box(MP,10,10,46,42,'🏠','round');tap(hb,goTitle);
   box(MP,62,10,88,42,'⭐ '+D.stars,'pill').style.fontSize='18px';
   togBtn(MP,154,10,'ruby');togBtn(MP,236,10,'lang');togBtn(MP,286,10,'sound');
-  PORDER.forEach((pk,i)=>{const P=PLACES[pk];const x=i%2?186:10,y=58+Math.floor(i/2)*100;
+  PORDER.forEach((pk,i)=>{const P=PLACES[pk];const x=i%2?186:10,y=58+Math.floor(i/2)*88;
     const st=[1,2,3].reduce((a,l)=>a+(D.best[pk+l]||0),0);
-    const c=box(MP,x,y,164,94,'<div class="ic" style="height:44px">'+P.icon()+'</div><div class="wl" style="font-size:18px;height:auto">'+wl(P.key)+'</div><div style="font-size:14px;color:#ffe27a;font-weight:900">⭐ '+st+' / 9</div>','place');
+    const c=box(MP,x,y,164,82,'<div class="ic" style="height:36px">'+P.icon()+'</div><div class="wl" style="font-size:17px;height:auto">'+wl(P.key)+'</div><div style="font-size:13px;color:#ffe27a;font-weight:900">⭐ '+st+' / 9</div>','place');
     c.style.background='linear-gradient('+P.col+',#1e1a50)';tap(c,()=>{sayW(P.key);openLevels(pk);});});
-  const bk=live(box(MP,186,458,164,94,'','btn'),()=>'📒 '+L('貼紙簿','Sticker Book'));Object.assign(bk.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'22px',color:'#ffe9a0'});tap(bk,()=>openBook());
-  live(box(MP,10,560,340,48,''),()=>'<div style="font-size:17px;font-weight:900;color:#fff6c8;text-align:center;line-height:1.3">'+L('按「中/EN」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN to switch language')+'</div>');}
+  const bk=live(box(MP,10,498,340,52,'','btn'),()=>'📒 '+L('貼紙簿','Sticker Book'));Object.assign(bk.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'22px',color:'#ffe9a0'});tap(bk,()=>openBook());
+  live(box(MP,10,556,340,48,''),()=>'<div style="font-size:17px;font-weight:900;color:#fff6c8;text-align:center;line-height:1.3">'+L('按「中/EN」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN to switch language')+'</div>');}
 
 /* ---------- 關卡選擇 ---------- */
 const LVS=$('levels');let LVPL='market';
@@ -878,7 +903,8 @@ const LVDESC={
  clock:[['整點：三點','O\'clock'],['半點：三點半','Half past'],['五分鐘：三點十分','Every 5 minutes']],
  shapes:[['3 種形狀・看圖片','3 shapes · pictures'],['5 種形狀・顏色','5 shapes · colors'],['7 種形狀・聽聲音','7 shapes · listen']],
  cars:[['4 種車・看圖片','4 vehicles · pictures'],['8 種車・看文字','8 vehicles · words'],['12 種車・聽聲音','12 vehicles · listen']],
- times:[['2 和 5 的乘法・數盤子','2s and 5s · count plates'],['3 和 4 的乘法・跳著數','3s and 4s · skip count'],['6 到 9 的乘法・背口訣','6s to 9s · remember']]};
+ times:[['2 和 5 的乘法・數盤子','2s and 5s · count plates'],['3 和 4 的乘法・跳著數','3s and 4s · skip count'],['6 到 9 的乘法・背口訣','6s to 9s · remember']],
+ super:[['買一樣東西・看圖片','One item · pictures'],['數數量・看文字','Count how many · words'],['聽媽媽說・用硬幣付錢','Listen to Mom · pay with coins']]};
 function openLevels(pk){LVPL=pk;show('levels');LVS.innerHTML='';const P=PLACES[pk];
   const b=box(LVS,10,10,46,42,'◀','round');tap(b,openMap);togBtn(LVS,154,10,'ruby');togBtn(LVS,236,10,'lang');togBtn(LVS,286,10,'sound');
   const hd=box(LVS,10,64,340,120,'<div class="ic" style="height:84px">'+P.icon()+'</div><div class="wl" style="font-size:26px">'+wl(P.key)+'</div>','place');hd.style.background='linear-gradient('+P.col+',#1e1a50)';hd.style.cursor='default';
@@ -1783,9 +1809,149 @@ function mulLearn(lv,done){show('mul');drawRoundDots(mDots);mPlay.innerHTML='';m
   tap(nx,()=>{if(busy)return;const s=steps[si];if(s&&!s.tap&&!s.tapStrip&&!s.quiz){si++;run();}});
   run();}
 
+/* ---------- 超市: 把媽媽要的東西放進推車 → 數數量 → 用硬幣付錢 ---------- */
+/* [key, 量詞[字,注音,拼音], 英文複數, 價錢] */
+const GOODS={apple:[['顆','ㄎㄜ','kē'],'apples',10],banana:[['根','ㄍㄣ','gēn'],'bananas',5],carrot:[['根','ㄍㄣ','gēn'],'carrots',5],fish:[['條','ㄊㄧㄠˊ','tiáo'],'fish',20],
+ watermelon:[['顆','ㄎㄜ','kē'],'watermelons',30],egg:[['顆','ㄎㄜ','kē'],'eggs',5],milkbox:[['瓶','ㄆㄧㄥˊ','píng'],'bottles of milk',15],bread:[['個','˙ㄍㄜ','ge'],'loaves of bread',10],
+ tofu:[['塊','ㄎㄨㄞˋ','kuài'],'blocks of tofu',10],rice:[['包','ㄅㄠ','bāo'],'bags of rice',25],juice:[['瓶','ㄆㄧㄥˊ','píng'],'bottles of juice',15],cabbage:[['顆','ㄎㄜ','kē'],'cabbages',20]};
+const GKEYS=Object.keys(GOODS);
+const SUPLV=[['apple','banana','milkbox','egg','bread','carrot','fish','juice'],
+ ['apple:2|milkbox:1','banana:3|bread:1','egg:2|juice:1','carrot:2|fish:1','tofu:1|apple:3','cabbage:1|banana:2','rice:1|egg:3','watermelon:1|milkbox:2'],
+ ['apple:1|banana:1','milkbox:1|egg:2','bread:2|banana:1','juice:1|carrot:2','tofu:1|egg:1','apple:2|juice:1','cabbage:1|banana:2','fish:1|tofu:1']];
+function goodsSVG(k){
+ if(['banana','carrot','fish','watermelon'].includes(k))return foodSVG(k);
+ if(k==='apple')return SV('0 0 100 90','<path d="M50 24 Q30 10 18 30 Q6 58 30 80 Q40 88 50 82 Q60 88 70 80 Q94 58 82 30 Q70 10 50 24Z" fill="#ff4f6d" stroke="#a8123a" stroke-width="3"/><path d="M50 24 Q52 12 58 6" stroke="#6a3a1a" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M56 14 Q70 4 76 14 Q66 20 56 14Z" fill="#5fbf4a" stroke="#3f9a37" stroke-width="2"/><ellipse cx="34" cy="40" rx="7" ry="11" fill="#fff" opacity=".45"/>');
+ if(k==='egg')return SV('0 0 100 90','<ellipse cx="38" cy="50" rx="22" ry="28" fill="#fff6e6" stroke="#c9a070" stroke-width="3"/><ellipse cx="66" cy="54" rx="20" ry="26" fill="#f6dcb8" stroke="#c9a070" stroke-width="3"/><ellipse cx="32" cy="40" rx="5" ry="8" fill="#fff" opacity=".8"/>');
+ if(k==='milkbox')return SV('0 0 100 90','<path d="M30 26 L42 10 L58 10 L70 26 L70 86 L30 86Z" fill="#f4f7ff" stroke="#2f5fd0" stroke-width="3" stroke-linejoin="round"/><rect x="30" y="44" width="40" height="26" fill="#4fa8ff"/><path d="M38 60 Q44 50 50 60 Q56 50 62 60" stroke="#fff" stroke-width="3" fill="none"/><rect x="44" y="4" width="12" height="8" fill="#ff4f6d"/>');
+ if(k==='bread')return SV('0 0 100 90','<path d="M12 50 Q10 22 50 22 Q90 22 88 50 L84 80 Q50 86 16 80Z" fill="#e8a45a" stroke="#a8641e" stroke-width="3"/><path d="M30 36 L36 50 M48 32 L52 48 M66 34 L64 50" stroke="#fff3d6" stroke-width="4" stroke-linecap="round"/>');
+ if(k==='tofu')return SV('0 0 100 90','<path d="M14 40 L50 26 L88 38 L88 70 L52 84 L14 72Z" fill="#fffbea" stroke="#c9b88a" stroke-width="3" stroke-linejoin="round"/><path d="M14 40 L52 54 L88 38 M52 54 L52 84" stroke="#c9b88a" stroke-width="3" fill="none"/>');
+ if(k==='rice')return SV('0 0 100 90','<path d="M24 20 Q50 10 76 20 L82 84 L18 84Z" fill="#fff6dc" stroke="#c48a00" stroke-width="3" stroke-linejoin="round"/><rect x="24" y="42" width="52" height="24" rx="6" fill="#7fe36b"/>'+[0,1,2,3,4].map(i=>'<ellipse cx="'+(36+i*7)+'" cy="54" rx="2.5" ry="4" fill="#fff"/>').join('')+'<path d="M28 20 L72 20" stroke="#c48a00" stroke-width="4"/>');
+ if(k==='juice')return SV('0 0 100 90','<rect x="40" y="6" width="20" height="10" rx="3" fill="#3f9a37"/><path d="M38 16 L62 16 L66 28 L66 84 L34 84 L34 28Z" fill="#ff9f40" stroke="#c46a10" stroke-width="3" stroke-linejoin="round"/><circle cx="50" cy="56" r="11" fill="#ffd84a" stroke="#c48a00" stroke-width="2"/><rect x="38" y="22" width="5" height="50" rx="2" fill="#fff" opacity=".4"/>');
+ if(k==='cabbage')return SV('0 0 100 90','<circle cx="50" cy="50" r="34" fill="#9be07a" stroke="#3f9a37" stroke-width="3"/><path d="M50 18 Q30 40 50 84 M50 18 Q70 40 50 84 M20 44 Q50 36 80 44" stroke="#3f9a37" stroke-width="3" fill="none"/><path d="M30 26 Q50 40 70 26" stroke="#c8f0b0" stroke-width="5" fill="none"/>');
+ return '';}
+function cartSVG(){return SV('0 0 160 130','<path d="M4 14 L30 14 L44 92 L136 92" stroke="#5a6070" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 30 L150 30 L138 78 L46 78Z" fill="#4fa8ff" stroke="#1f5fb0" stroke-width="4" stroke-linejoin="round"/>'+
+  [60,82,104,126].map(x=>'<path d="M'+x+' 32 L'+(x-4)+' 76" stroke="#1f5fb0" stroke-width="3"/>').join('')+'<path d="M40 54 L144 54" stroke="#1f5fb0" stroke-width="3"/><circle cx="60" cy="112" r="11" fill="#2b2b3a"/><circle cx="122" cy="112" r="11" fill="#2b2b3a"/><circle cx="60" cy="112" r="4" fill="#cfd6e6"/><circle cx="122" cy="112" r="4" fill="#cfd6e6"/>');}
+function coinSVG(v){const big=v===10,c=v===1?['#e8a45a','#a8641e']:['#dfe6f0','#7a8494'];return SV('0 0 80 80','<circle cx="40" cy="40" r="'+(big?36:30)+'" fill="'+c[0]+'" stroke="'+c[1]+'" stroke-width="4"/><circle cx="40" cy="40" r="'+(big?28:23)+'" fill="none" stroke="'+c[1]+'" stroke-width="2" opacity=".6"/><text x="40" y="'+(big?53:51)+'" font-size="'+(big?34:30)+'" font-weight="900" text-anchor="middle" fill="#3a2418" font-family="Arial,sans-serif">'+v+'</text>');}
+function superIconSVG(){return SV('0 0 200 110','<rect x="10" y="20" width="180" height="84" rx="8" fill="#fff6dc" stroke="#c46a10" stroke-width="4"/><rect x="10" y="10" width="180" height="22" rx="6" fill="#ff4f6d"/><path d="M20 62 L180 62" stroke="#c98a4b" stroke-width="6"/>'+
+  '<g transform="translate(22 28) scale(.34)">'+goodsSVG('apple').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(66 26) scale(.36)">'+goodsSVG('milkbox').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(112 28) scale(.34)">'+goodsSVG('bread').replace(/<\/?svg[^>]*>/g,'')+'</g>'+
+  '<g transform="translate(118 58) scale(.42)">'+cartSVG().replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(24 66) scale(.34)">'+goodsSVG('juice').replace(/<\/?svg[^>]*>/g,'')+'</g>');}
+
+function qtyParts(k,n){return numParts(n,true).concat([GOODS[k][0]]);}
+function goodsRb(k,n){const p=n?qtyParts(k,n):[];const w=WORDS[k];if(D.lang==='en')return '<span class="w en">'+(n?n+' ':'')+(n>1?GOODS[k][1]:w[3])+'</span>';
+  return rbRaw(p.map(x=>x[0]).join('')+w[0],p.map(x=>x[1]).concat([w[1]]).join(' '),p.map(x=>x[2]).concat([w[2]]).join(' '),'');}
+function goodsSay(k,n){return D.lang==='en'?n+' '+(n>1?GOODS[k][1]:WORDS[k][3]):qtyParts(k,n).map(x=>x[0]).join('')+WORDS[k][0];}
+function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));return D.lang==='en'?'Mom says: please buy '+it.join(' and ')+'.':'媽媽說：請買'+it.join('和')+'。';}
+
+const SU=$('sup');
+bleed(box(SU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#ffe9c4,#ffd89a)';
+bleed(box(SU,0,540,360,100,''),'lrb').style.background='#c9b8a0';
+const suDots=topBar(SU,()=>openLevels('super'));
+const suPlay=box(SU,0,60,360,580,'');let sp=null;
+PLACES.super.pool=lv=>SUPLV[lv-1].slice();
+PLACES.super.start=()=>{openSuper();};PLACES.super.next=()=>{openSuper();};
+function parseList(id){return id.split('|').map(x=>{const [k,n]=x.split(':');return [k,+(n||1)];});}
+
+function drawShelf(items,y){const sh=box(suPlay,6,y,348,236,'','shelf');const els={};
+  items.forEach((k,i)=>{const r=Math.floor(i/3),c=i%3;const e=box(suPlay,14+c*112,y+8+r*116,104,104,'<div class="ic" style="height:66px">'+goodsSVG(k)+'</div><div class="wl gl">'+wl(k)+'</div>','good');e.dataset.k=k;els[k]=e;});
+  return els;}
+function listCard(list,mode){const card=box(suPlay,10,2,228,120,'','listcard');
+  live(card,()=>'<div class="lt">🛒 '+L('媽媽的購物單','Mom\'s list')+'</div>'+list.map(([k,n])=>'<div class="lrow" data-k="'+k+'">'+(mode==='listen'?'<span class="lq">❓</span>':'<span class="li">'+goodsSVG(k)+'</span>')+
+    '<span class="ln">'+(mode==='listen'?'':(mode==='pic'?wl(k):goodsRb(k,n)))+'</span><span class="lc">'+(sp&&sp.got?(sp.got[k]||0):0)+'/'+n+'</span></div>').join(''));return card;}
+
+function openSuper(){const lv=SES.lv;if(SES.round===0&&!SES.learned){SES.learned=1;superLearn(lv,()=>openSuper());return;}
+  show('sup');drawRoundDots(suDots);suPlay.innerHTML='';const list=parseList(curQ());const mode=lv===1?'pic':(lv===2?'word':(canSpeak()?'listen':'word'));
+  sp={list,mode,got:{},st:'shop',wrong:0,lv};
+  const mom=box(suPlay,244,0,110,122,animalSVG(AK.bunny,'happy'));tap(mom,()=>sayL(listSay(list),listSay(list)));
+  const momTag=box(suPlay,256,100,86,26,'','pilltag');live(momTag,()=>'👩 '+L('媽媽','Mom'));
+  sp.card=listCard(list,mode);tap(sp.card,()=>sayL(listSay(list),listSay(list)));
+  const need=list.map(x=>x[0]);const others=shuffle(GKEYS.filter(k=>!need.includes(k))).slice(0,6-need.length);
+  sp.shelf=drawShelf(shuffle(need.concat(others)),130);
+  const cart=box(suPlay,100,372,170,138,cartSVG());cart.dataset.k='cart';sp.cart=cart;const inCart=box(suPlay,130,372,130,50,'','cartin');sp.inCart=inCart;
+  for(const k in sp.shelf)drag(sp.shelf[k],{word:k,targets:[cart],onDrop:()=>{dropGood(k);return false;}});
+  later(500,()=>sayL(listSay(list),listSay(list)));
+  if(mode==='pic')setHint(()=>handDrag(sp.shelf[list[0][0]],cart));}
+function dropGood(k){if(!sp||sp.st!=='shop')return;const it=sp.list.find(x=>x[0]===k);
+  if(!it){miss();sp.wrong++;sfx.no();bounce(sp.shelf[k],'shake');sayL('媽媽沒有要'+WORDS[k][0]+'喔','Mom didn\'t ask for '+(GOODS[k][1]));
+    if(sp.wrong>=2){if(sp.mode!=='pic'){sp.mode='pic';sp.card.remove();sp.card=listCard(sp.list,'word');tap(sp.card,()=>sayL(listSay(sp.list),listSay(sp.list)));}const nx=sp.list.find(([kk,n])=>(sp.got[kk]||0)<n);if(nx)setHint(()=>handDrag(sp.shelf[nx[0]],sp.cart));}
+    return;}
+  const have=sp.got[k]||0;if(have>=it[1]){sfx.no();sayL(WORDS[k][0]+'已經夠了！','That\'s enough '+GOODS[k][1]+'!');return;}
+  sp.got[k]=have+1;sfx.plop();bounce(sp.cart);
+  const ic=document.createElement('span');ic.className='cic';ic.innerHTML=goodsSVG(k);sp.inCart.appendChild(ic);
+  const row=sp.card.querySelector('.lrow[data-k="'+k+'"] .lc');if(row){row.textContent=sp.got[k]+'/'+it[1];if(sp.got[k]>=it[1])row.parentElement.classList.add('done');}
+  say(D.lang==='en'?String(sp.got[k]):numParts(sp.got[k],true).map(x=>x[0]).join('')+GOODS[k][0][0]+WORDS[k][0]);
+  if(sp.list.every(([kk,n])=>(sp.got[kk]||0)>=n)){sp.st='full';setHint(null);later(900,()=>{sfx.yay();confetti(30);sayL('都買齊了！','Got everything!');
+    if(sp.lv===3)later(1600,()=>checkout());else later(2200,()=>{sp.st='done';roundDone();});});}
+  else{const nx=sp.list.find(([kk,n])=>(sp.got[kk]||0)<n);if(sp.mode==='pic'&&nx)setHint(()=>handDrag(sp.shelf[nx[0]],sp.cart));}}
+
+/* 結帳: 用 1元、5元、10元 硬幣剛好付錢 */
+function checkout(){sp.st='pay';const total=sp.list.reduce((s,[k,n])=>s+GOODS[k][2]*n,0);sp.total=total;sp.paid=[];
+  const pane=box(suPlay,6,124,348,412,'','paypane');
+  const rec=box(pane,10,8,328,150,'','receipt');live(rec,()=>'<div class="lt">🧾 '+L('結帳','Checkout')+'</div>'+sp.list.map(([k,n])=>'<div class="rrow"><span>'+goodsRb(k,n)+'</span><span>'+GOODS[k][2]*n+L('元',' dollars')+'</span></div>').join('')+'<div class="rtot">'+L('一共','Total')+' <b>'+total+'</b> '+L('元','dollars')+'</div>');
+  const tray=box(pane,10,166,328,88,'','tray');sp.tray=tray;
+  const sum=box(pane,10,258,328,40,'','tipbox');sp.sum=sum;const upd=()=>live(sum,()=>'<span style="font-size:22px;font-weight:900;color:#fff6c8">'+L('付了','Paid')+' '+sp.paid.reduce((a,b)=>a+b,0)+' / '+total+' '+L('元','dollars')+'</span>');upd();sp.upd=upd;
+  [1,5,10].forEach((v,i)=>{const c=box(pane,22+i*86,306,80,80,coinSVG(v),'coin');tap(c,()=>payCoin(v));});
+  const rs=box(pane,282,322,58,48,'↩️','round');rs.style.fontSize='24px';tap(rs,()=>{sp.paid=[];tray.innerHTML='';upd();sfx.pop();});
+  sayL('一共'+total+'元，用硬幣付錢。','The total is '+total+' dollars. Pay with coins.');setHint(()=>handTap(pane.querySelector('.coin:last-of-type')));}
+function payCoin(v){if(!sp||sp.st!=='pay')return;sp.paid.push(v);const s=sp.paid.reduce((a,b)=>a+b,0);const e=document.createElement('span');e.className='tcoin';e.innerHTML=coinSVG(v);sp.tray.appendChild(e);sfx.coin();sp.upd();
+  if(s===sp.total){sp.st='paid';later(500,()=>{sfx.yay();confetti(40);sayL('剛好'+sp.total+'元！謝謝光臨！','Exactly '+sp.total+' dollars! Thank you!');later(2600,()=>{sp.st='done';roundDone();});});}
+  else if(s>sp.total){miss();sp.wrong++;sfx.no();sayL('太多了！再試一次，先用10元，再用5元和1元。','Too much! Try again. Use 10s first, then 5s and 1s.');sp.st='reset';later(1200,()=>{if(sp&&sp.st==='reset'){sp.paid=[];sp.tray.innerHTML='';sp.upd();sp.st='pay';}});}
+  else say(D.lang==='en'?String(s):numParts(s,false).map(x=>x[0]).join('')+'元');}
+
+/* ----- 先學一學 ----- */
+const SLEARN=[
+ [{t:['看媽媽的購物單','Look at Mom\'s list'],show:'list',say:['媽媽的購物單上有蘋果。在架子上找到蘋果！','Mom\'s list says apple. Find the apple on the shelf!']},
+  {t:['把東西拖進推車','Drag it into the cart'],show:'drag',say:['用手指把蘋果拖到推車裡。','Use your finger to drag the apple into the cart.']},
+  {t:['換你！把香蕉放進推車','Your turn! Put a banana in the cart'],tryGet:[['banana',1]],say:['換你了！把香蕉放進推車。','Your turn! Put a banana in the cart.']}],
+ [{t:['數一數：兩顆蘋果','Count: 2 apples'],show:'count',say:['兩顆蘋果，要放兩次：一、二！','Two apples. Put in two times: one, two!']},
+  {t:['不一樣的量詞','Counting words'],show:'measure',say:['一顆蘋果、一根香蕉、一瓶牛奶、一條魚。','One apple, one banana, one bottle of milk, one fish.']},
+  {t:['換你！放 3 根香蕉','Your turn! 3 bananas'],tryGet:[['banana',3]],say:['換你了！放三根香蕉。','Your turn! Put in three bananas.']}],
+ [{t:['認識硬幣：1元、5元、10元','Coins: 1, 5 and 10 dollars'],show:'coins',say:['這是1元、5元、10元。10元最大！','This is 1 dollar, 5 dollars and 10 dollars. 10 is the biggest!']},
+  {t:['15元 = 10元 + 5元','15 dollars = 10 + 5'],show:'make15',say:['15元，先放10元，再放5元，剛好15元！','For 15 dollars, first put 10, then 5. Exactly 15!']},
+  {t:['換你！付 12元','Your turn! Pay 12 dollars'],tryPay:12,say:['換你了！付12元。先用10元，再用1元。','Your turn! Pay 12 dollars. Use 10 first, then 1s.']}]];
+function superLearn(lv,done){show('sup');drawRoundDots(suDots);suPlay.innerHTML='';sp=null;const steps=SLEARN[lv-1];let si=0,tok=0,busy=false;
+  const head=box(suPlay,10,2,340,62,'','instr');head.style.position='absolute';
+  const nx=box(suPlay,70,446,220,72,'','btn pulse tutok');Object.assign(nx.style,{background:'linear-gradient(#ffb84a,#ff7a3d)',border:'4px solid #ffe27a',fontSize:'26px',zIndex:30});
+  const skip=box(suPlay,250,526,100,44,'','btn');Object.assign(skip.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'17px',zIndex:30});live(skip,()=>L('跳過 ⏭','Skip ⏭'));tap(skip,()=>{stopSpeak();done();});
+  const again=box(suPlay,10,526,120,44,'','btn');Object.assign(again.style,{background:'#2e2a78',border:'3px solid #ffd85a',fontSize:'17px',zIndex:30});live(again,()=>'🔊 '+L('再聽','Again'));tap(again,()=>{const s=steps[si];if(s)sayL(s.say[0],s.say[1]);});
+  const finish=()=>{busy=true;sfx.yay();confetti(30);sayL('答對了！你學會了！','You got it! Great job!');live(nx,()=>'▶ '+L('開始玩','Let\'s play'));nx.style.display='flex';tap(nx,()=>{stopSpeak();done();});};
+  const run=()=>{const s=steps[si];const tk=++tok;const L8=(ms,fn)=>later(ms,()=>{if(tk===tok)fn();});for(const x of [...suPlay.querySelectorAll('.lwrap')])x.remove();
+    live(head,()=>'<span class="learntag">📖 '+L('先學','Learn')+'</span> '+L(s.t[0],s.t[1]));const H=box(suPlay,0,70,360,370,'','lwrap');
+    const gbox=(x,y,k,lab)=>box(H,x,y,104,112,'<div class="ic" style="height:66px">'+goodsSVG(k)+'</div><div class="wl gl">'+(lab||wl(k))+'</div>','good');
+    if(s.show==='list'){const c=box(H,20,0,200,70,'','listcard');live(c,()=>'<div class="lt">🛒 '+L('媽媽的購物單','Mom\'s list')+'</div><div class="lrow"><span class="li">'+goodsSVG('apple')+'</span><span class="ln">'+wl('apple')+'</span></div>');
+      const g=[gbox(10,100,'milkbox'),gbox(128,100,'apple'),gbox(246,100,'bread')];L8(1600,()=>hRing(g[1]));}
+    if(s.show==='drag'){const g=gbox(30,40,'apple');const ct=box(H,170,150,170,138,cartSVG());L8(600,()=>handDrag(g,ct));}
+    if(s.show==='count'){const g=gbox(30,40,'apple');const ct=box(H,170,150,170,138,cartSVG());const cnt=box(H,180,40,160,80,'','tipbox');let n=0;live(cnt,()=>'<span style="font-size:34px;font-weight:900;color:#ffe27a">'+n+' / 2</span>');
+      [1,2].forEach(i=>L8(900+i*1200,()=>{n=i;live(cnt,()=>'<span style="font-size:34px;font-weight:900;color:#ffe27a">'+n+' / 2</span>');sfx.plop();bounce(ct);}));}
+    if(s.show==='measure'){[['apple',1],['banana',1],['milkbox',1],['fish',1]].forEach(([k,n],i)=>{const g=box(H,10+(i%2)*174,10+Math.floor(i/2)*150,166,140,'<div class="ic" style="height:80px">'+goodsSVG(k)+'</div><div class="wl gl">'+goodsRb(k,n)+'</div>','good');L8(600+i*1100,()=>bounce(g));});}
+    if(s.show==='coins'){[1,5,10].forEach((v,i)=>{const c=box(H,20+i*112,60,100,100,coinSVG(v),'coin');const l=box(H,20+i*112,166,100,40,'','tipbox');live(l,()=>'<span style="font-size:22px;font-weight:900;color:#fff6c8">'+v+L('元',' dollar'+(v>1?'s':''))+'</span>');L8(800+i*1100,()=>bounce(c));});}
+    if(s.show==='make15'){const tr=box(H,20,40,320,100,'','tray');[10,5].forEach((v,i)=>L8(900+i*1300,()=>{const e=document.createElement('span');e.className='tcoin';e.innerHTML=coinSVG(v);tr.appendChild(e);sfx.coin();}));
+      const t=box(H,20,160,320,50,'','tipbox');live(t,()=>'<span style="font-size:26px;font-weight:900;color:#ffe27a">10 + 5 = 15 '+L('元','dollars')+'</span>');}
+    if(s.tryGet){const [k,n]=s.tryGet[0];nx.style.display='none';const ks=shuffle([k,'apple','milkbox'].filter((x,i,a)=>a.indexOf(x)===i)).slice(0,3);const els={};ks.forEach((kk,i)=>{els[kk]=gbox(10+i*118,10,kk);});
+      const ct=box(H,100,200,170,138,cartSVG());const cnt=box(H,10,150,150,44,'','tipbox');let got=0;const upd=()=>live(cnt,()=>'<span style="font-size:24px;font-weight:900;color:#ffe27a">'+got+' / '+n+'</span>');upd();
+      for(const kk in els)drag(els[kk],{word:kk,targets:[ct],onDrop:()=>{if(busy)return false;if(kk!==k){sfx.no();bounce(els[kk],'shake');sayL('不是這個喔，要'+WORDS[k][0],'Not that one. We need '+GOODS[k][1]);return false;}
+        got++;upd();sfx.plop();bounce(ct);say(D.lang==='en'?String(got):numParts(got,true).map(x=>x[0]).join(''));if(got>=n)L8(700,finish);return false;}});
+      sayL(s.say[0],s.say[1]);setHint(()=>handDrag(els[k],ct));return;}
+    if(s.tryPay){const total=s.tryPay;nx.style.display='none';const tr=box(H,10,10,340,90,'','tray');const sm=box(H,10,108,340,44,'','tipbox');let paid=0;const upd=()=>live(sm,()=>'<span style="font-size:22px;font-weight:900;color:#fff6c8">'+L('付了','Paid')+' '+paid+' / '+total+' '+L('元','dollars')+'</span>');upd();
+      [1,5,10].forEach((v,i)=>{const c=box(H,30+i*104,170,96,96,coinSVG(v),'coin');tap(c,()=>{if(busy)return;paid+=v;const e=document.createElement('span');e.className='tcoin';e.innerHTML=coinSVG(v);tr.appendChild(e);sfx.coin();upd();
+        if(paid===total)L8(500,finish);else if(paid>total){sfx.no();sayL('太多了，再試一次','Too much. Try again');L8(1000,()=>{paid=0;tr.innerHTML='';upd();});}});});
+      sayL(s.say[0],s.say[1]);setHint(()=>handTap(H.querySelectorAll('.coin')[2]));return;}
+    sayL(s.say[0],s.say[1]);live(nx,()=>L('下一步 ▶','Next ▶'));nx.style.display='flex';};
+  tap(nx,()=>{if(busy)return;const s=steps[si];if(s&&!s.tryGet&&!s.tryPay){si++;run();}});
+  run();}
+
+/* 超市小劇場 */
+SCENES.super=[
+ {A:'cat',B:'queue',who:'A',bg:'#8a5a2a',floor:'#c9b8a0',n:['結帳的地方好多人在排隊。','There is a long line at the checkout.'],q:['小貓應該怎麼做？','What should Kitty do?'],
+  opts:[{ic:E('🧍'),t:['排在後面，等一等','Wait at the back of the line'],good:1,res:['輪到小貓結帳了，好棒！','It\'s Kitty\'s turn. Great!']},{ic:E('🏃'),t:['插隊到前面','Cut to the front'],anim:'cut',res:['插隊，大家會生氣喔。','Cutting makes others upset.']}],
+  act:{type:'count',n:3,t:['數到三，等一等','Count to three and wait']},words:['lineup']},
+ {A:'dog',B:'bear',Bm:'happy',who:'A',prop:'cookieSVG',pp:[140,270,64,64],bg:'#8a5a2a',floor:'#c9b8a0',n:['小狗拿了一包餅乾，好想吃。','Puppy picked up cookies and wants to eat them.'],q:['小狗應該怎麼做？','What should Puppy do?'],
+  opts:[{ic:E('💰'),t:['先付錢再吃','Pay first, then eat'],good:1,res:['付完錢再吃，好有禮貌！','Paid first. So polite!']},{ic:E('😋'),t:['還沒付錢就打開吃','Open and eat before paying'],anim:'sick',res:['還沒付錢不能吃喔！','We can\'t eat before paying!']}],words:['payfirst']},
+ {A:'chick',B:'panda',Bm:'happy',who:'A',prop:'cartSVG',pp:[130,240,110,90],bg:'#8a5a2a',floor:'#c9b8a0',n:['小雞想推推車。','Chick wants to push the cart.'],q:['小雞應該怎麼做？','What should Chick do?'],
+  opts:[{ic:E('🚶'),t:['扶著推車慢慢走','Hold the cart and walk slowly'],good:1,res:['慢慢走，好安全！','Walking slowly is safe!']},{ic:E('🧗'),t:['站在推車上衝','Stand on the cart and zoom'],anim:'climb',res:['好危險！會翻倒受傷。','Dangerous! It could tip over.']}],words:['walkslow']}];
+
 /* ---------- 返回鍵 (Android) ---------- */
 window.kmsBack=function(){if(OV.style.display==='block'){OV.style.display='none';openLevels(SES?SES.pl:'market');return true;}
-  if(cur==='kitchen'){goStall();return true;}if(['stall','hosp','park','zoo','clk','scene','shp','car','mul'].includes(cur)){openLevels(SES?SES.pl:'market');return true;}
+  if(cur==='kitchen'){goStall();return true;}if(['stall','hosp','park','zoo','clk','scene','shp','car','mul','sup'].includes(cur)){openLevels(SES?SES.pl:'market');return true;}
   if(cur==='levels'||cur==='book'){openMap();return true;}if(cur==='map'){goTitle();return true;}return false;};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();else if(AC&&AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}});
 fit();show('title');refreshAll();

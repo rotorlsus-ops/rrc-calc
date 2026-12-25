@@ -385,6 +385,20 @@ body .trade.jauto.jx>h3::after{content:" ▾ 접기";font-size:.8em;color:#ffd24
 @keyframes tabGlowG{0%,100%{box-shadow:0 0 6px 1px rgba(0,255,136,.5)}50%{box-shadow:0 0 18px 5px rgba(0,255,136,.95)}}@keyframes tabGlowR{0%,100%{box-shadow:0 0 6px 1px rgba(255,23,68,.5)}50%{box-shadow:0 0 18px 5px rgba(255,23,68,.95)}}
 @keyframes tabSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#tabs button.spkOn::before{animation-duration:6s}}
+
+/* 맨 위 판정 칸 */
+.vban{position:relative;z-index:0;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 10px;padding:12px 16px;border-radius:14px;border:3px solid #ffd43b;background:#151010;color:#fff;text-align:left;cursor:pointer;font-family:inherit}
+.vban .vbh{font-size:12.5px;color:#ffd43b;font-weight:700}
+.vban .vbt{font-size:22px;font-weight:900;line-height:1.25;color:#fff}
+.vban .vbs{font-size:14px;font-weight:700;color:#f1f3f5}
+.vban .vbIn{display:none}
+.vban.vbL,.vban.vbS{border-color:transparent}
+.vban.vbL .vbIn,.vban.vbS .vbIn{display:block;position:absolute;z-index:-1;inset:4px;border-radius:10px;background:#151010}
+.vban.vbL::before,.vban.vbS::before{content:'';position:absolute;z-index:-2;left:50%;top:50%;width:160%;aspect-ratio:1;transform:translate(-50%,-50%);animation:tabSpin 1.8s linear infinite}
+.vban.vbL::before{background:conic-gradient(from 0deg,#00ff88 0%,#004d2a 25%,#00ff88 50%,#004d2a 75%,#00ff88 100%)}
+.vban.vbS::before{background:conic-gradient(from 0deg,#ff1744 0%,#4d0010 25%,#ff1744 50%,#4d0010 75%,#ff1744 100%)}
+.vban.vbL{animation:tabGlowG 1.2s ease-in-out infinite}.vban.vbS{animation:tabGlowR 1.2s ease-in-out infinite}
+.vban.vbL .vbt{color:#00ff88}.vban.vbS .vbt{color:#ff4d6a}.vban.vbGo .vbt{font-size:24px}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -428,6 +442,7 @@ body .trade.jauto.jx>h3::after{content:" ▾ 접기";font-size:.8em;color:#ffd24
 </section>
 
 <div class="stopday" id="guard" hidden></div>
+<button type="button" id="vBan" class="vban" hidden><small class="vbh">판정 · 지금 할 일</small><b class="vbt"></b><span class="vbs"></span><span class="vbIn" aria-hidden="true"></span></button>
 <nav class="tabs" id="tabs" aria-label="화면 고르기"><button data-tab="v" aria-pressed="true">판정</button><button data-tab="g" aria-pressed="false">차트</button><button data-tab="c" aria-pressed="false">계산기</button><button data-tab="i" aria-pressed="false">지표</button><button data-tab="l" aria-pressed="false">학습</button><button data-tab="j" aria-pressed="false">일지</button><button data-tab="x" aria-pressed="false" class="xonly">더보기</button></nav>
 <div class="tabp" data-tab="g" hidden><section><h2>차트</h2><p class="note" id="jChartNote" style="margin:6px 0 0"></p><div id="chartBox" style="margin-top:10px"><svg id="chart" width="100%" height="470" role="img" aria-label="캔들, 이동평균선, 볼린저 밴드, RSI, MACD 차트"></svg></div><details class="more" id="liqBox" hidden><summary id="liqSum">청산 몰림 보기 (추정)</summary><div class="liqreal" id="liqReal"></div><div id="liqLad"></div><p class="note" id="liqLine"></p></details><details class="more" id="srBox" hidden><summary id="srSum">지지·저항 보기</summary><div id="srLad"></div><p class="note" id="srNote"></p></details></section></div>
 <div class="tabp" data-tab="x" hidden><section><h2>더보기</h2><div class="xgrid"><button data-go="c">계산기<small>수량·손익</small></button><button data-go="l" class="xl">학습<small>조건 찾기</small></button><button data-go="j">일지<small>기록·성적</small></button></div><p class="note">간단히 보기 켜기·끄기는 맨 위에 있어요.</p></section></div>
@@ -2162,7 +2177,7 @@ async function anaApp(tf,kc,A,sym,fee,agg){const[H]=ANA_TF[tf]||[16],lo=!!ANA_LO
  jSave({auto:true,trial:true,ai:true,pre:tf,prx:prx?1:undefined,style:styOf(tf),paper:true,star:false,id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),sym,mkt:'coin',tf,unit:sym.replace(/USDT$/,''),dir:d,lev:1,e,s:sv,t:tv,qty:(P&&!P.bad&&P.qty)||1,cap:num('cap')||0,risk:num('riskp')||0,fee:(num('fee')||0)/100,rr:r.m,minrr:num('minrr')||2,liq:null,maxLev:null,margin:0,verdict:{t:'AI 학습',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:{wr:B.wr,ev:B.m,n:B.n,src:'복습·예습 (비슷했던 과거 대입)'},news:newsTag(),why:{entry:`예습 (${TFN[tf]||'30분'}봉${lo?', 현물 롱만':''}): 지금과 가장 비슷했던 과거 ${r.n}번의 실제 움직임을 대입해 보니, 이 자리에서 목표 먼저 ${Math.round(r.pw*100)}% · 손절 먼저 ${Math.round(r.ps*100)}% · 평균 ${sg(r.ev)}R${prx?` (진입 기준 ${sg(anaThr(tf))}R을 못 넘었지만 연습으로 들어가요. 연습 결과가 좋으면 기준이 스스로 내려가요)`:r.weak?' (약한 자리라 데이터 쌓기용)':''}. 복습(과거 다시 돌리기) ${B.n}번 평균 ${sg(B.m)}R${B.ok?'로 통과했어요.':', 아직 검증 전이라 모의로만 들어가요.'}`,stop:`${fmt(sv)} (ATR ${r.s}배)`,tp:`${fmt(tv)} (손절의 ${r.m}배)`},flags:[],status:'open',memo:'',filled:true,fillT:Date.now(),autoKey:key});renderJ()}
 function anaLive(tf){const A=J.list.filter(x=>x.pre&&!x.prx&&!x.fk&&(!tf||x.tf===tf)&&!x.past&&x.status==='closed'&&isFinite(x.R)),n=A.length,m=n?A.reduce((q,x)=>q+x.R,0)/n:0,p=vPval(A.map(x=>x.R));return{n,m,p,wr:n?A.filter(x=>x.R>0).length/n:0,ok:n>=30&&m>0&&p<=0.2}}
 // Termux가 보낸 상태(6시간마다): 버전·자가 점검·바뀐 점·급등락 타이밍·예습 진입 기준
-const RRC_BUILD='1798188804164';
+const RRC_BUILD='1798189579407';
 function termuxSt(){const o=store.get('termuxSt',null);return o&&o.v===3?o:null}
 function anaThr(tf){const o=termuxSt(),v=o&&o.thr&&o.thr[tf];return isFinite(v)?Math.max(-0.15,Math.min(0.3,+v)):0}
 function anaLiveT(tf){const o=termuxSt();if(!o||!o.live)return{n:0,m:0,ok:false};let best={n:0,m:0,ok:false};for(const d of['L','S']){const q=o.live[`R${tf}|${d}`];if(q&&q.n>best.n)best={n:q.n,m:q.m,p:q.p,wr:q.wr,ok:q.n>=30&&q.m>0&&q.p<=0.2,d}}return best}
@@ -2206,6 +2221,8 @@ function todoRender(){const el2=$('todoLine');if(!el2)return;el2.innerHTML='';co
  if(sig&&sig.stage>=1)set({lv:'act',tx:sig.head+` (${VL_NM[sig.stage]})`,pl:{...sig.pl,src:'급등락 '+sig.nm},cond:sig.cond});
  // 검증 전 급등락 매매법은 결론으로 올리지 않아요 (사용자 12-25: 그대로 했으면 손절). 아래 "왜 이 결론인지" 목록에만 보여요.
  if(!C)set({lv:'wait',tx:'지금은 기다리기',sub:S.sym==='BTCUSDT'?'판정 쉬기·급등락 없음·검증된 신호 없음. 들어갈 자리가 아니에요.':'BTC 급등락 없음·검증된 신호 없음. 판정은 BTC 차트로 바꾸면 같이 봐요.'});
+ // 맨 위 판정 칸 (사용자 12-25: 시세 아래·버튼 위에 크게, 롱 초록·숏 빨강 테두리가 돌게, 누르면 판정 화면)
+ try{const vb=$('vBan');if(vb){const d=C.pl?C.pl.d:(SPKA.now&&SPKA.now.top?(SPKA.now.d==='L'?1:-1):0),R=SPKA.now&&SPKA.now.top,ft=v=>Math.round(v).toLocaleString('en-US');vb.hidden=false;vb.className='vban'+(d>0?' vbL':d<0?' vbS':'')+(C.pl?' vbGo':'');vb.querySelector('.vbt').textContent=C.tx;vb.querySelector('.vbs').textContent=C.pl?`진입 ${ft(C.pl.e)} · 손절 ${ft(C.pl.s)} · 목표 ${ft(C.pl.t)}${(()=>{try{const q=lev5(C.pl.d,C.pl.e,C.pl.s,C.pl.t);const w=levWarn(C.pl.e,C.pl.s);return q?` · 5배 +${q.g.toFixed(1)}%/−${q.l.toFixed(1)}%${w?' · '+w:''}`:''}catch(e){return''}})()}`:R?`${R.d==='L'?'급등':'급락'} ${R.top.nm} ${spkSg(R.top.pct)}% · 검증된 자리 아님`:(C.sub||'');if(!vb.dataset.on){vb.dataset.on=1;vb.addEventListener('click',()=>{try{showTab('v');const t=$('todoLine');if(t&&t.scrollIntoView)t.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}})}}}catch(e){}
  const box=el('div','todo todo-'+C.lv);box.append(el('small','todoh','지금 할 일'),el('b','todot',C.tx));if(C.sub)box.append(el('span','todos',C.sub));if(C.pl){box.append(spkPxRow(C.pl));if(C.cond)box.append(el('small','spkc',C.cond));box.insertAdjacentHTML('beforeend',mBtns({d:C.pl.d,e:C.pl.e,s:C.pl.s,t:C.pl.t,tf:C.pl.tf||'15m',src:C.pl.src||'지금 할 일',sym:'BTCUSDT'}))}
  const mb=el('button','todoMore','왜 이 결론인지 보기');mb.type='button';mb.onclick=()=>{const o=box.classList.toggle('todoOpen');mb.textContent=o?'접기':'왜 이 결론인지 보기';TODO_OPEN=o};const ul=el('div','todoc');for(const s0 of steps)ul.append(el('span',s0.hit?'tdo':'tdx',`${s0.hit?'▶':'·'} ${s0.nm}: ${s0.tx}`));if(TODO_OPEN){box.classList.add('todoOpen');mb.textContent='접기'}box.append(mb,ul);el2.append(box)}
 let TODO_OPEN=false;

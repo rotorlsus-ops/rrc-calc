@@ -2353,8 +2353,14 @@ const PZSUB=[].concat(VEH.map(k=>['v',k,k]),
  [['house','house'],['tree','tree'],['sun','sun'],['flowerP','flower'],['balloonR','balloon'],['teddy','teddy'],['mushroom','mushroom']].map(([d,w])=>['i',d,w]));
 const PZBG=[['#bfe8ff','#9bd36b'],['#ffe9c4','#e8b47a'],['#d8c8ff','#a88ad8'],['#c8f2ff','#7fc9ff'],['#fff0f6','#ffb6cf'],['#e0ffe8','#7fd38a']];
 function pzSubSVG(s){const [t,k]=s;if(t==='v')return vehSVG(k);if(t==='a')return animalSVG(AN(k),'happy');if(t==='d')return dishSVG(k);if(t==='g')return goodsSVG(k);return DITEM[k][0]();}
-function pzPic(s,bg){const [a,b]=PZBG[bg];const sv=pzSubSVG(s).replace('<svg ','<svg x="24" y="14" width="252" height="186" preserveAspectRatio="xMidYMid meet" ');
-  return '<rect width="300" height="210" fill="'+a+'"/><rect y="150" width="300" height="60" fill="'+b+'"/><circle cx="262" cy="30" r="16" fill="#ffd84a" opacity=".8"/><path d="M20 40 q12 -14 26 0 q14 -10 22 4 h-48z" fill="#fff" opacity=".85"/>'+sv;}
+/* 판 배경(조각이 아님)과 물건 그림(조각이 됨)을 따로 그림 */
+function pzSubj(s){return pzSubSVG(s).replace('<svg ','<svg x="24" y="14" width="252" height="186" preserveAspectRatio="xMidYMid meet" ');}
+function pzScene(s,bg){const [a,b]=PZBG[bg];const t=s[0];let o='<rect x="-8" y="-8" width="316" height="226" fill="'+a+'"/><path d="M14 34 q12 -14 26 0 q14 -10 22 4 h-48z M214 24 q10 -12 22 0 q12 -8 18 4 h-40z" fill="#fff" opacity=".9"/><circle cx="270" cy="26" r="14" fill="#ffd84a"/>';
+  if(t==='v')o+='<rect x="-8" y="150" width="316" height="66" fill="#6a6a78"/><path d="M-8 184 H308" stroke="#fff" stroke-width="4" stroke-dasharray="16 12"/><rect x="8" y="70" width="6" height="80" fill="#555"/><rect x="2" y="46" width="18" height="40" rx="4" fill="#333"/><circle cx="11" cy="56" r="4" fill="#ff4f4f"/><circle cx="11" cy="76" r="4" fill="#7fe36b"/>';
+  else if(t==='a')o+='<rect x="-8" y="150" width="316" height="66" fill="'+b+'"/>'+[20,60,250,286].map(x=>'<path d="M'+x+' 150 q4 -12 8 0 q4 -10 8 0" fill="#3f9a37"/>').join('');
+  else if(t==='d'||t==='g')o+='<rect x="-8" y="150" width="316" height="66" fill="#d9a066"/>'+Array.from({length:9},(_,i)=>'<rect x="'+(i*36-8)+'" y="150" width="18" height="66" fill="#c98a4b" opacity=".5"/>').join('');
+  else o+='<rect x="-8" y="150" width="316" height="66" fill="'+b+'"/>';
+  return o;}
 const PZLV=[[3,1],[2,2],[3,2],[3,3],[4,3]];
 const PZDESC=[['3片 · 簡單','3 pieces · easy','3조각 · 쉬움'],['4片','4 pieces','4조각'],['6片','6 pieces','6조각'],['9片 · 高手','9 pieces · expert','9조각 · 고수'],['12片 · 超高手','12 pieces · super expert','12조각 · 초고수']];
 LVDESC.puzzle=PZDESC;
@@ -2362,10 +2368,10 @@ LVDESC.puzzle=PZDESC;
 function pzEdge(x0,y0,x1,y1,bx,by,t){const P=(s,k)=>(x0+(x1-x0)*s+bx*t*k).toFixed(1)+' '+(y0+(y1-y0)*s+by*t*k).toFixed(1);
   if(!bx&&!by)return 'L'+P(1,0);
   return 'L'+P(.36,0)+' C'+P(.30,.45)+' '+P(.26,1.05)+' '+P(.5,1.05)+' C'+P(.74,1.05)+' '+P(.70,.45)+' '+P(.64,0)+' L'+P(1,0);}
-function pzCut(cols,rows){const cw=PZW/cols,ch=PZH/rows,t=Math.min(cw,ch)*0.22;
+function pzCut(cols,rows,R){R=R||{x:0,y:0,w:PZW,h:PZH};const cw=R.w/cols,ch=R.h/rows,t=Math.min(cw,ch)*0.22;
   const H=[],V=[];for(let r=0;r<=rows;r++){H[r]=[];for(let c=0;c<cols;c++)H[r][c]=(r===0||r===rows)?0:(Math.random()<.5?1:-1);}
   for(let r=0;r<rows;r++){V[r]=[];for(let c=0;c<=cols;c++)V[r][c]=(c===0||c===cols)?0:(Math.random()<.5?1:-1);}
-  const ps=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=c*cw,y=r*ch;
+  const ps=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=R.x+c*cw,y=R.y+r*ch;
     const d='M'+x+' '+y+' '+pzEdge(x,y,x+cw,y,0,H[r][c],t)+' '+pzEdge(x+cw,y,x+cw,y+ch,V[r][c+1],0,t)+' '+pzEdge(x+cw,y+ch,x,y+ch,0,H[r+1][c],t)+' '+pzEdge(x,y+ch,x,y,V[r][c],0,t)+'Z';
     ps.push({r,c,x,y,cw,ch,t,d});}
   return ps;}
@@ -2375,21 +2381,39 @@ const pzDots=topBar(PZ,()=>openLevels('puzzle'));
 const pzPlay=box(PZ,0,52,360,588,'');let pz=null;let PZUID=0;
 PLACES.puzzle.pool=()=>PZSUB.map((_,i)=>String(i));
 PLACES.puzzle.start=()=>{openPuzzle();};PLACES.puzzle.next=()=>{openPuzzle();};
-function openPuzzle(){show('pzl');drawRoundDots(pzDots);pzPlay.innerHTML='';setHint(null);const lv=SES.lv;const s=PZSUB[+curQ()];const bg=Math.floor(Math.random()*PZBG.length);const [cols,rows]=PZLV[lv-1];
-  const pic=pzPic(s,bg);const ps=pzCut(cols,rows);const BX=30,BY=44;pz={s,ps,done:0,lv,BX,BY,els:[]};
+/* 물건 그림이 실제로 그려진 자리 재기 (캔버스로). 못 재면 그림 칸 전체 */
+function pzMeasure(subj,cb){const full={x:24,y:14,w:252,h:186},fb=()=>cb(full,null);let done=false;const fin=(a,b)=>{if(done)return;done=true;cb(a,b);};
+  try{const img=new Image();const W=150,H=105;img.onload=()=>{try{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(img,0,0,W,H);const d=x.getImageData(0,0,W,H).data;
+      let x0=W,y0=H,x1=-1,y1=-1;for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(d[(j*W+i)*4+3]>40){if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;}
+      if(x1<0)return fin(full,null);const a=(i,j)=>d[(j*W+i)*4+3]>40;fin({x:x0*2-2,y:y0*2-2,w:(x1-x0+1)*2+4,h:(y1-y0+1)*2+4},(rx,ry,rw,rh)=>{let n=0,t=0;for(let j=Math.max(0,Math.floor(ry/2));j<Math.min(H,Math.ceil((ry+rh)/2));j++)for(let i=Math.max(0,Math.floor(rx/2));i<Math.min(W,Math.ceil((rx+rw)/2));i++){t++;if(a(i,j))n++;}return t?n/t:0;});}catch(e){fin(full,null);}};
+    img.onerror=fb;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 210" width="300" height="210">'+subj+'</svg>');setTimeout(fb,1500);}catch(e){fb();}}
+function openPuzzle(){show('pzl');drawRoundDots(pzDots);pzPlay.innerHTML='';setHint(null);const lv=SES.lv;const s=PZSUB[+curQ()];const bg=Math.floor(Math.random()*PZBG.length);const g=GEN;
   const tip=box(pzPlay,10,2,340,38,'','instr');tip.style.fontSize='18px';live(tip,()=>L('把拼圖拖到對的位置','Drag each piece to its place','조각을 맞는 자리로 끌어요')+'　'+rb('puzzle'));
-  /* 바탕판: 흐린 그림 + 조각 자리 윤곽 */
-  const board=box(pzPlay,BX-8,BY-8,PZW+16,PZH+16,'<svg viewBox="-8 -8 316 226" style="width:100%;height:100%"><rect x="-8" y="-8" width="316" height="226" rx="12" fill="#e8c48a" stroke="#a8743a" stroke-width="4"/><g opacity="'+(lv<=2?0.4:(lv<=4?0.25:0.12))+'">'+pic+'</g>'+ps.map(p=>'<path d="'+p.d+'" fill="none" stroke="#7a4a1a" stroke-width="2" stroke-dasharray="5 4"/>').join('')+'</svg>');
+  const subj=pzSubj(s);pzMeasure(subj,(R,cov)=>{if(g!==GEN||cur!=='pzl')return;pzBuild(s,bg,subj,R,cov,lv);});}
+function pzBuild(s,bg,subj,R,cov,lv){let [cols,rows]=PZLV[lv-1];
+  /* 길쭉한 물건은 가로를, 키 큰 물건은 세로를 더 나눔 */
+  if(R.h>R.w*1.15&&cols>rows)[cols,rows]=[rows,cols];
+  let all=pzCut(cols,rows,R);all.forEach(p=>{p.cv=cov?cov(p.x,p.y,p.cw,p.ch):1;});all=all.filter(p=>p.cv>0.005);
+  /* 물건이 조금만 걸친 조각은 처음부터 제자리에 붙여 둠 (작은 부스러기 조각 없음) */
+  let ps=all.filter(p=>p.cv>=0.12);if(ps.length<2)ps=all.filter(p=>p.cv>=0.03);if(ps.length<2)ps=all.slice();const fixed=all.filter(p=>!ps.includes(p));
+  const BX=30,BY=44;const uid=++PZUID;pz={s,ps,done:0,lv,BX,BY,els:[]};
+  const silF='<filter id="pzs'+uid+'"><feColorMatrix type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.27  0 0 0 0 0.13  0 0 0 0.55 0"/></filter><filter id="pzw'+uid+'"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>';
+  const ghost=lv<=2?'<g opacity="0.33">'+subj+'</g>':'';
+  /* 판: 배경 그대로 + 물건 모양 자리(파인 홈) + 조각 선 */
+  const board=box(pzPlay,BX-8,BY-8,PZW+16,PZH+16,'<svg viewBox="-8 -8 316 226" style="width:100%;height:100%"><defs>'+silF+'<mask id="pzm'+uid+'"><g filter="url(#pzw'+uid+')">'+subj+'</g></mask><clipPath id="pzb'+uid+'"><rect x="-8" y="-8" width="316" height="226" rx="12"/></clipPath></defs>'+
+    '<g clip-path="url(#pzb'+uid+')">'+pzScene(s,bg)+'</g><rect x="-6" y="-6" width="312" height="222" rx="11" fill="none" stroke="#a8743a" stroke-width="5"/>'+
+    '<g filter="url(#pzs'+uid+')">'+subj+'</g>'+ghost+'<g mask="url(#pzm'+uid+')">'+ps.map(p=>'<path d="'+p.d+'" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 4" opacity=".85"/>').join('')+'</g></svg>');
   board.style.pointerEvents='none';
-  /* 조각 만들기 */
+  /* 조각: 물건 부분만 (배경 없음) */
   const tray={x0:6,y0:BY+PZH+24,x1:354,y1:584};
   const gc=Math.min(ps.length,4),gr=Math.ceil(ps.length/gc);const slots=shuffle(ps.map((_,i)=>i));
-  ps.forEach((p,i)=>{const id='pzc'+(++PZUID);const w=p.cw+2*p.t,h=p.ch+2*p.t;
-    const svg='<svg viewBox="'+(p.x-p.t)+' '+(p.y-p.t)+' '+w+' '+h+'" style="width:100%;height:100%;overflow:visible"><defs><clipPath id="'+id+'"><path d="'+p.d+'"/></clipPath></defs><g clip-path="url(#'+id+')">'+pic+'</g><path d="'+p.d+'" fill="none" stroke="#fff" stroke-width="2.5"/><path d="'+p.d+'" fill="none" stroke="#0004" stroke-width="1"/></svg>';
-    const tx=BX+p.x-p.t,ty=BY+p.y-p.t;const sl=slots[i],gw=(tray.x1-tray.x0)/gc,gh=(tray.y1-tray.y0)/gr;const sx=Math.max(tray.x0-10,Math.min(tray.x1-w+10,tray.x0+(sl%gc+.5)*gw-w/2+rnd(-8,8))),sy=Math.max(tray.y0,Math.min(tray.y1-h,tray.y0+(Math.floor(sl/gc)+.5)*gh-h/2+rnd(-6,6)));
+  fixed.concat(ps).forEach((p,i)=>{const id='pzc'+uid+'_'+i;const w=p.cw+2*p.t,h=p.ch+2*p.t;
+    const svg='<svg viewBox="'+(p.x-p.t)+' '+(p.y-p.t)+' '+w+' '+h+'" style="width:100%;height:100%;overflow:visible"><defs><clipPath id="'+id+'"><path d="'+p.d+'"/></clipPath></defs><g clip-path="url(#'+id+')">'+subj+'</g><g mask="url(#pzm'+uid+')"><path d="'+p.d+'" fill="none" stroke="#ffffffcc" stroke-width="2"/></g></svg>';
+    const tx=BX+p.x-p.t,ty=BY+p.y-p.t;const sl=slots[Math.max(0,i-fixed.length)]||0,gw=(tray.x1-tray.x0)/gc,gh=(tray.y1-tray.y0)/gr;const sx=Math.max(tray.x0-10,Math.min(tray.x1-w+10,tray.x0+(sl%gc+.5)*gw-w/2+rnd(-8,8))),sy=Math.max(tray.y0,Math.min(tray.y1-h,tray.y0+(Math.floor(sl/gc)+.5)*gh-h/2+rnd(-6,6)));
+    if(fixed.includes(p)){const e=box(pzPlay,tx,ty,w,h,svg);e.style.zIndex=4;e.style.pointerEvents='none';return;}
     const e=box(pzPlay,sx,sy,w,h,svg,'pzp');e.style.zIndex=10+i;p.tx=tx;p.ty=ty;p.el=e;pz.els.push(e);pzDrag(e,p);});
   sayL('拼拼看！是什麼呢？','Let\'s build the puzzle! What is it?','퍼즐을 맞춰 봐요! 뭐가 나올까요?');
-  if(lv===1&&SES.round===0){later(1200,()=>{const p=ps[0];if(p.placed)return;const tgt=box(pzPlay,p.tx+p.t,p.ty+p.t,p.cw,p.ch,'');tgt.style.pointerEvents='none';handDrag(p.el,tgt);setTimeout(()=>tgt.remove(),3000);});}}
+  if(lv===1&&SES.round===0){later(1200,()=>{const p=ps[0];if(!p||p.placed)return;const tgt=box(pzPlay,p.tx+p.t,p.ty+p.t,p.cw,p.ch,'');tgt.style.pointerEvents='none';handDrag(p.el,tgt);setTimeout(()=>tgt.remove(),3000);});}}
 function pzDrag(e,p){let ox=0,oy=0,on=false;
   const loc=ev=>{const r=pzPlay.getBoundingClientRect();return [(ev.clientX-r.left)/S,(ev.clientY-r.top)/S];};
   e.addEventListener('pointerdown',ev=>{if(p.placed)return;ev.preventDefault();on=true;setHint(null);try{e.setPointerCapture(ev.pointerId);}catch(_){}const [lx,ly]=loc(ev);ox=lx-parseFloat(e.style.left);oy=ly-parseFloat(e.style.top);e.style.zIndex=100;e.classList.add('pzup');sfx.plop();});

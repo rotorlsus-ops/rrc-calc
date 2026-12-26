@@ -105,25 +105,27 @@ def main():
             continue
         if lang == 'zh' and not re.search(r'[。！？，.!?]$', text):
             text += '。'
-        short = is_short(lang, t)
-        if short:  # 한두 글자만 주면 빈 소리가 나와서, 세 번 말하게 하고 가운데만 남긴다
-            w = text.rstrip('。.!?！？')
-            text = (w + '。') * 3 if lang == 'zh' else (w + '. ') * 3
+        short = is_short(lang, t)  # 한두 글자: 반복해서 자르면 여러 번 들어가서, 혼자 천천히 말하게 하고 끝을 살살 자른다
         try:
-            model.tts_to_file(text, spk, wav, speed=speed, quiet=True)
+            model.tts_to_file(text, spk, wav, speed=speed * (0.8 if short else 1), quiet=True)
         except Exception as e:  # 한 문장이 안 돼도 나머지는 계속
             print('fail', h, t, e, flush=True)
             continue
         mp3 = os.path.join(outdir, h + '.mp3')
-        if short:
-            half = '/tmp/' + h + '_1.wav'
-            middle_one(wav, half)
-            os.replace(half, wav)
-        for af in ('silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,', ''):
+        trim = '-55dB' if short else '-45dB'
+        for af in ('silenceremove=start_periods=1:start_threshold=%s,areverse,silenceremove=start_periods=1:start_threshold=%s,areverse,' % (trim, trim), ''):
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', af + 'asetrate=44100*1.04,aresample=44100',
                             '-ac', '1', '-b:a', '40k', mp3], check=True)
-            if os.path.getsize(mp3) > 1500:  # 짧은 한 글자는 소리 자르기가 전부 지워 버리는 일이 있어 그때는 자르지 않는다
+            r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3], capture_output=True, text=True)
+            try:
+                ok = float(r.stdout.strip()) >= 0.15
+            except ValueError:
+                ok = False
+            if ok:  # 소리 자르기가 전부 지워 버리면 자르지 않고 다시
                 break
+        else:
+            os.remove(mp3)  # 빈 소리: 파일을 두지 않으면 게임이 폰 음성으로 말한다
+            print('empty', h, t, flush=True)
         os.remove(wav)
         if i % 50 == 0:
             print(i, '/', len(todo), t, '->', text, flush=True)

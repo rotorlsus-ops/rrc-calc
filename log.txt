@@ -1,0 +1,37 @@
+{
+ "env": {
+  "ios": true,
+  "ac": "running",
+  "ss": true
+ },
+ "zh": {
+  "idx": 4299,
+  "file": 25,
+  "device": 0,
+  "fail": 0,
+  "sources_started": 25,
+  "of": 25,
+  "game": {
+   "file": 1,
+   "device": 0,
+   "scr": "stall"
+  }
+ },
+ "en": {
+  "idx": 3897,
+  "file": 25,
+  "device": 0,
+  "fail": 0,
+  "sources_started": 25,
+  "of": 25,
+  "game": {
+   "file": 1,
+   "device": 0,
+   "scr": "stall"
+  }
+ },
+ "errors": []
+}
+zh {"sample": 40, "error_rate": 0.309, "bad": [["八三二十四", "大赛24"], ["完成了！刨冰", "完成了 告兵"], ["客人要猴子喔", "他本人要吼作"], ["把長針倒進杯子", "把掌针到近杯子"], ["客人要五喔", "他人要我"], ["把我不怕倒進杯子", "我不怕到敬悲子"], ["是三點十分", "13年10分"], ["5的乘法", "我的重法"], ["客人要吃午餐喔", "這個人要吃午餐哦"], ["客人要聽診器", "為人要聽止氣"], ["客人要肉餡喔", "这个人要肉腺了"], ["三十八點五度，發燒了", "現在是8點5度,發燒了"]]}
+en {"sample": 40, "error_rate": 0.155, "bad": [["It's seven oh five", "at seven or five"], ["Frog needs a shot and feels a little scared. What should Frog do", "What should frog do?"], ["Think again. What should Puppy do", "Thank you Ken. What should Poppy do?"]]}
+ko {"sample": 40, "error_rate": 0.222, "bad": [["5씩 세기", "50, 3B"], ["9 곱하기 6은", "고고파디육은"]]}

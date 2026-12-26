@@ -23,7 +23,8 @@ jobs:
           mkdir -p /tmp/shots
           python -m http.server 8000 >/dev/null 2>&1 &
           sleep 2
-          python tools/webkit-check/check.py /tmp/shots | tee /tmp/shots/log.txt
+          python tools/webkit-check/check3.py | tee /tmp/shots/log.txt
+          python tools/webkit-check/asr.py | tee -a /tmp/shots/log.txt
       - name: Save pictures to webkit-shots
         run: |
           cd /tmp/shots

@@ -15,18 +15,30 @@ def zh_read(t, cc):
     t = re.sub(r'[「」『』《》“”"\'()（）\[\]]', '', t)
     return re.sub(r'\s+', ' ', t).strip()
 
+ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
+TENS = 'x x twenty thirty forty fifty sixty seventy eighty ninety'.split()
+def en_num(n):
+    n = int(n)
+    if n < 20: return ONES[n]
+    if n < 100: return TENS[n // 10] + ('' if n % 10 == 0 else ' ' + ONES[n % 10])
+    if n < 1000: return ONES[n // 100] + ' hundred' + ('' if n % 100 == 0 else ' ' + en_num(n % 100))
+    return str(n)
+
 def en_read(t):
     t = t.replace('KMS', 'K M S').replace('×', ' times ').replace('+', ' plus ')
     t = re.sub(r'\s*=\s*\?', ' equals what?', t).replace('=', ' equals ').replace('→', ', ')
     t = re.sub(r'\$(\d+)', r'\1 dollars', t)
     t = t.replace('…', ', ').replace('~', '')
+    t = re.sub(r'(\d+):(\d\d)', lambda m: en_num(m.group(1)) + ' ' + (en_num(m.group(2)) if m.group(2) != '00' else "o'clock"), t)
+    t = re.sub(r'\b0(\d)\b', lambda m: 'oh ' + ONES[int(m.group(1))], t)
+    t = re.sub(r'\d+', lambda m: en_num(m.group(0)), t)
     t = re.sub(r'[^\x20-\x7e]', ' ', t)
     return re.sub(r'\s+', ' ', t).strip()
 
 def is_short(lang, t):
     """한두 글자(영어는 한 낱말)만 있는 말: 혼자 주면 빈 소리나 잘린 소리가 나온다."""
     if lang == 'zh':
-        return len(re.sub(r'[^\u4e00-\u9fff0-9]', '', t)) <= 2
+        return len(re.sub(r'[^\u4e00-\u9fff0-9×=+]', '', t)) <= 2
     return len(re.findall(r'[A-Za-z0-9]+', t)) == 1 and len(t.strip(' .!?')) <= 4
 
 def middle_one(wav, out):

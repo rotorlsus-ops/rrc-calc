@@ -16,7 +16,7 @@ jobs:
         with: { python-version: "3.11" }
       - name: Install WebKit
         run: |
-          pip install -q playwright pillow
+          pip install -q playwright pillow faster-whisper opencc-python-reimplemented
           python -m playwright install --with-deps webkit
       - name: Draw and check
         run: |

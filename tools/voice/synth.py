@@ -51,8 +51,12 @@ def main():
         except Exception as e:  # 한 문장이 안 돼도 나머지는 계속
             print('fail', h, t, e, flush=True)
             continue
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,asetrate=44100*1.04,aresample=44100',
-                        '-ac', '1', '-b:a', '40k', os.path.join(outdir, h + '.mp3')], check=True)
+        mp3 = os.path.join(outdir, h + '.mp3')
+        for af in ('silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,', ''):
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', af + 'asetrate=44100*1.04,aresample=44100',
+                            '-ac', '1', '-b:a', '40k', mp3], check=True)
+            if os.path.getsize(mp3) > 1500:  # 짧은 한 글자는 소리 자르기가 전부 지워 버리는 일이 있어 그때는 자르지 않는다
+                break
         os.remove(wav)
         if i % 50 == 0:
             print(i, '/', len(todo), t, '->', text, flush=True)

@@ -29,9 +29,14 @@ jobs:
           python -c "import nltk; nltk.download('averaged_perceptron_tagger_eng', quiet=True); nltk.download('averaged_perceptron_tagger', quiet=True); nltk.download('cmudict', quiet=True)" || true
       - name: Make voice files
         env: { FORCE: "${{ github.event.inputs.force || '0' }}" }
-        run: timeout 330m python tools/voice/synth.py ${{ matrix.lang }} kitchen/${{ matrix.lang }}/phrases.json kitchen/${{ matrix.lang }} ${{ matrix.part }} 8 || true
+        run: |
+          touch /tmp/mark && sleep 1
+          timeout 330m python tools/voice/synth.py ${{ matrix.lang }} kitchen/${{ matrix.lang }}/phrases.json kitchen/${{ matrix.lang }} ${{ matrix.part }} 8 || true
+          # 이 조각이 새로 만든 파일만 올린다 (다른 조각의 옛 파일이 새 파일을 덮지 않게)
+          mkdir -p /tmp/new && find kitchen/${{ matrix.lang }} -name '*.mp3' -newer /tmp/mark -exec cp {} /tmp/new/ \;
+          ls /tmp/new | wc -l
       - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.lang }}-${{ matrix.part }}", path: "kitchen/${{ matrix.lang }}/*.mp3", if-no-files-found: ignore }
+        with: { name: "${{ matrix.lang }}-${{ matrix.part }}", path: "/tmp/new/*.mp3", if-no-files-found: ignore }
   commit:
     needs: make
     if: always()

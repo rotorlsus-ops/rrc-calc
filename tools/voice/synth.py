@@ -57,6 +57,11 @@ def middle_one(wav, out):
         lo, hi = int(n * lo), max(int(n * lo) + 1, int(n * hi))
         return lo + int(np.argmin(rms[lo:hi]))
     c1, c2 = quiet(0.2, 0.46), quiet(0.54, 0.8)
+    # 가운데 토막 앞뒤의 조용한 부분(작은 숨소리 포함)은 소리 크기에 맞춰 잘라 낸다
+    seg = rms[c1:c2 + 1]
+    loud = np.where(seg > seg.max() * 0.08)[0]
+    if len(loud):
+        c1, c2 = c1 + max(0, loud[0] - 2), c1 + min(len(seg) - 1, loud[-1] + 2)
     sf.write(out, x[c1 * fr:(c2 + 1) * fr], sr)
 
 def main():

@@ -56,7 +56,24 @@ def middle_one(wav, out):
     def quiet(lo, hi):
         lo, hi = int(n * lo), max(int(n * lo) + 1, int(n * hi))
         return lo + int(np.argmin(rms[lo:hi]))
-    c1, c2 = quiet(0.2, 0.46), quiet(0.54, 0.8)
+    # 문장 사이 쉼은 낱말 사이 쉼보다 길다: 조용한 구간 중 가장 긴 두 개 사이가 가운데 한 번
+    sil = rms < rms.max() * 0.05
+    runs, i = [], 0
+    while i < n:
+        if sil[i]:
+            j = i
+            while j < n and sil[j]:
+                j += 1
+            if 0.12 * n < (i + j) / 2 < 0.88 * n:
+                runs.append((j - i, i, j))
+            i = j
+        else:
+            i += 1
+    if len(runs) >= 2:
+        two = sorted(sorted(runs, reverse=True)[:2], key=lambda r: r[1])
+        c1, c2 = two[0][2], two[1][1]
+    else:
+        c1, c2 = quiet(0.2, 0.46), quiet(0.54, 0.8)
     # 가운데 토막 앞뒤의 조용한 부분(작은 숨소리 포함)은 소리 크기에 맞춰 잘라 낸다
     seg = rms[c1:c2 + 1]
     loud = np.where(seg > seg.max() * 0.08)[0]

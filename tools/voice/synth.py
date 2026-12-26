@@ -29,20 +29,23 @@ def is_short(lang, t):
         return len(re.sub(r'[^\u4e00-\u9fff0-9]', '', t)) <= 2
     return len(re.findall(r'[A-Za-z0-9]+', t)) == 1 and len(t.strip(' .!?')) <= 4
 
-def first_half(wav, out):
-    """두 번 말한 소리에서 가운데쯤 가장 긴 쉼을 찾아 앞의 한 번만 남긴다."""
-    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav], capture_output=True, text=True)
-    dur = float(r.stdout.strip())
-    r = subprocess.run(['ffmpeg', '-hide_banner', '-i', wav, '-af', 'silencedetect=noise=-38dB:d=0.04', '-f', 'null', '-'], capture_output=True, text=True)
-    st = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', r.stderr)]
-    en = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', r.stderr)]
-    gaps = [(a, b) for a, b in zip(st, en) if 0.2 * dur < (a + b) / 2 < 0.8 * dur]
-    if gaps:
-        a, b = min(gaps, key=lambda g: abs((g[0] + g[1]) / 2 - dur / 2) - (g[1] - g[0]))
-        cut = a + min(0.06, (b - a) / 2)
-    else:
-        cut = dur / 2
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', 'atrim=0:%.3f' % cut, out], check=True)
+def middle_one(wav, out):
+    """세 번 말한 소리에서 가운데 한 번만 남긴다. 첫 번째는 소리가 작게 먹히는 일이 있어서 가운데를 쓴다.
+    1/3, 2/3 근처에서 가장 조용한 곳을 찾아 자른다."""
+    import numpy as np, soundfile as sf
+    x, sr = sf.read(wav)
+    if x.ndim > 1:
+        x = x.mean(axis=1)
+    fr = int(sr * 0.02)
+    n = len(x) // fr
+    if n < 12:
+        sf.write(out, x, sr); return
+    rms = np.sqrt(np.convolve((x[:n * fr].reshape(n, fr) ** 2).mean(axis=1), np.ones(3) / 3, mode='same'))
+    def quiet(lo, hi):
+        lo, hi = int(n * lo), max(int(n * lo) + 1, int(n * hi))
+        return lo + int(np.argmin(rms[lo:hi]))
+    c1, c2 = quiet(0.2, 0.46), quiet(0.54, 0.8)
+    sf.write(out, x[c1 * fr:(c2 + 1) * fr], sr)
 
 def main():
     lang, src, outdir, part, parts = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
@@ -69,9 +72,9 @@ def main():
         if lang == 'zh' and not re.search(r'[。！？，.!?]$', text):
             text += '。'
         short = is_short(lang, t)
-        if short:  # 한두 글자만 주면 빈 소리가 나와서, 두 번 말하게 하고 첫 번째만 남긴다
+        if short:  # 한두 글자만 주면 빈 소리가 나와서, 세 번 말하게 하고 가운데만 남긴다
             w = text.rstrip('。.!?！？')
-            text = w + '。' + w + '。' if lang == 'zh' else w + '. ' + w + '.'
+            text = (w + '。') * 3 if lang == 'zh' else (w + '. ') * 3
         try:
             model.tts_to_file(text, spk, wav, speed=speed, quiet=True)
         except Exception as e:  # 한 문장이 안 돼도 나머지는 계속
@@ -80,7 +83,7 @@ def main():
         mp3 = os.path.join(outdir, h + '.mp3')
         if short:
             half = '/tmp/' + h + '_1.wav'
-            first_half(wav, half)
+            middle_one(wav, half)
             os.replace(half, wav)
         for af in ('silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,', ''):
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', af + 'asetrate=44100*1.04,aresample=44100',

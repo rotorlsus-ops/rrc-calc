@@ -2241,7 +2241,7 @@ const DITEM={
  banana:[()=>foodSVG('banana'),'banana'],bamboo:[()=>foodSVG('bamboo'),'bamboo'],carrot:[()=>foodSVG('carrot'),'carrot'],leaf:[()=>foodSVG('leaf'),'leaf'],fish:[()=>foodSVG('fish'),'fish'],watermelon:[()=>foodSVG('watermelon'),'watermelon'],
  apple:[()=>goodsSVG('apple'),'apple'],milkbox:[()=>goodsSVG('milkbox'),'milkbox'],bread:[()=>goodsSVG('bread'),'bread'],tofu:[()=>goodsSVG('tofu'),'tofu'],rice:[()=>goodsSVG('rice'),'rice'],juice:[()=>goodsSVG('juice'),'juice'],cabbage:[()=>goodsSVG('cabbage'),'cabbage'],egg:[()=>eggSVG(),'egg'],garlic:[()=>garlicSVG(),'garlic'],
  dtea:[()=>dishSVG('tea'),'tea'],dchicken:[()=>dishSVG('chicken'),'chicken'],dxlb:[()=>dishSVG('xlb'),'xlb'],dmango:[()=>dishSVG('mangoice'),'mangoice'],dsausage:[()=>dishSVG('sausage'),'sausage'],dtang:[()=>dishSVG('tanghulu'),'tanghulu'],dpan:[()=>dishSVG('pancake'),'pancake'],
- helmet:[()=>helmetSVG(),'helmet'],light:[()=>trafficLightSVG('g'),'greenlight']};
+ helmet:[()=>helmetSVG(),'helmet'],light:[()=>trafficLightSVG('green'),'greenlight']};
 for(const k of VEH)DITEM['v_'+k]=[()=>vehSVG(k),k];
 for(const k of ['circle','triangle','square','heart','star','cross','hexagon'])for(const c of ['red','yellow','blue','greenc','purple','orange'])DITEM['b_'+k+'_'+c]=[()=>blockSVG(k,c),k];
 const BLK=Object.keys(DITEM).filter(k=>k.startsWith('b_'));
@@ -2283,12 +2283,15 @@ function dItemSVG(it){const r=DITEM[it.k][0]();const w=it.s,h=it.s,x=it.x-w/2,y=
 function dPicSVG(sc,items){return '<svg viewBox="0 0 340 236" style="width:100%;height:100%;display:block">'+dBg(sc)+items.map(dItemSVG).join('')+'</svg>';}
 /* 단계: [다른 곳 수, 물건 수, 크기 범위, 시간(초, 0=없음), 힌트, 쓰는 다름 종류, 얼마나 살짝] */
 const DLV=[
- {d:3,n:7,s:[62,74],t:0,h:3,types:['miss','extra','swap'],hue:150,sc:1.5,mv:44},
- {d:4,n:9,s:[52,62],t:180,h:3,types:['miss','extra','swap','color'],hue:150,sc:1.45,mv:40},
- {d:5,n:12,s:[44,54],t:150,h:2,types:['miss','extra','swap','color','flip','size'],hue:100,sc:1.35,mv:32},
- {d:6,n:15,s:[36,48],t:120,h:1,types:['miss','swap','color','flip','size','move'],hue:65,sc:1.25,mv:22},
- {d:7,n:19,s:[28,42],t:100,h:0,types:['miss','swap','color','flip','size','move'],hue:45,sc:1.2,mv:16}];
-const DLVDESC=[['3個不同 · 不限時','3 differences · no timer','다른 곳 3개 · 시간 제한 없음'],['4個不同 · 顏色','4 differences · colors','다른 곳 4개 · 색깔'],['5個不同 · 翻轉大小','5 · flipped and size','다른 곳 5개 · 뒤집기·크기'],['6個不同 · 高手','6 · expert','다른 곳 6개 · 고수'],['7個不同 · 超高手','7 · super expert','다른 곳 7개 · 초고수']];
+ {d:2,n:5,s:[66,78],t:0,h:3,types:['miss','extra'],hue:150,sc:1.5,mv:44},
+ {d:3,n:7,s:[58,70],t:0,h:3,types:['miss','extra','swap'],hue:150,sc:1.5,mv:44},
+ {d:4,n:9,s:[50,62],t:0,h:3,types:['miss','extra','swap','color'],hue:150,sc:1.5,mv:40},
+ {d:5,n:11,s:[44,56],t:180,h:2,types:['miss','swap','color','flip','size'],hue:150,sc:1.45,mv:36},
+ {d:6,n:14,s:[38,50],t:150,h:2,types:['miss','swap','color','flip','size','move'],hue:100,sc:1.38,mv:34}];
+/* 눈으로 잘 안 보이는 다름은 빼기: 좌우가 같은 물건은 뒤집기 금지, 색이 거의 없는 물건은 색 바꾸기 금지 */
+const DFLIP=k=>k.startsWith('v_')||['shoe','fish','banana','carrot','leaf','bamboo','helmet','giraffe','elephant','dsausage','dtang'].includes(k);
+const DDULL=['light','cloud','egg','tofu','rice','milkbox','panda','penguin','garlic','towel','soap','sun'];
+const DLVDESC=[['2個不同 · 不見了、多出來','2 · missing or added','다른 곳 2개 · 없거나 생김'],['3個不同 · 換東西','3 · something changed','다른 곳 3개 · 물건 바뀜'],['4個不同 · 顏色','4 differences · colors','다른 곳 4개 · 색깔'],['5個不同 · 翻轉大小','5 · flipped and size','다른 곳 5개 · 뒤집기·크기'],['6個不同 · 移動','6 · moved','다른 곳 6개 · 자리 옮김']];
 LVDESC.diff=DLVDESC;
 const DLVNAME=[['簡單','Easy','쉬움'],['普通','Normal','보통'],['困難','Hard','어려움'],['高手','Expert','고수'],['超高手','Super Expert','초고수']];
 function dPlace(cfg,pool){const its=[];const keys=shuffle(pool.slice());let tries=0;
@@ -2299,7 +2302,7 @@ function dFree(its,s){for(let t=0;t<300;t++){const x=rnd(s/2+4,DW-s/2-4),y=rnd(s
 function makeDiff(sc,lv){const cfg=DLV[lv-1];const pool=DSCN[sc].items;const L0=dPlace(cfg,pool);const R=L0.map(o=>Object.assign({},o));const diffs=[];const used=new Set();
   let guard=0;while(diffs.length<cfg.d&&guard++<200){const type=pick(cfg.types);
     if(type==='extra'){const s=rnd(cfg.s[0],cfg.s[1]);const p=dFree(R.filter(Boolean).concat(L0),s);if(!p)continue;const it={k:pick(pool),x:p.x,y:p.y,s};R.push(it);diffs.push({type,x:p.x,y:p.y,r:s*0.6,w:DITEM[it.k][1]});continue;}
-    const cand=L0.map((o,i)=>i).filter(i=>!used.has(i));if(!cand.length)break;const i=pick(cand);const o=R[i];
+    const cand=L0.map((o,i)=>i).filter(i=>!used.has(i)&&R[i]&&(type!=='flip'||DFLIP(L0[i].k))&&(type!=='color'||!DDULL.includes(L0[i].k)));if(!cand.length)continue;const i=pick(cand);const o=R[i];
     if(type==='miss'){R[i]=null;}
     else if(type==='swap'){const alt=pool.filter(k=>k!==o.k&&DITEM[k][1]!==DITEM[o.k][1]);if(!alt.length)continue;o.k=pick(alt);}
     else if(type==='color'){o.hue=cfg.hue;}

@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths: ["kitchen/zh/phrases.json", "kitchen/en/phrases.json", "tools/voice/**", ".github/workflows/zh-en-voice.yml"]
   workflow_dispatch:
+    inputs:
+      force: { description: 'remake all (1)', required: false, default: '0' }
 permissions:
   contents: write
   pages: write
@@ -26,6 +28,7 @@ jobs:
           python -m unidic download
           python -c "import nltk; nltk.download('averaged_perceptron_tagger_eng', quiet=True); nltk.download('averaged_perceptron_tagger', quiet=True); nltk.download('cmudict', quiet=True)" || true
       - name: Make voice files
+        env: { FORCE: "${{ github.event.inputs.force || '0' }}" }
         run: timeout 330m python tools/voice/synth.py ${{ matrix.lang }} kitchen/${{ matrix.lang }}/phrases.json kitchen/${{ matrix.lang }} ${{ matrix.part }} 8 || true
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.lang }}-${{ matrix.part }}", path: "kitchen/${{ matrix.lang }}/*.mp3", if-no-files-found: ignore }
@@ -43,7 +46,7 @@ jobs:
       - name: Add files and index
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          for l in zh en; do mkdir -p kitchen/$l && cp -n /tmp/$l/*.mp3 kitchen/$l/ 2>/dev/null || true; python tools/ko-voice/index.py kitchen/$l; done
+          for l in zh en; do mkdir -p kitchen/$l && cp -f /tmp/$l/*.mp3 kitchen/$l/ 2>/dev/null || true; python tools/ko-voice/index.py kitchen/$l; done
           git config user.name "rotorlsus-ops"
           git config user.email "rotorlsus-ops@users.noreply.github.com"
           git add kitchen/zh kitchen/en

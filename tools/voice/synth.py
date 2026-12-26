@@ -27,7 +27,8 @@ def main():
     lang, src, outdir, part, parts = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
     os.makedirs(outdir, exist_ok=True)
     phrases = json.load(open(src, encoding='utf-8'))
-    todo = [(h, t) for h, t in sorted(phrases.items()) if not os.path.exists(os.path.join(outdir, h + '.mp3'))]
+    force = os.environ.get('FORCE') == '1'  # 다시 만들기 (말 빠르기를 바꿨을 때)
+    todo = [(h, t) for h, t in sorted(phrases.items()) if force or not os.path.exists(os.path.join(outdir, h + '.mp3'))]
     todo = todo[part::parts]
     print(lang, 'to make', len(todo), flush=True)
     if not todo:
@@ -36,9 +37,9 @@ def main():
     if lang == 'zh':
         import opencc
         cc = opencc.OpenCC('t2s')
-        model = TTS(language='ZH', device='cpu'); spk = model.hps.data.spk2id['ZH']; speed = 0.86
+        model = TTS(language='ZH', device='cpu'); spk = model.hps.data.spk2id['ZH']; speed = 0.68
     else:
-        model = TTS(language='EN', device='cpu'); spk = model.hps.data.spk2id['EN-US']; speed = 0.9
+        model = TTS(language='EN', device='cpu'); spk = model.hps.data.spk2id['EN-US']; speed = 0.76
     for i, (h, t) in enumerate(todo):
         wav = '/tmp/' + h + '.wav'
         text = zh_read(t, cc) if lang == 'zh' else en_read(t)

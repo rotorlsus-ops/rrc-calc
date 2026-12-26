@@ -23,6 +23,27 @@ def en_read(t):
     t = re.sub(r'[^\x20-\x7e]', ' ', t)
     return re.sub(r'\s+', ' ', t).strip()
 
+def is_short(lang, t):
+    """한두 글자(영어는 한 낱말)만 있는 말: 혼자 주면 빈 소리나 잘린 소리가 나온다."""
+    if lang == 'zh':
+        return len(re.sub(r'[^\u4e00-\u9fff0-9]', '', t)) <= 2
+    return len(re.findall(r'[A-Za-z0-9]+', t)) == 1 and len(t.strip(' .!?')) <= 4
+
+def first_half(wav, out):
+    """두 번 말한 소리에서 가운데쯤 가장 긴 쉼을 찾아 앞의 한 번만 남긴다."""
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav], capture_output=True, text=True)
+    dur = float(r.stdout.strip())
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-i', wav, '-af', 'silencedetect=noise=-38dB:d=0.04', '-f', 'null', '-'], capture_output=True, text=True)
+    st = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', r.stderr)]
+    en = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', r.stderr)]
+    gaps = [(a, b) for a, b in zip(st, en) if 0.2 * dur < (a + b) / 2 < 0.8 * dur]
+    if gaps:
+        a, b = min(gaps, key=lambda g: abs((g[0] + g[1]) / 2 - dur / 2) - (g[1] - g[0]))
+        cut = a + min(0.06, (b - a) / 2)
+    else:
+        cut = dur / 2
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', 'atrim=0:%.3f' % cut, out], check=True)
+
 def main():
     lang, src, outdir, part, parts = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
     os.makedirs(outdir, exist_ok=True)
@@ -47,7 +68,7 @@ def main():
             continue
         if lang == 'zh' and not re.search(r'[。！？，.!?]$', text):
             text += '。'
-        short = len(re.findall(r'[\u4e00-\u9fff]', text)) <= 2 if lang == 'zh' else len(text) <= 3
+        short = is_short(lang, t)
         if short:  # 한두 글자만 주면 빈 소리가 나와서, 두 번 말하게 하고 첫 번째만 남긴다
             w = text.rstrip('。.!?！？')
             text = w + '。' + w + '。' if lang == 'zh' else w + '. ' + w + '.'
@@ -57,8 +78,11 @@ def main():
             print('fail', h, t, e, flush=True)
             continue
         mp3 = os.path.join(outdir, h + '.mp3')
-        cuts = ('silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=1:stop_duration=0.15:stop_threshold=-40dB,',) if short else ()
-        for af in cuts + ('silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,', ''):
+        if short:
+            half = '/tmp/' + h + '_1.wav'
+            first_half(wav, half)
+            os.replace(half, wav)
+        for af in ('silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,', ''):
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', af + 'asetrate=44100*1.04,aresample=44100',
                             '-ac', '1', '-b:a', '40k', mp3], check=True)
             if os.path.getsize(mp3) > 1500:  # 짧은 한 글자는 소리 자르기가 전부 지워 버리는 일이 있어 그때는 자르지 않는다

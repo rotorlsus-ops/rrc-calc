@@ -35,6 +35,14 @@ def en_read(t):
     t = re.sub(r'[^\x20-\x7e]', ' ', t)
     return re.sub(r'\s+', ' ', t).strip()
 
+def norm_loud(wav):
+    """소리 크기를 한국어 음성 파일과 비슷하게 (MeloTTS 중국어는 아주 작게 나온다)."""
+    import numpy as np, soundfile as sf
+    x, sr = sf.read(wav)
+    pk = float(np.abs(x).max()); rm = float(np.sqrt((x ** 2).mean()))
+    if pk > 1e-4:
+        sf.write(wav, np.clip(x * min(0.62 / pk, 0.13 / max(rm, 1e-6)), -0.98, 0.98), sr)
+
 def is_short(lang, t):
     """한두 글자(영어는 한 낱말)만 있는 말: 혼자 주면 빈 소리나 잘린 소리가 나온다."""
     if lang == 'zh':
@@ -112,6 +120,7 @@ def main():
             print('fail', h, t, e, flush=True)
             continue
         mp3 = os.path.join(outdir, h + '.mp3')
+        norm_loud(wav)
         trim = '-55dB' if short else '-45dB'
         for af in ('silenceremove=start_periods=1:start_threshold=%s,areverse,silenceremove=start_periods=1:start_threshold=%s,areverse,' % (trim, trim), ''):
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', af + 'asetrate=44100*1.04,aresample=44100',

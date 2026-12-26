@@ -46,13 +46,18 @@ def main():
             continue
         if lang == 'zh' and not re.search(r'[。！？，.!?]$', text):
             text += '。'
+        short = len(re.findall(r'[\u4e00-\u9fff]', text)) <= 2 if lang == 'zh' else len(text) <= 3
+        if short:  # 한두 글자만 주면 빈 소리가 나와서, 두 번 말하게 하고 첫 번째만 남긴다
+            w = text.rstrip('。.!?！？')
+            text = w + '。' + w + '。' if lang == 'zh' else w + '. ' + w + '.'
         try:
             model.tts_to_file(text, spk, wav, speed=speed, quiet=True)
         except Exception as e:  # 한 문장이 안 돼도 나머지는 계속
             print('fail', h, t, e, flush=True)
             continue
         mp3 = os.path.join(outdir, h + '.mp3')
-        for af in ('silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,', ''):
+        cuts = ('silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=1:stop_duration=0.15:stop_threshold=-40dB,',) if short else ()
+        for af in cuts + ('silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,', ''):
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', af + 'asetrate=44100*1.04,aresample=44100',
                             '-ac', '1', '-b:a', '40k', mp3], check=True)
             if os.path.getsize(mp3) > 1500:  # 짧은 한 글자는 소리 자르기가 전부 지워 버리는 일이 있어 그때는 자르지 않는다

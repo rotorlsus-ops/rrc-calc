@@ -177,6 +177,12 @@ rt{font-size:.5em;color:#ffe27a;font-weight:700;letter-spacing:0}
   </div>
 </div>
 <script>
+/* 옛 태블릿·폰 브라우저용 보충 */
+if(!Array.prototype.flatMap)Array.prototype.flatMap=function(f,t){return [].concat.apply([],this.map(f,t));};
+if(!Array.prototype.flat)Array.prototype.flat=function(){return [].concat.apply([],this);};
+if(!Object.values)Object.values=function(o){return Object.keys(o).map(function(k){return o[k];});};
+if(!Object.entries)Object.entries=function(o){return Object.keys(o).map(function(k){return [k,o[k]];});};
+if(!String.prototype.padStart)String.prototype.padStart=function(n,c){var s=String(this);c=c||' ';while(s.length<n)s=c+s;return s.slice(-Math.max(n,String(this).length));};
 'use strict';
 /* KMS 快樂小鎮 — 所有圖案都是用程式自己畫的(SVG)，聲音也是程式合成的，沒有使用別人的圖片或音效。 © 2026 KMS (MyeongSeong KIM) */
 const $=id=>document.getElementById(id);
@@ -576,6 +582,13 @@ function scrub(el,need,onProg,onDone,onPt){let on=false,lx=0,ly=0,p=0,done=false
     if(p>=1){done=true;onDone();}});
   const up=()=>{on=false;if(onPt)onPt(null);};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);}
 
+/* 문장 나누기 (옛 브라우저·아이폰 iOS 16.3 이하는 정규식 뒤보기 (?<=…) 를 못 읽어 게임이 안 켜져서 직접 나눈다)
+   mode 2: 문장부호 + 빈칸에서, 0: 문장부호 뒤 바로, 1: [.!?] + 빈칸 한 개 + 영어 대문자 앞에서 */
+function splitAfter(s,ch,mode){mode=mode==null?2:mode;s=String(s);const out=[];let cur='';
+  for(let i=0;i<s.length;i++){const c=s[i];cur+=c;if(ch.indexOf(c)<0)continue;let j=i+1;
+    if(mode===1){if(s[j]===' '&&/[A-Z]/.test(s[j+1]||'')){out.push(cur);cur='';i=j;}continue;}
+    while(j<s.length&&/\s/.test(s[j]))j++;if(mode===2&&j===i+1)continue;out.push(cur);cur='';i=j-1;}
+  if(cur)out.push(cur);return out;}
 /* ---------- 한국어 (D.lang==='ko'): 영어 문장을 한국어로 바꿔 보여 주고 말한다 ---------- */
 var KOD=null,KOMISS=new Set();
 const KOW={nightmarket:'야시장',hospital:'병원',park:'놀이터',kinder:'유치원',zoo:'동물원',clock:'시계',tea:'버블티',chicken:'닭튀김',xlb:'샤오롱바오',mangoice:'망고 빙수',sausage:'구운 소시지',tanghulu:'탕후루',pancake:'파전병',
@@ -604,7 +617,7 @@ function koBuild(){const w={},s={};try{for(const k in KOW){if(WORDS[k])w[WORDS[k
   try{for(const k in KOW)if(WORDS[k])KOD.s[WORDS[k][3]]=KOW[k];}catch(e){}return KOD;}
 function KOT(en){if(en==null)return en;en=String(en);const d=KOD||koBuild();if(d.s[en]!=null)return d.s[en];
   for(const [re,f] of KOPAT){const m=en.match(re);if(m){const r=f(...m.slice(1));if(r!=null)return r;}}
-  const parts=en.split(/(?<=[.!?]) (?=[A-Z])/);if(parts.length>1){const tr=[];let i=0,ok=true;
+  const parts=splitAfter(en,'.!?',1);if(parts.length>1){const tr=[];let i=0,ok=true;
     while(i<parts.length){let j=parts.length,hit=null;for(;j>i;j--){const seg=parts.slice(i,j).join(' ');if(d.s[seg]!=null){hit=d.s[seg];break;}if(j===i+1){const t=KOT(seg);if(t!==seg||!/[A-Za-z]/.test(t))hit=t;break;}}
       if(hit==null){ok=false;break;}tr.push(hit);i=Math.max(j,i+1);}
     if(ok){KOMISS.delete(en);parts.forEach(p=>KOMISS.delete(p));return tr.join(' ');}}
@@ -755,9 +768,9 @@ function koHash(s){let h=0x811c9dc5;const u=unescape(encodeURIComponent(s));for(
 function koLoadIdx(){if(KOIDX||koIdxTry>2)return;koIdxTry++;try{fetch('ko/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j)KOIDX=j;}).catch(()=>{});}catch(e){}}
 function clLoadIdx(lg){if(lg==='ko')return koLoadIdx();if(!(lg in CLIDX)||CLIDX[lg]||CLTRY[lg]>2)return;CLTRY[lg]++;try{fetch(lg+'/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j)CLIDX[lg]=j;}).catch(()=>{});}catch(e){}}
 function koClips(text){if(!KOIDX)return null;const k=koKey(text);const h=koHash(k);if(KOIDX[h])return [h];
-  const hs=k.split(/(?<=[.!?:,])\s+/).map(koKey).filter(Boolean).map(koHash);return hs.length&&hs.every(x=>KOIDX[x])?hs:null;}
+  const hs=splitAfter(k,'.!?:,').map(koKey).filter(Boolean).map(koHash);return hs.length&&hs.every(x=>KOIDX[x])?hs:null;}
 function clClips(lg,text){if(lg==='ko'){const r=koClips(text);return r&&r.map(h=>'ko/'+h);}const I=CLIDX[lg];if(!I)return null;const k=clKey(text);const h=koHash(k);if(I[h])return [lg+'/'+h];
-  const hs=k.split(lg==='zh'?/(?<=[。！？，：、.!?:,])\s*/:/(?<=[.!?:,])\s+/).map(clKey).filter(Boolean).map(koHash);return hs.length>1&&hs.every(x=>I[x])?hs.map(h=>lg+'/'+h):null;}
+  const hs=splitAfter(k,lg==='zh'?'。！？，：、.!?:,':'.!?:,',lg==='zh'?0:2).map(clKey).filter(Boolean).map(koHash);return hs.length>1&&hs.every(x=>I[x])?hs.map(h=>lg+'/'+h):null;}
 function koGet(p){if(p.indexOf('/')<0)p='ko/'+p;if(!KOBUF[p])KOBUF[p]=fetch(p+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).catch(e=>{delete KOBUF[p];throw e;});return KOBUF[p];}
 function koStop(){for(const s of koSrc){try{s.stop();}catch(e){}}koSrc=[];}
 function koSpeak(hs,g,fail){Promise.all(hs.map(koGet)).then(bufs=>{if(g!==spGen||!AC)return;let t=AC.currentTime+.04;const t0=t;

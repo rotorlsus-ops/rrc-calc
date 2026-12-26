@@ -1,0 +1,55 @@
+name: zh-en-voice
+# KMS 快樂小鎮: 중국어·영어 대사 음성 파일(kitchen/zh, kitchen/en). 아이폰용. 무료 MeloTTS(MIT), 없는 파일만 새로 만든다.
+on:
+  push:
+    branches: [main]
+    paths: ["kitchen/zh/phrases.json", "kitchen/en/phrases.json", "tools/voice/**", ".github/workflows/zh-en-voice.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: { group: zh-en-voice, cancel-in-progress: false }
+jobs:
+  make:
+    runs-on: ubuntu-22.04
+    strategy: { fail-fast: false, matrix: { lang: [zh, en], part: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - name: Install MeloTTS
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q torch==2.1.2 torchaudio==2.1.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q git+https://github.com/myshell-ai/MeloTTS.git opencc-python-reimplemented
+          python -m unidic download
+          python -c "import nltk; nltk.download('averaged_perceptron_tagger_eng', quiet=True); nltk.download('averaged_perceptron_tagger', quiet=True); nltk.download('cmudict', quiet=True)" || true
+      - name: Make voice files
+        run: timeout 330m python tools/voice/synth.py ${{ matrix.lang }} kitchen/${{ matrix.lang }}/phrases.json kitchen/${{ matrix.lang }} ${{ matrix.part }} 8 || true
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.lang }}-${{ matrix.part }}", path: "kitchen/${{ matrix.lang }}/*.mp3", if-no-files-found: ignore }
+  commit:
+    needs: make
+    if: always()
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/zh, pattern: "zh-*", merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/en, pattern: "en-*", merge-multiple: true }
+      - name: Add files and index
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          for l in zh en; do mkdir -p kitchen/$l && cp -n /tmp/$l/*.mp3 kitchen/$l/ 2>/dev/null || true; python tools/ko-voice/index.py kitchen/$l; done
+          git config user.name "rotorlsus-ops"
+          git config user.email "rotorlsus-ops@users.noreply.github.com"
+          git add kitchen/zh kitchen/en
+          git diff --cached --quiet && exit 0
+          git commit -q -m "KMS 快樂小鎮: Chinese and English voice files"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep $((i*5)); done
+      - name: Rebuild site
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

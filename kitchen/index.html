@@ -427,8 +427,11 @@ function iosAudioMode(){try{if(navigator.audioSession&&navigator.audioSession.ty
   if(!IOS||iosKeep||(navigator.audioSession))return;try{const sr=8000,n=sr/2,b=new ArrayBuffer(44+n),v=new DataView(b);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
     w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128);
     iosKeep=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));iosKeep.loop=true;iosKeep.setAttribute('playsinline','');iosKeep.volume=0.01;const p=iosKeep.play();if(p&&p.catch)p.catch(()=>{iosKeep=null;});}catch(e){iosKeep=null;}}
-function unlock(){
-  iosAudioMode();
+let spPrimed=false;
+/* 아이폰 사파리는 손가락으로 누른 그 순간에 한 번 말해야 기기 음성이 열린다: 소리 없는 짧은 말로 미리 연다 */
+function primeSpeech(){if(spPrimed||!IOS||!('speechSynthesis' in window))return;spPrimed=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.rate=2;speechSynthesis.speak(u);}catch(e){}}
+function unlock(e){
+  iosAudioMode();if(e&&/^(touchend|click|pointerup)$/.test(e.type))primeSpeech();
   if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();master=AC.createGain();master.gain.value=D.sound?1:0;master.connect(AC.destination);
     musicBus=AC.createGain();musicBus.gain.value=MUSICVOL;musicBus.connect(master);
     const len=AC.sampleRate;noiseBuf=AC.createBuffer(1,len,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;startMusic();}
@@ -500,7 +503,7 @@ function bestV(vs,want){let b=null,bs=-1;for(const v of vs){const s=scoreV(v,wan
 function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices()||[];if(!vs.length)return;vZh=bestV(vs,'zh');vEn=bestV(vs,'en');vKo=bestV(vs,'ko');}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
 function bridgeOk(lg){try{const b=window.KMSTTS;if(!b)return false;if(lg==='ko')return !!(b.okTag&&b.okTag('ko-KR'));/* 지금 설치된 앱(v1.2)은 한국어 목소리 연결이 없음 */if(b.okLang)return !!b.okLang(lg);return lg==='zh'&&!!b.ok();}catch(e){return false;}}
-function canSpeak(){const lg=D.lang;if(lg==='ko'&&KOIDX&&AC)return true;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:(lg==='ko'?vKo:vZh));}
+function canSpeak(){const lg=D.lang;if(lg==='ko'&&KOIDX&&AC)return true;if(lg!=='ko'&&CLIDX[lg]&&AC&&IOS)return true;if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:(lg==='ko'?vKo:vZh));}
 /* 말하기: 아이가 알아듣게 천천히, 앞 말이 끝난 뒤 다음 말 (중간에 끊지 않음). 밀린 말은 마지막 하나만 기다린다 */
 const SPRATE={zh:.78,en:.85,ko:.9};let spUntil=0,spQ=null,spT=null,spCur='',spGen=0;
 function spEst(text,lg){const n=[...String(text)].length;if(lg==='ko')return 500+n*200/SPRATE.ko;return lg==='en'?500+n*95/SPRATE.en:500+n*330/SPRATE.zh;}
@@ -511,14 +514,18 @@ function say(text){if(!D.sound||!text)return;const lg=D.lang;text=String(text);c
 function runSpQ(){if(!spQ)return;const j=spQ;spQ=null;if(!D.sound)return;speakNow(j.text,j.lg);}
 function spDone(g){if(g!==spGen)return;spUntil=0;spCur='';if(spQ){clearTimeout(spT);spT=setTimeout(runSpQ,150);}}
 function speakNow(text,lg){const est=spEst(text,lg);spCur=text;spUntil=Date.now()+est;const g=++spGen;duckMusic(est+300);
-  if(lg==='ko'&&AC){const hs=koClips(text);if(hs){try{if(AC.state!=='running')AC.resume();}catch(e){}koSpeak(hs,g);return;}}
+  if(AC&&(lg==='ko'||IOS||!devVoice(lg))){const hs=clClips(lg,text);if(hs){try{if(AC.state!=='running')AC.resume();}catch(e){}koSpeak(hs,g,lg==='ko'?null:()=>devSpeak(text,lg,g));return;}}
+  devSpeak(text,lg,g);}
+function devVoice(lg){if(bridgeOk(lg))return true;if(!vZh||!vEn)pickVoice();return !!(lg==='en'?vEn:(lg==='ko'?vKo:vZh));}
+function devSpeak(text,lg,g){
   try{if(bridgeOk(lg)){const b=window.KMSTTS;if(lg==='ko'&&b.speakTag)b.speakTag(text,'ko-KR');else if(b.speakLang)b.speakLang(text,lg);else b.speak(text);return;}}catch(e){}
   if(!('speechSynthesis' in window)){spUntil=0;return;}if(!vZh||!vEn||!vKo)pickVoice();const v=lg==='en'?vEn:(lg==='ko'?vKo:vZh);
   try{const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
     if(v){u.voice=v;u.lang=v.lang;}else u.lang=lg==='en'?'en-US':(lg==='ko'?'ko-KR':'zh-TW');u.rate=SPRATE[lg]||.8;u.pitch=1.2;
     u.onend=()=>spDone(g);u.onerror=()=>spDone(g);
     /* 음악 소리를 줄인 다음 살짝 쉬고 말해야 첫소리가 씹히지 않는다 */
-    setTimeout(()=>{if(g!==spGen)return;try{speechSynthesis.speak(u);}catch(e){}},busy?140:70);}catch(e){}}
+    /* 아이폰: 바로 앞에서 cancel 하면 다음 말이 안 나오는 일이 있어 조금 더 쉬고, 멈춰 있으면 깨운다 */
+    setTimeout(()=>{if(g!==spGen)return;try{if(IOS&&speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u);}catch(e){}},busy?(IOS?260:140):70);}catch(e){}}
 function sayL(zh,en,ko){say(L(zh,en,ko));}
 function sayW(key){learn(key);say(wt(key));}
 
@@ -740,16 +747,22 @@ function koTime(h,m){return m===0?h+'시':(m===30?h+'시 반':h+'시 '+m+'분');
 
 /* 한국어 목소리: 미리 만든 음성 파일(ko/*.mp3)을 재생. 폰에 한국어 음성이 없어도, 설치한 앱에서도 나옴 */
 let KOIDX=null,koIdxTry=0;const KOBUF={};let koSrc=[];
+/* 중국어·영어도 미리 만든 음성 파일(zh/, en/)이 있다: 아이폰은 기기 음성이 막히는 일이 있어 파일을 먼저 쓴다 */
+const CLIDX={zh:null,en:null},CLTRY={zh:0,en:0};
 function koKey(t){return String(t).trim().replace(/\s+/g,' ').replace(/[.,!?:…~]+$/,'').trim();}
+function clKey(t){return String(t).trim().replace(/\s+/g,' ').replace(/[.,!?:…~。！？，：、]+$/,'').trim();}
 function koHash(s){let h=0x811c9dc5;const u=unescape(encodeURIComponent(s));for(let i=0;i<u.length;i++){h^=u.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return ('0000000'+h.toString(16)).slice(-8);}
 function koLoadIdx(){if(KOIDX||koIdxTry>2)return;koIdxTry++;try{fetch('ko/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j)KOIDX=j;}).catch(()=>{});}catch(e){}}
+function clLoadIdx(lg){if(lg==='ko')return koLoadIdx();if(!(lg in CLIDX)||CLIDX[lg]||CLTRY[lg]>2)return;CLTRY[lg]++;try{fetch(lg+'/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j)CLIDX[lg]=j;}).catch(()=>{});}catch(e){}}
 function koClips(text){if(!KOIDX)return null;const k=koKey(text);const h=koHash(k);if(KOIDX[h])return [h];
   const hs=k.split(/(?<=[.!?:,])\s+/).map(koKey).filter(Boolean).map(koHash);return hs.length&&hs.every(x=>KOIDX[x])?hs:null;}
-function koGet(h){if(!KOBUF[h])KOBUF[h]=fetch('ko/'+h+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).catch(e=>{delete KOBUF[h];throw e;});return KOBUF[h];}
+function clClips(lg,text){if(lg==='ko'){const r=koClips(text);return r&&r.map(h=>'ko/'+h);}const I=CLIDX[lg];if(!I)return null;const k=clKey(text);const h=koHash(k);if(I[h])return [lg+'/'+h];
+  const hs=k.split(lg==='zh'?/(?<=[。！？，：、.!?:,])\s*/:/(?<=[.!?:,])\s+/).map(clKey).filter(Boolean).map(koHash);return hs.length>1&&hs.every(x=>I[x])?hs.map(h=>lg+'/'+h):null;}
+function koGet(p){if(p.indexOf('/')<0)p='ko/'+p;if(!KOBUF[p])KOBUF[p]=fetch(p+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).catch(e=>{delete KOBUF[p];throw e;});return KOBUF[p];}
 function koStop(){for(const s of koSrc){try{s.stop();}catch(e){}}koSrc=[];}
-function koSpeak(hs,g){Promise.all(hs.map(koGet)).then(bufs=>{if(g!==spGen||!AC)return;let t=AC.currentTime+.04;const t0=t;
+function koSpeak(hs,g,fail){Promise.all(hs.map(koGet)).then(bufs=>{if(g!==spGen||!AC)return;let t=AC.currentTime+.04;const t0=t;
   for(const b of bufs){const s=AC.createBufferSource();s.buffer=b;s.connect(master);s.start(t);koSrc.push(s);t+=b.duration+.14;}
-  const ms=(t-t0)*1000;spUntil=Date.now()+ms;duckMusic(ms+200);setTimeout(()=>spDone(g),ms);}).catch(()=>spDone(g));}
+  const ms=(t-t0)*1000;spUntil=Date.now()+ms;duckMusic(ms+200);setTimeout(()=>spDone(g),ms);}).catch(()=>{if(fail&&g===spGen)fail();else spDone(g);});}
 
 /* ---------- 圖案 (SVG，全部自己畫) ---------- */
 function lerpC(a,b,t){const pa=a.match(/\w\w/g).map(h=>parseInt(h,16)),pb=b.match(/\w\w/g).map(h=>parseInt(h,16));return '#'+pa.map((v,i)=>Math.round(v+(pb[i]-v)*Math.max(0,Math.min(1,t))).toString(16).padStart(2,'0')).join('');}
@@ -1018,7 +1031,7 @@ const DARK=new Set(['kitchen','hosp','park','zoo','scene','clk','shp','car','mul
 function show(id){GEN++;for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id===id);cur=id;setHint(null);stopSpeak();$('bg').style.visibility=DARK.has(id)?'hidden':'visible';OV.style.display='none';}
 const TOG=[];
 function togBtn(p,x,y,kind){const e=box(p,x,y,kind==='ruby'?78:46,42,'','round');if(kind==='ruby')e.style.borderRadius='21px';if(kind==='lang')e.style.fontSize='17px';
-  tap(e,()=>{if(kind==='sound')setSound(!D.sound);else if(kind==='music'){setMusic(!D.music);}else if(kind==='lang'){D.lang=D.lang==='zh'?'en':(D.lang==='en'?'ko':'zh');save();if(D.lang==='ko')koLoadIdx();refreshAll();if(cur==='book')drawBook();sayL('中文','English','한국어');}else if(kind==='ruby'){D.ruby=D.ruby==='zy'?'py':(D.ruby==='py'?'none':'zy');save();refreshAll();}});
+  tap(e,()=>{if(kind==='sound')setSound(!D.sound);else if(kind==='music'){setMusic(!D.music);}else if(kind==='lang'){D.lang=D.lang==='zh'?'en':(D.lang==='en'?'ko':'zh');save();clLoadIdx(D.lang);refreshAll();if(cur==='book')drawBook();sayL('中文','English','한국어');}else if(kind==='ruby'){D.ruby=D.ruby==='zy'?'py':(D.ruby==='py'?'none':'zy');save();refreshAll();}});
   TOG.push([kind,e]);refreshToggles();return e;}
 function refreshToggles(){for(const [k,e] of TOG){if(k==='sound'){e.textContent=D.sound?'🔊':'🔇';e.classList.toggle('off',!D.sound);}
   else if(k==='music'){e.textContent='♪';e.classList.toggle('off',!D.music||!D.sound);}
@@ -2056,7 +2069,7 @@ function qtyParts(k,n){return numParts(n,true).concat([GOODS[k][0]]);}
 function goodsRb(k,n){const p=n?qtyParts(k,n):[];const w=WORDS[k];if(D.lang==='ko')return '<span class="w en ko">'+KOW[k]+(n?' '+n+KOCNT[k]:'')+'</span>';if(D.lang==='en')return '<span class="w en">'+(n?n+' ':'')+(n>1?GOODS[k][1]:w[3])+'</span>';
   return rbRaw(p.map(x=>x[0]).join('')+w[0],p.map(x=>x[1]).concat([w[1]]).join(' '),p.map(x=>x[2]).concat([w[2]]).join(' '),'');}
 function goodsSay(k,n){if(D.lang==='ko')return KOW[k]+(n?' '+(KONAT[n]||n)+' '+KOCNT[k]:'');return D.lang==='en'?n+' '+(n>1?GOODS[k][1]:WORDS[k][3]):qtyParts(k,n).map(x=>x[0]).join('')+WORDS[k][0];}
-function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));if(D.lang==='ko')return '엄마 심부름: '+it.join(', ')+'. 이렇게 사 주세요.';return D.lang==='en'?'Mom says: please buy '+it.join(' and ')+'.':'媽媽說：請買'+it.join('和')+'。';}
+function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));if(D.lang==='ko')return '엄마 심부름: '+it.join(', ')+'. 이렇게 사 주세요.';return D.lang==='en'?'Mom says: please buy '+it.join(', and ')+'.':'媽媽說：請買'+it.join('，還有')+'。';}
 
 const SU=$('sup');
 bleed(box(SU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#ffe9c4,#ffd89a)';
@@ -2539,7 +2552,7 @@ window.kmsBack=function(){if(typeof FBO!=='undefined'&&FBO){fbClose();return tru
   if(cur==='kitchen'){goStall();return true;}if(['stall','hosp','park','zoo','clk','scene','shp','car','mul','sup','dif','pzl','ltr'].includes(cur)){openLevels(SES?SES.pl:'market');return true;}
   if(cur==='levels'||cur==='book'){openMap();return true;}if(cur==='map'){goTitle();return true;}return false;};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();else if(AC&&AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}});
-fit();show('title');refreshAll();if(D.lang==='ko')koLoadIdx();
+fit();show('title');refreshAll();clLoadIdx(D.lang);
 try{const mo=new MutationObserver(fitSoon);mo.observe(APP,{childList:true,subtree:true,characterData:true});mo.observe(OV,{childList:true,subtree:true});}catch(e){}
 addEventListener('resize',()=>setTimeout(fitSoon,120));
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}

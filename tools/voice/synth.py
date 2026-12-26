@@ -1,0 +1,61 @@
+"""KMS 快樂小鎮 중국어·영어 음성 파일 만들기 (MeloTTS, MIT 라이선스).
+아이폰은 기기 음성(speechSynthesis)이 막히는 일이 있어, 한국어처럼 미리 만든 mp3 를 튼다.
+phrases.json 의 {해시: 문장} 중 아직 mp3 가 없는 것만 만든다.
+사용: python synth.py <zh|en> <phrases.json> <출력 폴더> <몇 번째 조각> <조각 수>"""
+import json, os, re, subprocess, sys
+
+def zh_read(t, cc):
+    t = t.replace('KMS', 'K M S').replace('×', '乘').replace('＋', '加').replace('+', '加')
+    t = re.sub(r'\s*[=＝]\s*[?？]', '等於多少？', t).replace('=', '等於').replace('＝', '等於').replace('→', '，')
+    t = re.sub(r'(\d+):(\d\d)', lambda m: m.group(1) + '點' + (m.group(2).lstrip('0') or '') + ('分' if m.group(2) != '00' else ''), t)
+    t = re.sub(r'[\u3105-\u312f\u02c7\u02ca\u02cb\u02d9]', '', t)  # 注音符號는 읽지 않음 (글자 놀이는 例字로 말함)
+    t = t.replace('…', '，').replace('~', '').replace('、', '，')
+    t = cc.convert(t)
+    t = re.sub(r'[^\u4e00-\u9fffA-Za-z0-9，。！？、：,.!?: ]', '', t)
+    t = re.sub(r'[「」『』《》“”"\'()（）\[\]]', '', t)
+    return re.sub(r'\s+', ' ', t).strip()
+
+def en_read(t):
+    t = t.replace('KMS', 'K M S').replace('×', ' times ').replace('+', ' plus ')
+    t = re.sub(r'\s*=\s*\?', ' equals what?', t).replace('=', ' equals ').replace('→', ', ')
+    t = re.sub(r'\$(\d+)', r'\1 dollars', t)
+    t = t.replace('…', ', ').replace('~', '')
+    t = re.sub(r'[^\x20-\x7e]', ' ', t)
+    return re.sub(r'\s+', ' ', t).strip()
+
+def main():
+    lang, src, outdir, part, parts = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+    os.makedirs(outdir, exist_ok=True)
+    phrases = json.load(open(src, encoding='utf-8'))
+    todo = [(h, t) for h, t in sorted(phrases.items()) if not os.path.exists(os.path.join(outdir, h + '.mp3'))]
+    todo = todo[part::parts]
+    print(lang, 'to make', len(todo), flush=True)
+    if not todo:
+        return
+    from melo.api import TTS
+    if lang == 'zh':
+        import opencc
+        cc = opencc.OpenCC('t2s')
+        model = TTS(language='ZH', device='cpu'); spk = model.hps.data.spk2id['ZH']; speed = 0.86
+    else:
+        model = TTS(language='EN', device='cpu'); spk = model.hps.data.spk2id['EN-US']; speed = 0.9
+    for i, (h, t) in enumerate(todo):
+        wav = '/tmp/' + h + '.wav'
+        text = zh_read(t, cc) if lang == 'zh' else en_read(t)
+        if not text or not re.search(r'[\u4e00-\u9fffA-Za-z0-9]', text):
+            continue
+        if lang == 'zh' and not re.search(r'[。！？，.!?]$', text):
+            text += '。'
+        try:
+            model.tts_to_file(text, spk, wav, speed=speed, quiet=True)
+        except Exception as e:  # 한 문장이 안 돼도 나머지는 계속
+            print('fail', h, t, e, flush=True)
+            continue
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,asetrate=44100*1.04,aresample=44100',
+                        '-ac', '1', '-b:a', '40k', os.path.join(outdir, h + '.mp3')], check=True)
+        os.remove(wav)
+        if i % 50 == 0:
+            print(i, '/', len(todo), t, '->', text, flush=True)
+
+if __name__ == '__main__':
+    main()

@@ -873,6 +873,13 @@ function srFeat(K,tf,cost){if(typeof SR==='undefined'||typeof srRun!=='function'
   for(const x of T){const a=x.et,b=x.xt,arr=x.d===1||x.d==='L'?L:S;for(let i=0;i<n;i++){const t=K[i].t;if(t<a)continue;if(t>=b)break;arr[i]=1}}
   if(L.some(v=>v))F['m_'+st+'L']=L;if(S.some(v=>v))F['m_'+st+'S']=S}return Object.keys(F).length?F:null}
 
+// ---- 앞으로 예상 경로 (사용자 12-28 "앞으로 차트가 어떻게 움직일지 예상하는 것도"): 지금과 비슷했던 과거 kN개 자리(복습·예습과 같은 6가지 재료)를 찾아, 그 뒤 H봉 동안 실제로 움직인 길(가격 비율)을 모아 10·25·50·75·90% 줄을 만들어요. 미래 데이터는 안 써요(j ≤ i−H−1).
+const FC_H={'1m':30,'5m':24,'15m':16,'30m':16,'1h':24,'4h':18,'1d':10};
+function fcPath(K,A,F,i,H,kN){kN=kN||150;const f=F[i];if(!f||!(A.atr[i]>0))return null;const nb=[];for(let j=120;j<=i-H-1;j++){const g=F[j];if(!g||!(A.atr[j]>0))continue;let d=0;for(let q=0;q<6;q++)d+=(f[q]-g[q])**2;nb.push([d,j])}if(nb.length<kN*2)kN=Math.floor(nb.length/2);if(kN<40)return null;nb.sort((x,y)=>x[0]-y[0]);const N=nb.slice(0,kN).map(x=>x[1]);
+ const qs=[0.1,0.25,0.5,0.75,0.9],q=[];for(let t=1;t<=H;t++){const r=N.map(j=>K[j+t].c/K[j].c-1).sort((a,b)=>a-b);q.push(qs.map(p=>r[Math.min(r.length-1,Math.floor(p*(r.length-1)))]))}const last=N.map(j=>K[j+H].c/K[j].c-1);return{q,up:last.filter(v=>v>0).length/last.length,n:N.length,H}}
+// 과거 시점마다 그때까지 데이터만으로 예상해 보고 실제와 비교한 채점: 방향을 말한 것(오를 확률 55%↑ 또는 45%↓) 중 맞힌 비율, 실제 가격이 50%·80% 범위 안에 든 비율
+function fcScore(K,A,F,H,pts){pts=pts||120;const n=K.length,step=Math.max(1,Math.floor((n-600-H)/pts));let N=0,call=0,hit=0,c50=0,c80=0;for(let i=n-1-H;i>=600&&N<pts;i-=step){const r=fcPath(K,A,F,i,H,150);if(!r)continue;const act=K[i+H].c/K[i].c-1,Q=r.q[H-1];N++;if(act>=Q[1]&&act<=Q[3])c50++;if(act>=Q[0]&&act<=Q[4])c80++;if(r.up>=0.55||r.up<=0.45){call++;if((r.up>=0.55)===(act>0))hit++}}return N?{n:N,call,hit:call?hit/call:0,c50:c50/N,c80:c80/N}:null}
+
 // 급등·급락 계산 (앱과 Termux가 같이 씀). 5분봉으로 5분·15분·1시간·4시간 움직임, 거래량 배수, 대응책 숫자.
 const SPK_COST=0.00075; // 한쪽 비용: 수수료 0.05% + 슬리피지 0.025%
 function spkL5(d,e,s,t,c){c=c==null?SPK_COST:c;if(!(e>0)||!isFinite(s)||!isFinite(t))return'';const g=(Math.abs(t-e)/e-2*c)*500,l=(Math.abs(e-s)/e+2*c)*500;const w=typeof levWarn==='function'?levWarn(e,s):'';return`5배 기준 증거금 목표 ${g>=0?'+':''}${g.toFixed(1)}% · 손절 −${l.toFixed(1)}% (수수료 포함)${w?' · '+w:''}`}
@@ -1038,7 +1045,7 @@ const fs=require('fs'),path=require('path');
 function argv(){const a={},v=process.argv.slice(2);for(let i=0;i<v.length;i++){const m=v[i].match(/^--([a-z-]+)(?:=(.*))?$/);if(!m)continue;if(m[2]!=null)a[m[1]]=m[2];else if(v[i+1]&&!v[i+1].startsWith('--'))a[m[1]]=v[++i];else a[m[1]]=true}return a}
 const UPD_URL='https://rotorlsus-ops.github.io/rrc-calc/rrc_learn.js';
 // self update from the user's own web address (GitHub Pages); only replaces this file when the download looks like this script
-const RRC_BUILD='1798292514395';
+const RRC_BUILD='1798389076380';
 async function selfUpdate(a,quiet){const url=String(a['update-url']||UPD_URL);try{const r=await fetch(url+(url.includes('?')?'&':'?')+'t='+Date.now(),{signal:AbortSignal.timeout(20000),cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.text();if(!t.startsWith('#!/usr/bin/env node')||!t.includes('손익비 계산기 길게 학습')||t.length<50000)throw new Error('받은 파일이 이 스크립트가 아니에요');const me=fs.readFileSync(__filename,'utf8');if(t===me){globalThis.__updSt&&globalThis.__updSt(true);if(!quiet)console.log('이미 최신 버전이에요.');return false}try{const h=require('crypto').createHash('sha256').update(t).digest('hex');if(fs.existsSync(__filename+'.badver')&&fs.readFileSync(__filename+'.badver','utf8').trim()===h){if(!quiet)console.log('지난번에 멈춘 버전이라 받지 않았어요.');return false}}catch(e){}fs.writeFileSync(__filename+'.new',t);{const tj=__filename.replace(/\.js$/,'')+'.check.js';fs.writeFileSync(tj,t);const ck=require('child_process').spawnSync(process.execPath,['--check',tj]);try{fs.unlinkSync(tj)}catch(e){}if(ck.status!==0){try{fs.unlinkSync(__filename+'.new')}catch(e){}throw new Error('받은 파일에 문법 오류가 있어서 안 바꿨어요')}}try{fs.copyFileSync(__filename,__filename+'.bak')}catch(e){}fs.renameSync(__filename+'.new',__filename);globalThis.__updSt&&globalThis.__updSt(true);console.log('\n새 버전을 받아서 바꿨어요.');return true}catch(e){globalThis.__updSt&&globalThis.__updSt(false,e&&e.message||String(e));if(!quiet)console.log('새 버전을 확인하지 못했어요: '+(e&&e.message||e));return false}}
 // 다시 켜기: 새 버전이 켜지자마자(3분 안) 멈추면 이전 버전(.bak)으로 되돌리고 그 버전은 다시 안 받아요 (사람 없이 오래 돌아가게)
 function relaunch(){const cp=require('child_process'),fs2=require('fs'),cr=require('crypto'),t0=Date.now();let r=cp.spawnSync(process.execPath,process.argv.slice(1),{stdio:'inherit'});

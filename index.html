@@ -418,6 +418,8 @@ details.more.botrev>summary{display:block;padding:10px 12px;line-height:1.5}
 /* 탭 바꿀 때 위로 튀지 않게 (12-25 다시): 칸 내용이 짧거나 아직 안 채워져도 화면 높이만큼은 자리를 잡아서, 탭 줄을 맨 위에 둘 수 있게 */
 .tabp:not([hidden]){min-height:100vh}
 .nitem .nor{display:block;font-size:12.5px;color:#ced4da;margin-top:2px}
+
+.fcbox{margin:12px 0 4px;padding:12px;border:1px solid #2b3340;border-radius:12px;background:#11161d}.fch{font-size:15px;margin-bottom:4px}.fcl{font-size:14px;margin:4px 0;line-height:1.5}.fcg{width:100%;height:150px;display:block;margin:6px 0}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}.two>section{border-bottom:0}}
 .favstar{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--card);color:var(--mut);font-size:26px;line-height:1;cursor:pointer}
 .favstar[aria-pressed=true]{color:#f5b301}
@@ -2236,7 +2238,7 @@ async function anaApp(tf,kc,A,sym,fee,agg){const[H]=ANA_TF[tf]||[16],lo=!!ANA_LO
  jSave({auto:true,trial:true,ai:true,pre:tf,prx:prx?1:undefined,style:styOf(tf),paper:true,star:false,id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),sym,mkt:'coin',tf,unit:sym.replace(/USDT$/,''),dir:d,lev:1,e,s:sv,t:tv,qty:(P&&!P.bad&&P.qty)||1,cap:num('cap')||0,risk:num('riskp')||0,fee:(num('fee')||0)/100,rr:r.m,minrr:num('minrr')||2,liq:null,maxLev:null,margin:0,verdict:{t:'AI 학습',side:d,kind:'trial'},rule:null,reg:null,conds:[],exp:{wr:B.wr,ev:B.m,n:B.n,src:'복습·예습 (비슷했던 과거 대입)'},news:newsTag(),why:{entry:`예습 (${TFN[tf]||'30분'}봉${lo?', 현물 롱만':''}): 지금과 가장 비슷했던 과거 ${r.n}번의 실제 움직임을 대입해 보니, 이 자리에서 목표 먼저 ${Math.round(r.pw*100)}% · 손절 먼저 ${Math.round(r.ps*100)}% · 평균 ${sg(r.ev)}R${prx?` (진입 기준 ${sg(anaThr(tf))}R을 못 넘었지만 연습으로 들어가요. 연습 결과가 좋으면 기준이 스스로 내려가요)`:r.weak?' (약한 자리라 데이터 쌓기용)':''}. 복습(과거 다시 돌리기) ${B.n}번 평균 ${sg(B.m)}R${B.ok?'로 통과했어요.':', 아직 검증 전이라 모의로만 들어가요.'}`,stop:`${fmt(sv)} (ATR ${r.s}배)`,tp:`${fmt(tv)} (손절의 ${r.m}배)`},flags:[],status:'open',memo:'',filled:true,fillT:Date.now(),autoKey:key});renderJ()}
 function anaLive(tf){const A=J.list.filter(x=>x.pre&&!x.prx&&!x.fk&&(!tf||x.tf===tf)&&!x.past&&x.status==='closed'&&isFinite(x.R)),n=A.length,m=n?A.reduce((q,x)=>q+x.R,0)/n:0,p=vPval(A.map(x=>x.R));return{n,m,p,wr:n?A.filter(x=>x.R>0).length/n:0,ok:n>=30&&m>0&&p<=0.2}}
 // Termux가 보낸 상태(6시간마다): 버전·자가 점검·바뀐 점·급등락 타이밍·예습 진입 기준
-const RRC_BUILD='1798292514395',RRC_CLI_BUILD='1798292514395';
+const RRC_BUILD='1798389076380',RRC_CLI_BUILD='1798389076380';
 function termuxSt(){const o=store.get('termuxSt',null);return o&&o.v===3?o:null}
 function anaThr(tf){const o=termuxSt(),v=o&&o.thr&&o.thr[tf];return isFinite(v)?Math.max(-0.15,Math.min(0.3,+v)):0}
 function anaLiveT(tf){const o=termuxSt();if(!o||!o.live)return{n:0,m:0,ok:false};let best={n:0,m:0,ok:false};for(const d of['L','S']){const q=o.live[`R${tf}|${d}`];if(q&&q.n>best.n)best={n:q.n,m:q.m,p:q.p,wr:q.wr,ok:q.n>=30&&q.m>0&&q.p<=0.2,d}}return best}
@@ -2369,6 +2371,26 @@ async function jFixXsym(){return jAudit(false)}
 
 // 맨 위 판정 칸 테두리: 진입 계획이 있으면 그 방향, 없으면 최근 3시간 급등(초록)·급락(빨강)이나 급등락 신호 방향 (사용자 12-25: 도는 테두리는 판정 칸에)
 function vbSync(on,dn){const vb=$('vBan');if(!vb||vb.hidden)return;const pd=vb.dataset.pd;const d=pd?+pd:on?(dn?-1:1):0;vb.classList.toggle('vbL',d>0);vb.classList.toggle('vbS',d<0);const h=vb.querySelector('.vbh');if(h)h.textContent='판정 · 지금 할 일'+(!pd&&on?(dn?' · 최근 3시간 급락 있음':' · 최근 3시간 급등 있음'):'')}
+
+// ---- 앞으로 예상 (차트 탭, 사용자 12-28): 비슷했던 과거 자리들의 실제 움직임으로 예상 경로 부채꼴, 과거 시험 채점, 실시간 적중 기록. 판정·★·알림엔 안 섞어요.
+const FC={key:'',r:null,sc:{}};
+function fcRender(){if(PUBV)return;const box0=$('chartBox');if(!box0||!S.k||!S.A||S.k.length<900)return;let bx=$('fcBox');if(!bx){bx=el('div','fcbox');bx.id='fcBox';box0.after(bx)}
+ const tf=S.tf,H=FC_H[tf];if(!H){bx.innerHTML='';return}const TF=TF_MS[tf]||9e5,k=S.k,n=k.length,i=k[n-1].t+TF>Date.now()?n-2:n-1,key=S.sym+'|'+tf+'|'+k[i].t;
+ if(FC.key!==key){const F=anaFeat(k,S.A);FC.r=fcPath(k,S.A,F,i,H,150);FC.key=key;const sk=S.sym+'|'+tf;if(!FC.sc[sk]||Date.now()-FC.sc[sk].at>6*36e5){const s=fcScore(k,S.A,F,H,120);FC.sc[sk]={at:Date.now(),s}}
+  // 실시간 적중 기록: 예상한 시점 + H봉이 지나면 실제 종가로 채점
+  try{const L=store.get('fcLog',[])||[];if(FC.r&&!L.some(x=>x.sym===S.sym&&x.tf===tf&&x.t===k[i].t))L.push({sym:S.sym,tf,t:k[i].t,px:k[i].c,H,up:+FC.r.up.toFixed(3),q:FC.r.q[H-1].map(v=>+v.toFixed(5))});for(const x of L){if(x.res!=null||x.sym!==S.sym||x.tf!==tf)continue;const j=k.findIndex(c=>c.t===x.t+x.H*TF);if(j>=0&&j<=i){const act=k[j].c/x.px-1;x.res={act:+act.toFixed(5),hit:(x.up>=0.55||x.up<=0.45)?((x.up>=0.55)===(act>0)):null,in50:act>=x.q[1]&&act<=x.q[3]}}}store.set('fcLog',L.slice(-600))}catch(e){}}
+ const r=FC.r;if(!r){bx.innerHTML='';return}const px=k[i].c,Q=r.q[H-1],pc=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%',hn=`${H}봉 뒤(${(()=>{const m=H*TF/6e4;return m>=1440?Math.round(m/1440)+'일':m>=60?Math.round(m/60)+'시간':m+'분'})()})`;
+ const sc=(FC.sc[S.sym+'|'+tf]||{}).s,LG=(store.get('fcLog',[])||[]).filter(x=>x.sym===S.sym&&x.tf===tf&&x.res),LC=LG.filter(x=>x.res.hit!=null),lh=LC.filter(x=>x.res.hit).length;
+ const good=sc&&sc.call>=30&&sc.hit>=0.55,dirTx=r.up>=0.55?`<b class="mg">오를 쪽 ${Math.round(r.up*100)}%</b>`:r.up<=0.45?`<b class="mr">내릴 쪽 ${Math.round((1-r.up)*100)}%</b>`:`<b>반반 (오를 확률 ${Math.round(r.up*100)}%)</b>`;
+ // 그림: 최근 40봉 종가 + 앞으로 H봉 부채꼴(80% 옅게, 50% 진하게, 가운데 선)
+ const P=40,W=340,Hh=150,s0=Math.max(0,i-P+1),xs=W/(P+H),pts=[];for(let t=s0;t<=i;t++)pts.push(k[t].c);let hi=Math.max(...pts,...r.q.map(z=>px*(1+z[4]))),lo=Math.min(...pts,...r.q.map(z=>px*(1+z[0])));const pd=(hi-lo)*0.06||1;hi+=pd;lo-=pd;const Y=v=>(6+(hi-v)/(hi-lo)*(Hh-12)).toFixed(1),X=t=>((t+0.5)*xs).toFixed(1),x0=i-s0;
+ const band=(a,b)=>{let d=`M${X(x0)},${Y(px)}`;for(let t=1;t<=H;t++)d+=`L${X(x0+t)},${Y(px*(1+r.q[t-1][a]))}`;for(let t=H;t>=1;t--)d+=`L${X(x0+t)},${Y(px*(1+r.q[t-1][b]))}`;return d+'Z'};
+ let mid=`M${X(x0)},${Y(px)}`;for(let t=1;t<=H;t++)mid+=`L${X(x0+t)},${Y(px*(1+r.q[t-1][2]))}`;let past='';pts.forEach((v,t)=>past+=(t?'L':'M')+X(t)+','+Y(v));
+ const col=r.up>=0.55?'var(--up)':r.up<=0.45?'var(--dn)':'#ffd21f';
+ const svg=`<svg viewBox="0 0 ${W} ${Hh}" class="fcg" preserveAspectRatio="none"><line x1="${X(x0)}" x2="${X(x0)}" y1="0" y2="${Hh}" stroke="#5b6573" stroke-dasharray="3 3"/><path d="${band(0,4)}" fill="${col}" opacity=".14"/><path d="${band(1,3)}" fill="${col}" opacity=".28"/><path d="${past}" fill="none" stroke="#e8eaed" stroke-width="1.6"/><path d="${mid}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="5 3"/><text x="${W-4}" y="${Number(Y(px*(1+Q[2])))-5}" text-anchor="end" style="fill:${col};font-size:11px;font-weight:700">${fmt(px*(1+Q[2]))}</text></svg>`;
+ bx.innerHTML=`<div class="fch"><b>앞으로 예상</b> · ${TFN[tf]||tf}봉 ${hn}</div><div class="fcl">${dirTx} · 가운데 예상 <b>${fmt(px*(1+Q[2]))}</b> (${pc(Q[2])})</div>${svg}<div class="fcl">절반 확률 범위 ${fmt(px*(1+Q[1]))} ~ ${fmt(px*(1+Q[3]))} · 10번 중 8번 범위 ${fmt(px*(1+Q[0]))} ~ ${fmt(px*(1+Q[4]))}</div>
+ <details class="more fcm"><summary>${good?'<b class="mg">과거 시험에서 방향 맞힘 '+Math.round(sc.hit*100)+'%</b>':sc?'과거 시험 방향 적중 '+Math.round(sc.hit*100)+'% · 아직 참고만':'채점 중'} (누르면 자세히)</summary><p class="note">지금과 비슷했던 과거 ${r.n}번이 그 뒤 실제로 움직인 길을 모은 예상이에요. 가운데 선은 절반이 그보다 위, 절반이 아래로 간 값이에요.${sc?`<br>과거 시험: 그때까지 데이터만 써서 ${sc.n}번 예상해 보니, 방향을 말한 ${sc.call}번 중 ${Math.round(sc.hit*100)}% 맞혔고, 실제 가격이 절반 범위 안에 ${Math.round(sc.c50*100)}%, 10번 중 8번 범위 안에 ${Math.round(sc.c80*100)}% 들어왔어요.`:''}${LG.length?`<br>실시간 기록: ${LG.length}번 채점${LC.length?`, 방향 말한 ${LC.length}번 중 ${lh}번 맞힘(${Math.round(lh/LC.length*100)}%)`:''}.`:'<br>실시간 기록은 지금부터 쌓여요.'}<br>${good?'방향 적중이 55%를 넘어서 참고할 만해요.':'방향 적중 55%·30번을 넘기 전에는 동전 던지기와 크게 다르지 않아요. 참고만 하세요.'} 판정과 알림엔 안 섞어요.</p></details>`}
+drawChart=(f=>function(){const r=f.apply(this,arguments);try{fcRender()}catch(e){}return r})(drawChart);
 
 // ---- 매매법 (trading styles) : fixed, published rules, run as-is on past candles. Separate from the indicator learning and the verdict. ----
 // Nothing here is tuned to the data: the numbers are the textbook ones, so the whole history is an out-of-sample test.
@@ -2788,6 +2810,13 @@ function srFeat(K,tf,cost){if(typeof SR==='undefined'||typeof srRun!=='function'
  for(const st of sts){let T=[],P=null;try{const r=srRun(st,K,cost,0.0001,[]);T=(r.trades||[]).slice();P=r.pos}catch(e){continue}if(P&&isFinite(P.et))T.push({d:P.d,et:P.et,xt:Infinity});const L=new Uint8Array(n),S=new Uint8Array(n);
   for(const x of T){const a=x.et,b=x.xt,arr=x.d===1||x.d==='L'?L:S;for(let i=0;i<n;i++){const t=K[i].t;if(t<a)continue;if(t>=b)break;arr[i]=1}}
   if(L.some(v=>v))F['m_'+st+'L']=L;if(S.some(v=>v))F['m_'+st+'S']=S}return Object.keys(F).length?F:null}
+
+// ---- 앞으로 예상 경로 (사용자 12-28 "앞으로 차트가 어떻게 움직일지 예상하는 것도"): 지금과 비슷했던 과거 kN개 자리(복습·예습과 같은 6가지 재료)를 찾아, 그 뒤 H봉 동안 실제로 움직인 길(가격 비율)을 모아 10·25·50·75·90% 줄을 만들어요. 미래 데이터는 안 써요(j ≤ i−H−1).
+const FC_H={'1m':30,'5m':24,'15m':16,'30m':16,'1h':24,'4h':18,'1d':10};
+function fcPath(K,A,F,i,H,kN){kN=kN||150;const f=F[i];if(!f||!(A.atr[i]>0))return null;const nb=[];for(let j=120;j<=i-H-1;j++){const g=F[j];if(!g||!(A.atr[j]>0))continue;let d=0;for(let q=0;q<6;q++)d+=(f[q]-g[q])**2;nb.push([d,j])}if(nb.length<kN*2)kN=Math.floor(nb.length/2);if(kN<40)return null;nb.sort((x,y)=>x[0]-y[0]);const N=nb.slice(0,kN).map(x=>x[1]);
+ const qs=[0.1,0.25,0.5,0.75,0.9],q=[];for(let t=1;t<=H;t++){const r=N.map(j=>K[j+t].c/K[j].c-1).sort((a,b)=>a-b);q.push(qs.map(p=>r[Math.min(r.length-1,Math.floor(p*(r.length-1)))]))}const last=N.map(j=>K[j+H].c/K[j].c-1);return{q,up:last.filter(v=>v>0).length/last.length,n:N.length,H}}
+// 과거 시점마다 그때까지 데이터만으로 예상해 보고 실제와 비교한 채점: 방향을 말한 것(오를 확률 55%↑ 또는 45%↓) 중 맞힌 비율, 실제 가격이 50%·80% 범위 안에 든 비율
+function fcScore(K,A,F,H,pts){pts=pts||120;const n=K.length,step=Math.max(1,Math.floor((n-600-H)/pts));let N=0,call=0,hit=0,c50=0,c80=0;for(let i=n-1-H;i>=600&&N<pts;i-=step){const r=fcPath(K,A,F,i,H,150);if(!r)continue;const act=K[i+H].c/K[i].c-1,Q=r.q[H-1];N++;if(act>=Q[1]&&act<=Q[3])c50++;if(act>=Q[0]&&act<=Q[4])c80++;if(r.up>=0.55||r.up<=0.45){call++;if((r.up>=0.55)===(act>0))hit++}}return N?{n:N,call,hit:call?hit/call:0,c50:c50/N,c80:c80/N}:null}
 
 // 급등·급락 계산 (앱과 Termux가 같이 씀). 5분봉으로 5분·15분·1시간·4시간 움직임, 거래량 배수, 대응책 숫자.
 const SPK_COST=0.00075; // 한쪽 비용: 수수료 0.05% + 슬리피지 0.025%

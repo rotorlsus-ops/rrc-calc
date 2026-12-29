@@ -892,7 +892,7 @@ function hasImg(k){return typeof IMGS!=='undefined'&&!!IMGS[k];}
 function aniImgSVG(a,mood){const d=IMGS[a.k],sc=Math.min(200/d[0],212/d[1]),w=d[0]*sc,h=d[1]*sc,x=(200-w)/2,y=216-h;
   let o='<svg viewBox="0 0 200 220"><ellipse cx="100" cy="214" rx="'+(w*.36).toFixed(1)+'" ry="5" fill="#8a5a3c" opacity=".16"/>'+imgTag(a.k,x.toFixed(1),y.toFixed(1),w.toFixed(1),h.toFixed(1));
   const cx=100,ex=w*.19,ey=y+h*.40,X=n=>n.toFixed(1);
-  if(mood==='sad')o+=[-1,1].map(s=>'<path d="M'+X(cx+s*ex)+' '+X(ey+8)+' q-6 12 0 16 q6 -4 0 -16Z" fill="#7cc8ff" stroke="#4a9ad8" stroke-width="1.5" opacity=".9"/>').join('')+'<path d="M'+X(cx-ex-14)+' '+X(ey-22)+' l12 6 M'+X(cx+ex+14)+' '+X(ey-22)+' l-12 6" stroke="#6a4a3a" stroke-width="3" stroke-linecap="round" opacity=".55"/>';
+  if(mood==='sad')o+=[-1,1].map(s=>'<path d="M'+X(cx+s*w*.27)+' '+X(y+h*.47)+' q-5 10 0 13 q5 -3 0 -13Z" fill="#9fd8ff" stroke="#5aa8e0" stroke-width="1.2" opacity=".85"/>').join('')+'<path d="M'+X(cx-ex-14)+' '+X(ey-22)+' l12 6 M'+X(cx+ex+14)+' '+X(ey-22)+' l-12 6" stroke="#6a4a3a" stroke-width="3" stroke-linecap="round" opacity=".55"/>';
   if(mood==='no')o+='<g transform="translate('+X(x+w*.86)+' '+X(y+h*.12)+')"><circle r="15" fill="#fff" stroke="#e0526b" stroke-width="3"/><path d="M-6 -6 L6 6 M6 -6 L-6 6" stroke="#e0526b" stroke-width="4" stroke-linecap="round"/></g>';
   if(mood==='mad')o+='<g transform="translate('+X(x+w*.84)+' '+X(y+h*.1)+')" stroke="#e0304f" stroke-width="4" stroke-linecap="round" fill="none"><path d="M-10 -3 Q-3 -3 -3 -10 M3 -10 Q3 -3 10 -3 M10 3 Q3 3 3 10 M-3 10 Q-3 3 -10 3"/></g>';
   if(mood==='eat')o+='<g class="munch"><circle cx="'+X(cx-16)+'" cy="'+X(y+h*.56)+'" r="3.5" fill="#d9a066"/><circle cx="'+X(cx+18)+'" cy="'+X(y+h*.54)+'" r="3" fill="#d9a066"/><circle cx="'+X(cx+8)+'" cy="'+X(y+h*.6)+'" r="2.5" fill="#d9a066"/></g><text x="'+X(x+w*.82)+'" y="'+X(y+h*.16)+'" font-size="22">😋</text>';
@@ -1117,7 +1117,7 @@ function sbTree(x,y,s,c,seed){if(hasImg('tree'))return imgPlace('tree',x,y+2*s,6
 function sbFlower(x,y,c){return '<g transform="translate('+x+' '+y+')"><circle cx="-3" cy="0" r="3" fill="'+c+'"/><circle cx="3" cy="0" r="3" fill="'+c+'"/><circle cx="0" cy="-3" r="3" fill="'+c+'"/><circle cx="0" cy="3" r="3" fill="'+c+'"/><circle r="2" fill="#ffd34d"/></g>';}
 /* 그림책 풍경 한 장: kind = 'town'(기본) */
 function storyScene(x0,x1,yH,yB,seed){let o='';const W=x1-x0;
- o+='<circle cx="290" cy="'+(yH-300)+'" r="62" fill="#fff1b0" opacity=".35"/>'+(hasImg('sun')?imgPlace('sun',290,yH-300+50,100):'<circle cx="290" cy="'+(yH-300)+'" r="38" fill="#fff1b0" opacity=".95"/>');
+ o+='<circle cx="290" cy="'+(yH-300)+'" r="62" fill="#fff1b0" opacity=".35"/>'+(hasImg('sun')?imgPlace('sun',330,yH-300+30,60):'<circle cx="290" cy="'+(yH-300)+'" r="38" fill="#fff1b0" opacity=".95"/>');
  const r=sRand(seed||11);for(let i=0;i<Math.ceil(W/160);i++)o+=sbCloud(x0+40+i*160+r()*50,yH-360+r()*130,.75+r()*.5,seed+i*13);
  o+='<path d="'+hillPath(yH,40,seed+1,x0-20,x1+20,yB)+'" fill="#d3eecd"/>'+wash(120,yH+30,140,30,'#a9dca9',seed+2,3);
  o+='<path d="'+hillPath(yH+45,34,seed+3,x0-20,x1+20,yB)+'" fill="#bfe6b0" stroke="'+SB_LINE+'" stroke-width="1.6" stroke-opacity=".45"/>'+wash(240,yH+80,150,30,'#93d48c',seed+4,3);

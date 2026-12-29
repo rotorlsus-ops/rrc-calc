@@ -165,7 +165,7 @@ rt{color:#b5521b}
 .fblayer{background:rgba(255,241,217,.97)}
 .fbta{color:#4a2c1a}.fbta::placeholder{color:#a08060}
 .fbm{color:#1d6fa5!important}
-.pstar{color:#4a2c1a;background:#fff7e6e6;border:2px solid #e2c39a}
+.pstar{color:#4a2c1a;background:#fff7e6;border:1.5px solid #e2c39a;font-size:11px;top:2px;right:3px;padding:0 4px}
 .lvb{background:linear-gradient(#ffe48a,#ffc94d);color:#4a2c1a;box-shadow:0 4px 0 #d9b48a}
 .lvb.lock{background:#efe3cf;border-color:#d6c1a2;color:#8a6a50;box-shadow:none}
 .place{box-shadow:0 5px 0 #dcbf98}
@@ -1105,6 +1105,7 @@ function storyScene(x0,x1,yH,yB,seed){let o='';const W=x1-x0;
 function fitBg(){const sv=$('bg').firstChild;if(sv)sv.setAttribute('viewBox',(-EX)+' '+(-EY)+' '+(360+2*EX)+' '+(640+2*EY));}
 
 /* 그림책 색: 진한 색을 크림색과 섞어 부드럽게 */
+const PASTEL=[['#fff3c4','#ffe49a'],['#e3f7ea','#c5ecd4'],['#ffe9ee','#ffd2dd'],['#e6f3ff','#cbe5ff'],['#f0eaff','#ddd1ff'],['#fff0e0','#ffdcbd']];
 function tint(c,t){const h=String(c).replace('#','');if(h.length<6)return c;const n=[0,2,4].map(i=>parseInt(h.substr(i,2),16)),w=[255,247,230];return 'rgb('+n.map((v,i)=>Math.round(v+(w[i]-v)*t)).join(',')+')';}
 /* ---------- 畫面、按鈕 ---------- */
 let cur='title';
@@ -1194,8 +1195,8 @@ function drawMap(){MP.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
   togBtn(MP,154,10,'ruby');togBtn(MP,236,10,'lang');togBtn(MP,286,10,'sound');
   PORDER.forEach((pk,i)=>{const P=PLACES[pk];const rows=Math.ceil(PORDER.length/3),pitch=Math.min(110,Math.floor(442/rows)),ch=pitch-6;const x=10+(i%3)*114,y=58+Math.floor(i/3)*pitch;const nl=NLV(pk);
     const st=Array.from({length:nl},(_,j)=>D.best[pk+(j+1)]||0).reduce((a,b)=>a+b,0);
-    const c=box(MP,x,y,108,ch,'<div class="ic" style="height:'+Math.max(30,ch-58)+'px;margin-top:'+(ch>90?10:4)+'px">'+P.icon()+'</div><div class="wl" style="font-size:15px;height:auto">'+wl(P.key)+'</div><div class="pstar">⭐'+st+'/'+(nl*3)+'</div>','place');c.style.justifyContent='flex-start';
-    c.style.background='linear-gradient('+tint(P.col,.78)+','+tint(P.col,.6)+')';tap(c,()=>{sayW(P.key);openLevels(pk);});});
+    const c=box(MP,x,y,108,ch,'<div class="ic" style="height:'+Math.max(34,ch-50)+'px;margin-top:4px;width:92%">'+P.icon()+'</div><div class="wl" style="font-size:15px;height:auto">'+wl(P.key)+'</div><div class="pstar">⭐'+st+'/'+(nl*3)+'</div>','place');c.style.justifyContent='flex-start';
+    const pc=PASTEL[i%PASTEL.length];c.style.background='linear-gradient('+pc[0]+','+pc[1]+')';tap(c,()=>{sayW(P.key);openLevels(pk);});});
   const bk=live(box(MP,10,498,340,52,'','btn'),()=>'📒 '+L('貼紙簿','Sticker Book'));Object.assign(bk.style,{background:'#fff7e6',border:'3px solid #c08552',fontSize:'22px',color:'#4a2c1a'});tap(bk,()=>openBook());
   (function(){const fb=box(MP,70,600,220,36,'','btn fbbtn');live(fb,()=>'✉️ '+L('家長：意見回饋','Parents: Feedback'));tap(fb,()=>openFeedback());})();
   live(box(MP,10,554,340,44,''),()=>'<div style="font-size:16px;font-weight:900;color:#4a2c1a;text-align:center;line-height:1.3">'+L('按「中/EN/한」換語言，按「ㄅㄆㄇ」換注音或拼音','Tap 中/EN/한 to switch language','中·EN·한 버튼으로 언어를 바꿔요')+'</div>');}
@@ -1444,9 +1445,9 @@ function serve(){if(busy)return;busy=true;setHint(null);readyEl.dataset.lock=1;c
 
 /* ---------- 夜市: 廚房 ---------- */
 const K=$('kitchen');
-bleed(box(K,0,0,360,400,''),'lrt').style.background='repeating-linear-gradient(90deg,transparent 0 38px,#1f3f63 38px 40px),repeating-linear-gradient(0deg,#2a5078 0 38px,#1f3f63 38px 40px)';
-bleed(box(K,0,396,360,90,''),'lr').style.cssText+=';background:linear-gradient(#d9a062,#b8763c);border-top:8px solid #f0c38c';
-bleed(box(K,0,480,360,160,''),'lrb').style.cssText+=';background:linear-gradient(#5a3520,#3d2213);border-top:6px solid #8a5430';
+bleed(box(K,0,0,360,400,''),'lrt').style.background='repeating-linear-gradient(90deg,transparent 0 38px,#e6d3b4 38px 40px),repeating-linear-gradient(0deg,#fff3dc 0 38px,#e6d3b4 38px 40px)';
+bleed(box(K,0,396,360,90,''),'lr').style.cssText+=';background:linear-gradient(#f3cf9e,#e2b07a);border-top:8px solid #fff0d6';
+bleed(box(K,0,480,360,160,''),'lrb').style.cssText+=';background:linear-gradient(#e8c49a,#d6a876);border-top:6px solid #c08552';
 const kDots=topBar(K,()=>goStall());
 const kInstr=box(K,10,62,340,62,'<span id="ktxt"></span><span class="cnt" id="kcnt"></span>','instr');
 let kind=null,ks=null,steps=null,si=0,stepGen=0,prodEl=null,stopLoop=null,cookGen=0;
@@ -1611,7 +1612,7 @@ function zone(p,x,y,w,h){const z=box(p,x,y,w,h,'');z.style.borderRadius='50%';z.
 
 /* ---------- 醫院 ---------- */
 const HP=$('hosp');
-bleed(box(HP,0,0,360,470,''),'lrt').style.background='linear-gradient(#2a6f7a,#1f5a63)';
+bleed(box(HP,0,0,360,470,''),'lrt').style.background='linear-gradient(#d8f3ea,#bfe8dc)';
 bleed(box(HP,0,470,360,170,''),'lrb').style.cssText+=';background:#174750;border-top:6px solid #7fb8c0';
 const hpCross=box(HP,20,140,60,60,SV('0 0 60 60','<rect x="0" y="0" width="60" height="60" rx="12" fill="#eaf2ff"/><path d="M30 10 v40 M10 30 h40" stroke="#ff3b4e" stroke-width="12"/>'));
 const hDots=topBar(HP,()=>openLevels('hosp'));
@@ -1680,8 +1681,8 @@ function afterTool(z){z.remove();sfx.ding();const p=cen(patEl);burst(p.x,p.y-30,
 
 /* ---------- 遊樂場 ---------- */
 const PK=$('park');
-bleed(box(PK,0,0,360,300,''),'lrt').style.background='linear-gradient(#6fc3ff,#bfe6ff)';
-bleed(box(PK,0,290,360,350,''),'lrb').style.background='linear-gradient(#6fcf5a,#3f9a37)';
+bleed(box(PK,0,0,360,300,''),'lrt').style.background='linear-gradient(#bfe5ff,#e6f5ff)';
+bleed(box(PK,0,290,360,350,''),'lrb').style.background='linear-gradient(#c3eaa6,#a3d98a)';
 const pDots=topBar(PK,()=>openLevels('park'));
 const pPlay=box(PK,0,60,360,580,'');
 const EQ=['swing','slide','seesaw','sandbox'];
@@ -1726,7 +1727,7 @@ function playSand(){parkInstr('在沙坑挖一挖','Dig in the sandbox',['sandbo
 
 /* ---------- 動物園 ---------- */
 const ZO=$('zoo');
-bleed(box(ZO,0,0,360,470,''),'lrt').style.background='linear-gradient(#7fd0ff,#c8f2a8 70%)';
+bleed(box(ZO,0,0,360,470,''),'lrt').style.background='linear-gradient(#c9ebff,#e3f6c8 70%)';
 bleed(box(ZO,0,470,360,170,''),'lrb').style.cssText+=';background:#8a5430;border-top:6px solid #c98a4b';
 const zDots=topBar(ZO,()=>openLevels('zoo'));
 const zPlay=box(ZO,0,60,360,580,'');let zr=null;PLACES.zoo.pool=()=>ZOOANI.map(x=>x.k);
@@ -1752,7 +1753,7 @@ function feed(f,an,el){if(!zr||zr.st!=='ask')return;const a=zr.three.find(x=>x.k
 
 /* ---------- 時鐘 ---------- */
 const CK=$('clk');
-bleed(box(CK,0,0,360,640,''),'lrtb').style.background='linear-gradient(#2a4f9a,#1a2a5a)';
+bleed(box(CK,0,0,360,640,''),'lrtb').style.background='linear-gradient(#e8e2ff,#fff1dc)';
 const cDots=topBar(CK,()=>openLevels('clock'));
 const cPlay=box(CK,0,60,360,580,'');
 const DAY=[['wakeup',7,'☀️'],['goschool',8,'🎒'],['snack',10,'🍪'],['lunch',12,'🍱'],['nap',1,'😴'],['hometime',4,'🏠'],['bath',7,'🛁'],['sleep',9,'🛏️']];
@@ -1790,7 +1791,7 @@ function dialDrag(dl,lv,st,onMove){const face=dl.face;let which=null;const pt=e=
   const mv=e=>{const p=pt(e);if(which==='h'){let H=Math.round(p.a/30)%12;if(H===0)H=12;if(H!==st.H){st.H=H;sfx.tick();}}else{const step=lv===2?30:5;let M=Math.round(p.a/6/step)*step%60;if(M!==st.M){if(st.M>=45&&M<=15){st.H=st.H%12+1;}else if(st.M<=15&&M>=45){st.H=(st.H+10)%12+1;}st.M=M;sfx.tick();}}dl.set(st.H,st.M);if(onMove)onMove();};
   face.classList.add('tapme');face.addEventListener('pointerdown',e=>{e.preventDefault();if(st.lock)return;try{face.setPointerCapture(e.pointerId);}catch(_){}const p=pt(e);which=(lv===1||p.d<62)?'h':'m';mv(e);});
   face.addEventListener('pointermove',e=>{if(which&&!st.lock)mv(e);});const up=()=>{which=null;};face.addEventListener('pointerup',up);face.addEventListener('pointercancel',up);}
-function legend(lv){const lbl=box(cPlay,10,lv===3?332:330,340,34,'','tipbox');lbl.style.cssText+=';font-size:17px;font-weight:900;color:#ffffff;z-index:3';live(lbl,()=>'<span style="color:#7fb0ff">▬</span> '+rb('shorthand')+' = '+L('幾點','hour')+'　<span style="color:#ff6b8a">━━</span> '+rb('longhand')+' = '+L('幾分','minutes'));learn('shorthand');learn('longhand');}
+function legend(lv){const lbl=box(cPlay,10,lv===3?332:330,340,34,'','tipbox');lbl.style.cssText+=';font-size:17px;font-weight:900;color:#4a2c1a;z-index:3';live(lbl,()=>'<span style="color:#2a6fd6">▬</span> '+rb('shorthand')+' = '+L('幾點','hour')+'　<span style="color:#e0304f">━━</span> '+rb('longhand')+' = '+L('幾分','minutes'));learn('shorthand');learn('longhand');}
 
 /* ----- 배우기: 각 단계 처음에 먼저 보여 주고 따라 하기 ----- */
 const CLEARN=[
@@ -1863,7 +1864,7 @@ function drawBook(){B.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
       area.appendChild(c);if(n)tap(c,()=>{sayW(a.k);bounce(c);});});}
   else{const got=BOOKWORDS.filter(k=>D.words[k]).length;const h=document.createElement('div');h.style.cssText='width:100%;font-size:18px;font-weight:900;color:#4a2c1a;text-align:center';h.textContent=L('學會了 '+got+' / '+BOOKWORDS.length+' 個字卡','Learned '+got+' / '+BOOKWORDS.length+' words');area.appendChild(h);
     BOOKWORDS.forEach(k=>{const has=!!D.words[k];const c=document.createElement('div');c.className='card'+(has?'':' lock');c.style.width='102px';c.style.minHeight='78px';c.style.padding='4px';
-      c.innerHTML=has?'<div style="font-size:'+(D.lang==='zh'?21:17)+'px;font-weight:900;color:#4a2c1a">'+rb(k)+'</div><div style="font-size:15px;font-weight:900;color:#e6e2ff">'+(D.lang!=='zh'?WORDS[k][0]:WORDS[k][3])+'</div>':'<div style="font-size:26px;color:#6c63d6">？</div>';area.appendChild(c);
+      c.innerHTML=has?'<div style="font-size:'+(D.lang==='zh'?21:17)+'px;font-weight:900;color:#4a2c1a">'+rb(k)+'</div><div style="font-size:15px;font-weight:900;color:#7a4a2a">'+(D.lang!=='zh'?WORDS[k][0]:WORDS[k][3])+'</div>':'<div style="font-size:26px;color:#6c63d6">？</div>';area.appendChild(c);
       if(has)tap(c,()=>{sayW(k);bounce(c);});});}}
 
 
@@ -1886,7 +1887,7 @@ function holeSVG(k){return '<svg viewBox="0 0 100 100">'+shapeD(k,50,40)+' fill=
 function sorterBoxSVG(){return SV('0 0 300 360','<rect x="110" y="0" width="80" height="22" rx="11" fill="#e0b47a" stroke="#a8803a" stroke-width="3"/><path d="M120 22 L120 40 M180 22 L180 40" stroke="#e8dcc0" stroke-width="5"/><path d="M20 70 L150 34 L280 70 L280 352 L20 352Z" fill="#8fd0c8" stroke="#4f8f88" stroke-width="5" stroke-linejoin="round"/><path d="M20 70 L150 34 L280 70 L280 86 L150 50 L20 86Z" fill="#7cc0b8"/><rect x="20" y="336" width="260" height="16" fill="#7cc0b8"/>');}
 function shapeIconSVG(){return SV('0 0 200 110','<path d="M60 30 L100 10 L140 30 L140 106 L60 106Z" fill="#8fd0c8" stroke="#4f8f88" stroke-width="4"/><g transform="translate(66 34) scale(.3)">'+holeSVG('circle').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(100 34) scale(.3)">'+holeSVG('triangle').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(82 68) scale(.3)">'+holeSVG('star').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(150 54) scale(.45)">'+blockSVG('heart','red').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(8 58) scale(.45)">'+blockSVG('square','yellow').replace(/<\/?svg[^>]*>/g,'')+'</g>');}
 const SH=$('shp');
-bleed(box(SH,0,0,360,640,''),'lrtb').style.background='linear-gradient(#3a5a9a,#1e2a5a)';
+bleed(box(SH,0,0,360,640,''),'lrtb').style.background='linear-gradient(#dff0ff,#fff1dc)';
 bleed(box(SH,0,470,360,170,''),'lrb').style.cssText+=';background:#7a4a24;border-top:6px solid #c98a4b';
 const sDots=topBar(SH,()=>openLevels('shapes'));
 const sPlay=box(SH,0,60,360,580,'');let sq=null;
@@ -1982,7 +1983,7 @@ function vehSound(k){
  else sfx.ding();}
 
 const CR=$('car');
-bleed(box(CR,0,0,360,640,''),'lrtb').style.background='linear-gradient(#5ab8ff 0%,#9ad8ff 55%,#7fcf6a 55%,#5fb04a 100%)';
+bleed(box(CR,0,0,360,640,''),'lrtb').style.background='linear-gradient(#bfe5ff 0%,#e3f4ff 55%,#c3eaa6 55%,#a3d98a 100%)';
 bleed(box(CR,0,400,360,240,''),'lrb').style.cssText+=';background:#4a4a5a;border-top:8px solid #c9c9d6';
 (function(){let o='<svg viewBox="0 0 360 20" preserveAspectRatio="none">';for(let x=0;x<360;x+=48)o+='<rect x="'+x+'" y="7" width="28" height="6" fill="#ffd84a"/>';bleed(box(CR,0,508,360,20,o+'</svg>'),'lr');})();
 const cDots2=topBar(CR,()=>openLevels('cars'));
@@ -2036,7 +2037,7 @@ function timesIconSVG(){return SV('0 0 200 110','<rect x="6" y="54" width="54" h
   [20,46,86,112,152,178].map(x=>'<circle cx="'+x+'" cy="78" r="10" fill="#ff4f6d" stroke="#2a1d1a" stroke-width="1.5"/>').join('')+'<text x="100" y="40" font-size="36" font-weight="900" text-anchor="middle" fill="#ffe27a" stroke="#3a1a00" stroke-width="1.5" font-family="Arial,sans-serif">2×3=6</text>');}
 
 const MU=$('mul');
-bleed(box(MU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#2a6a9a,#1e2a5a)';
+bleed(box(MU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#fff3c4,#ffe4c8)';
 const mDots=topBar(MU,()=>openLevels('times'));
 const mPlay=box(MU,0,60,360,580,'');let mq=null;
 PLACES.times.pool=lv=>MULLV[lv-1].slice();
@@ -2152,7 +2153,7 @@ function goodsSay(k,n){if(D.lang==='ko')return KOW[k]+(n?' '+(KONAT[n]||n)+' '+K
 function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));if(D.lang==='ko')return '엄마 심부름: '+it.join(', ')+'. 이렇게 사 주세요.';return D.lang==='en'?'Mom says: please buy '+it.join(', and ')+'.':'媽媽說：請買'+it.join('，還有')+'。';}
 
 const SU=$('sup');
-bleed(box(SU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#ffe9c4,#ffd89a)';
+bleed(box(SU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#fff3dc,#ffe6bf)';
 bleed(box(SU,0,540,360,100,''),'lrb').style.background='#c9b8a0';
 const suDots=topBar(SU,()=>openLevels('super'));
 const suPlay=box(SU,0,60,360,580,'');let sp=null;
@@ -2394,7 +2395,7 @@ function makeDiff(sc,lv){const cfg=DLV[lv-1];const pool=DSCN[sc].items;const L0=
   return {L:L0,R:R.filter(Boolean),diffs};}
 /* ----- 화면 ----- */
 const DF=$('dif');
-bleed(box(DF,0,0,360,640,''),'lrtb').style.background='linear-gradient(#2a2466,#15123a)';
+bleed(box(DF,0,0,360,640,''),'lrtb').style.background='linear-gradient(#ece6ff,#fff1dc)';
 box(DF,0,0,0,0,'<svg width="0" height="0" style="position:absolute"><defs>'+[45,65,100,150].map(h=>'<filter id="dhue'+h+'"><feColorMatrix type="hueRotate" values="'+h+'"/></filter>').join('')+'</defs></svg>');
 const dfDots=topBar(DF,()=>{dfStop();openLevels('diff');});
 const dfPlay=box(DF,0,52,360,588,'');let df=null;
@@ -2441,7 +2442,7 @@ function diffLearn(lv,done){show('dif');drawRoundDots(dfDots);dfStop();dfPlay.in
   box(dfPlay,10,10,150,30,'<span class="learntag">'+L('先學','Learn','배우기')+'</span>');
   const pics=[46,240].map(y=>box(dfPlay,36,y,288,188,'','dpic'));
   const sc=pick(DSK);const g2=makeDiff(sc,1);pics[0].innerHTML=dPicSVG(sc,g2.L);pics[1].innerHTML=dPicSVG(sc,g2.R);
-  const tip=box(dfPlay,10,436,340,72,'','tipbox');tip.style.cssText+=';font-size:19px;font-weight:900;color:#fff;z-index:3';live(tip,()=>L(t[0],t[1],t[2]));sayL(t[0],t[1],t[2]);
+  const tip=box(dfPlay,10,436,340,72,'','tipbox');tip.style.cssText+=';font-size:19px;font-weight:900;color:#4a2c1a;z-index:3';live(tip,()=>L(t[0],t[1],t[2]));sayL(t[0],t[1],t[2]);
   const d2=g2.diffs[0];later(1500,()=>{for(const p of pics){const e=box(p,(d2.x-d2.r)*288/340,(d2.y-d2.r)*188/236,d2.r*2*288/340,d2.r*2*188/236,'','dring');e.style.borderColor='#ff3b3b';}if(d2.w&&WORDS[d2.w])sayW(d2.w);});
   const go=box(dfPlay,100,516,160,52,'','btn pulse');go.style.cssText+=';font-size:22px;background:linear-gradient(#ffe48a,#ffc94d);border:3px solid #c08552';live(go,()=>L('開始 ▶','Start ▶','시작 ▶'));tap(go,()=>done());
   const sk=box(dfPlay,250,10,100,36,'','btn');sk.style.fontSize='16px';live(sk,()=>L('跳過 ⏭','Skip ⏭','건너뛰기 ⏭'));tap(sk,()=>done());}
@@ -2479,7 +2480,7 @@ function pzCut(cols,rows,R){R=R||{x:0,y:0,w:PZW,h:PZH};const cw=R.w/cols,ch=R.h/
     ps.push({r,c,x,y,cw,ch,t,d});}
   return ps;}
 const PZ=$('pzl');
-bleed(box(PZ,0,0,360,640,''),'lrtb').style.background='linear-gradient(#5a3a8a,#2a1d55)';
+bleed(box(PZ,0,0,360,640,''),'lrtb').style.background='linear-gradient(#ffe3ee,#fff1dc)';
 const pzDots=topBar(PZ,()=>openLevels('puzzle'));
 const pzPlay=box(PZ,0,52,360,588,'');let pz=null;let PZUID=0;
 PLACES.puzzle.pool=()=>PZSUB.map((_,i)=>String(i));
@@ -2577,7 +2578,7 @@ function ltrPool(lv){const lg=D.lang;if(lv<=2)return ltrHalf(lg,lv).map(x=>lg+':
 const LTDESC=[['ㄅㄆㄇ 前半 · 看和聽','First letters · look and listen','첫 글자들 · 보고 듣기'],['ㄅㄆㄇ 後半','More letters','다음 글자들'],['這個字用什麼開頭？','Which letter does it start with?','무슨 글자로 시작할까?'],['看圖選字','Picture → word','그림 보고 낱말 고르기'],['聽一聽，選字','Listen → word','듣고 낱말 고르기']];
 LVDESC.letters=LTDESC;
 const LT=$('ltr');
-bleed(box(LT,0,0,360,640,''),'lrtb').style.background='linear-gradient(#1f5a8a,#14284d)';
+bleed(box(LT,0,0,360,640,''),'lrtb').style.background='linear-gradient(#dff4ff,#fff1dc)';
 const ltDots=topBar(LT,()=>openLevels('letters'));
 const ltPlay=box(LT,0,52,360,588,'');let lt=null;
 PLACES.letters.pool=lv=>ltrPool(lv);
@@ -2619,7 +2620,7 @@ function ltrLearn(lv,done){show('ltr');drawRoundDots(ltDots);ltPlay.innerHTML=''
   box(ltPlay,10,6,150,30,'<span class="learntag">'+L('先學','Learn','배우기')+'</span>');
   const sk=box(ltPlay,250,4,100,36,'','btn');sk.style.fontSize='16px';live(sk,()=>L('跳過 ⏭','Skip ⏭','건너뛰기 ⏭'));tap(sk,()=>done());
   const items=SES.queue.map(ltParse).filter(q=>q.lg===D.lang);const seen=[];for(const q of items)if(!seen.some(s=>s.x===q.x))seen.push(q);
-  const tip=box(ltPlay,10,44,340,56,'','tipbox');tip.style.cssText+=';font-size:18px;font-weight:900;color:#fff';
+  const tip=box(ltPlay,10,44,340,56,'','tipbox');tip.style.cssText+=';font-size:18px;font-weight:900;color:#4a2c1a';
   live(tip,()=>lv<=2?L('點一點，聽聽看每個字怎麼唸','Tap each letter to hear it','하나씩 눌러서 소리를 들어 봐요'):L('點一點，聽聽看這些字','Tap each word to hear it','낱말을 눌러서 들어 봐요'));
   sayL('點一點，聽聽看','Tap to listen','눌러서 들어 봐요');
   const n=seen.length,cols=n<=4?2:3,cw=cols===2?160:108,ch=lv<=2?110:150;

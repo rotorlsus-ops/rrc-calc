@@ -165,7 +165,7 @@ rt{color:#b5521b}
 .fblayer{background:rgba(255,241,217,.97)}
 .fbta{color:#4a2c1a}.fbta::placeholder{color:#a08060}
 .fbm{color:#1d6fa5!important}
-.pstar{position:static;margin-top:0;color:#8a4420;background:#fff7e6cc;border:1px solid #e2c39a;font-size:10px;padding:0 6px;line-height:1.3}
+.pstar{display:flex;align-items:center;justify-content:center;border-radius:9px;font-weight:900;color:#8a4420;background:#fff7e6;border:1px solid #e2c39a;font-size:10px;padding:0 6px;line-height:1.3}
 .lvb{background:linear-gradient(#ffe48a,#ffc94d);color:#4a2c1a;box-shadow:0 4px 0 #d9b48a}
 .lvb.lock{background:#efe3cf;border-color:#d6c1a2;color:#8a6a50;box-shadow:none}
 .place{box-shadow:0 5px 0 #dcbf98}
@@ -1197,9 +1197,9 @@ function drawMap(){MP.innerHTML='';TOG.splice(0,TOG.length,...TOG.filter(t=>t[1]
   const hb=box(MP,10,10,46,42,'🏠','round');tap(hb,goTitle);
   box(MP,62,10,88,42,'⭐ '+D.stars,'pill').style.fontSize='18px';
   togBtn(MP,154,10,'ruby');togBtn(MP,236,10,'lang');togBtn(MP,286,10,'sound');
-  PORDER.forEach((pk,i)=>{const P=PLACES[pk];const rows=Math.ceil(PORDER.length/3),pitch=Math.min(110,Math.floor(442/rows)),ch=pitch-6;const x=10+(i%3)*114,y=58+Math.floor(i/3)*pitch;const nl=NLV(pk);
+  PORDER.forEach((pk,i)=>{const P=PLACES[pk];const rows=Math.ceil(PORDER.length/3),pitch=Math.min(110,Math.floor(442/rows)),ch=pitch-12;const x=10+(i%3)*114,y=58+Math.floor(i/3)*pitch;const nl=NLV(pk);
     const st=Array.from({length:nl},(_,j)=>D.best[pk+(j+1)]||0).reduce((a,b)=>a+b,0);
-    const c=box(MP,x,y,108,ch,'<div class="ic" style="height:'+Math.max(32,ch-62)+'px;margin-top:3px;width:94%">'+P.icon()+'</div><div class="wl" style="font-size:15px;height:auto">'+wl(P.key)+'</div><div class="pstar">⭐'+st+'/'+(nl*3)+'</div>','place');c.style.justifyContent='flex-start';
+    const c=box(MP,x,y,108,ch,'<div class="ic" style="height:'+Math.max(32,ch-44)+'px;margin-top:3px;width:94%">'+P.icon()+'</div><div class="wl" style="font-size:15px;height:auto">'+wl(P.key)+'</div>','place');const sb=box(MP,x+27,y+ch-5,54,16,'⭐'+st+'/'+(nl*3),'pstar');sb.style.pointerEvents='none';sb.style.zIndex=3;c.style.justifyContent='flex-start';
     const pc=PASTEL[i%PASTEL.length];c.style.background='linear-gradient('+pc[0]+','+pc[1]+')';tap(c,()=>{sayW(P.key);openLevels(pk);});});
   const bk=live(box(MP,10,498,340,52,'','btn'),()=>'📒 '+L('貼紙簿','Sticker Book'));Object.assign(bk.style,{background:'#fff7e6',border:'3px solid #c08552',fontSize:'22px',color:'#4a2c1a'});tap(bk,()=>openBook());
   (function(){const fb=box(MP,70,600,220,36,'','btn fbbtn');live(fb,()=>'✉️ '+L('家長：意見回饋','Parents: Feedback'));tap(fb,()=>openFeedback());})();

@@ -1121,7 +1121,7 @@ function storyScene(x0,x1,yH,yB,seed){let o='';const W=x1-x0;
  const r=sRand(seed||11);for(let i=0;i<Math.ceil(W/160);i++)o+=sbCloud(x0+40+i*160+r()*50,yH-360+r()*130,.75+r()*.5,seed+i*13);
  o+='<path d="'+hillPath(yH,40,seed+1,x0-20,x1+20,yB)+'" fill="#d3eecd"/>'+wash(120,yH+30,140,30,'#a9dca9',seed+2,3);
  o+='<path d="'+hillPath(yH+45,34,seed+3,x0-20,x1+20,yB)+'" fill="#bfe6b0" stroke="'+SB_LINE+'" stroke-width="1.6" stroke-opacity=".45"/>'+wash(240,yH+80,150,30,'#93d48c',seed+4,3);
- for(let i=0;i<Math.ceil(W/110);i++){const hx=x0+40+i*110+r()*40;if(i%3===1)o+=sbHouse(hx,yH+45+r()*10,.55+r()*.2,['#ff9d8a','#ffb870','#9fcff0'][i%3],'#fff1d6',seed+i);else o+=sbTree(hx,yH+44+r()*12,.7+r()*.3,['#8fd48a','#a6dc8a','#7cc79a'][i%3],seed+i*3);}
+ for(let i=0;i<Math.ceil(W/110);i++){const hx=x0+40+i*110+r()*40;if(i%3===1&&hx>40&&hx<320)continue;if(i%3===1)o+=sbHouse(hx,yH+45+r()*10,.55+r()*.2,['#ff9d8a','#ffb870','#9fcff0'][i%3],'#fff1d6',seed+i);else o+=sbTree(hx,yH+44+r()*12,.7+r()*.3,['#8fd48a','#a6dc8a','#7cc79a'][i%3],seed+i*3);}
  o+='<path d="'+hillPath(yH+100,24,seed+5,x0-20,x1+20,yB)+'" fill="#abdd99" stroke="'+SB_LINE+'" stroke-width="1.8" stroke-opacity=".5"/>'+wash(160,yH+150,170,40,'#7fcb7a',seed+6,4);
  for(let i=0;i<Math.ceil(W/16);i++)o+=sbFlower(x0+r()*W,yH+118+r()*(yB-yH-118),['#ffb3c7','#fff3a0','#ffffff','#ffc9a3'][i%4]);
  return o;}
@@ -1414,7 +1414,7 @@ function dishSVG(kind,s){if(!s){const ik=DIMG[kind];if(ik&&hasImg(ik))return img
  return '';}
 const ST=$('stall');
 const stDots=topBar(ST,()=>openLevels('market'));
-live(box(ST,60,62,240,42,''),()=>'<div style="font-size:22px;font-weight:900;color:#c2410c;text-align:center;line-height:36px">'+L('KMS 夜市小吃','KMS Night Market')+'</div>').style.cssText+=';background:#7a1f2b;border:3px solid #ffd84a;border-radius:12px';
+live(box(ST,60,62,240,42,''),()=>'<div style="font-size:22px;font-weight:900;color:#9a3412;text-align:center;line-height:36px">'+L('KMS 夜市小吃','KMS Night Market')+'</div>').style.cssText+=';background:linear-gradient(#fff6d8,#ffe39a);border:3px solid #c08552;border-radius:14px;box-shadow:0 3px 0 #e6c9a2';
 (function(){let o='<svg viewBox="0 0 360 62">';for(let i=0;i<12;i++)o+='<rect x="'+i*30+'" y="0" width="30" height="44" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/><circle cx="'+(i*30+15)+'" cy="44" r="15" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/>';bleed(box(ST,0,108,360,62,o+'</svg>'),'');})();
 const custEl=box(ST,95,190,170,187,'');
 const bubble=box(ST,222,150,132,130,'','bubble');
@@ -2483,7 +2483,7 @@ const PZSUB=[].concat(VEH.map(k=>['v',k,k]),
  ['apple','banana','carrot','fish','watermelon','egg','milkbox','bread','tofu','rice','juice','cabbage'].map(k=>['g',k,k]),
  [['house','house'],['tree','tree'],['sun','sun'],['flowerP','flower'],['balloonR','balloon'],['teddy','teddy'],['mushroom','mushroom']].map(([d,w])=>['i',d,w]));
 const PZBG=[['#bfe8ff','#9bd36b'],['#ffe9c4','#e8b47a'],['#d8c8ff','#a88ad8'],['#c8f2ff','#7fc9ff'],['#fff0f6','#ffb6cf'],['#e0ffe8','#7fd38a']];
-function pzSubSVG(s){const [t,k]=s;if(t==='v')return vehSVG(k);if(t==='a')return animalSVG(AN(k),'happy');if(t==='d')return dishSVG(k);if(t==='g')return goodsSVG(k);return DITEM[k][0]();}
+function pzSubSVG(s){const [t,k]=s;if(t==='v')return vehSVG(k);if(t==='a')return animalSVG(AN(k),'wait');if(t==='d')return dishSVG(k);if(t==='g')return goodsSVG(k);return DITEM[k][0]();}
 /* 판 배경(조각이 아님)과 물건 그림(조각이 됨)을 따로 그림 */
 function pzSubj(s){return pzSubSVG(s).replace('<svg ','<svg x="24" y="14" width="252" height="186" preserveAspectRatio="xMidYMid meet" ');}
 function pzScene(s,bg){const [a,b]=PZBG[bg];const t=s[0];let o='<rect x="-8" y="-8" width="316" height="226" fill="'+a+'"/><path d="M14 34 q12 -14 26 0 q14 -10 22 4 h-48z M214 24 q10 -12 22 0 q12 -8 18 4 h-40z" fill="#fff" opacity=".9"/><circle cx="270" cy="26" r="14" fill="#ffd84a"/>';
@@ -2662,7 +2662,8 @@ function lettersIconSVG(){return SV('0 0 120 90','<rect x="6" y="14" width="34" 
 (function(){const W=(name,key)=>{const f=window[name];if(typeof f!=='function')return;window[name]=function(){const k=typeof key==='function'?key.apply(null,arguments):key;return k&&hasImg(k)?imgSVG(k):f.apply(this,arguments);};};
   W('treeSVG','tree');W('houseSVG','house');W('sunSVG','sun');W('cloudSVG','cloud');W('mushroomSVG','mushroom');W('lanternSVG','lantern');
   W('ballSVG','ball');W('teddySVG','teddy');W('soapSVG','soap');W('towelSVG','towel');W('dShoeSVG','shoe');W('shoeSVG','shoe');W('garlicSVG','garlic');
-  W('clockIconSVG','clock');
+  W('clockIconSVG','clock');W('carIconSVG','veh_car');
+  if(typeof superIconSVG==='function'&&typeof cartSVG==='function')window.superIconSVG=function(){return cartSVG();};
   W('flowerSVG',c=>({'#ff5d9e':'flowerP','#ffb02e':'flowerY','#5a8dff':'flowerB'})[c||'#ff5d9e']);
   W('balloonSVG',c=>({'#ff4f6d':'balloonR','#4fa3ff':'balloonB','#4fcf6a':'balloonG'})[c||'#ff4f6d']);
   W('trafficLightSVG',st=>st==='green'?'light':null);

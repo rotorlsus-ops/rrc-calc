@@ -17,13 +17,13 @@ jobs:
       - name: Install WebKit
         run: |
           pip install -q playwright pillow
-          python -m playwright install --with-deps webkit
+          python -m playwright install --with-deps webkit chromium
       - name: Draw and check
         run: |
           mkdir -p /tmp/shots
           python -m http.server 8000 >/dev/null 2>&1 &
           sleep 2
-          python tools/webkit-check/check.py /tmp/shots | tee /tmp/shots/log.txt
+          python tools/webkit-check/check4.py /tmp/shots zh | tee /tmp/shots/log.txt
       - name: Save pictures to webkit-shots
         run: |
           cd /tmp/shots

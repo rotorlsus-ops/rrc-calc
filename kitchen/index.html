@@ -1613,7 +1613,7 @@ function zone(p,x,y,w,h){const z=box(p,x,y,w,h,'');z.style.borderRadius='50%';z.
 /* ---------- 醫院 ---------- */
 const HP=$('hosp');
 bleed(box(HP,0,0,360,470,''),'lrt').style.background='linear-gradient(#d8f3ea,#bfe8dc)';
-bleed(box(HP,0,470,360,170,''),'lrb').style.cssText+=';background:#174750;border-top:6px solid #7fb8c0';
+bleed(box(HP,0,470,360,170,''),'lrb').style.cssText+=';background:linear-gradient(#a9dccd,#8fcfbd);border-top:6px solid #e3f6ee';
 const hpCross=box(HP,20,140,60,60,SV('0 0 60 60','<rect x="0" y="0" width="60" height="60" rx="12" fill="#eaf2ff"/><path d="M30 10 v40 M10 30 h40" stroke="#ff3b4e" stroke-width="12"/>'));
 const hDots=topBar(HP,()=>openLevels('hosp'));
 const hInstr=box(HP,10,62,340,58,'','instr');hInstr.style.display='none';
@@ -1691,7 +1691,7 @@ let pf=null;PLACES.park.pool=lv=>EQ.flatMap((e,i)=>[0,1].map(j=>e+'|'+ANIMALS[(i
 PLACES.park.start=()=>{pf=null;openPark();};PLACES.park.next=()=>{openPark();};
 function openPark(){show('park');drawRoundDots(pDots);pPlay.innerHTML='';const used=pf&&pf.used?pf.used:[];
   const [want,ak]=curQ().split('|');const a=AK[ak];pf={a,want,mode:lvMode(),st:'ask',used:used.concat([want]),wrong:0};
-  const eqEls={};EQ.forEach((k,i)=>{const x=i%2?184:8,y=8+Math.floor(i/2)*176;const e=box(pPlay,x,y,168,168,'<div class="ic" style="height:126px">'+EQSVG[k]()+'</div><div class="wl" style="font-size:18px">'+wl(k)+'</div>','choice');e.style.background='rgba(20,40,80,.55)';eqEls[k]=e;tap(e,()=>chooseEq(k,e));});
+  const eqEls={};EQ.forEach((k,i)=>{const x=i%2?184:8,y=8+Math.floor(i/2)*176;const e=box(pPlay,x,y,168,168,'<div class="ic" style="height:126px">'+EQSVG[k]()+'</div><div class="wl" style="font-size:18px">'+wl(k)+'</div>','choice');e.style.background='rgba(255,247,230,.85)';eqEls[k]=e;tap(e,()=>chooseEq(k,e));});
   pf.eq=eqEls;const fr=box(pPlay,6,372,130,143,animalSVG(a,'wait'),'bob');pf.fr=fr;walkIn(fr);
   const bb=box(pPlay,140,380,210,124,'','bubble');pf.bb=bb;live(bb,()=>askHTML(pf.mode,EQSVG[want](),want,'wantplay'));bb.style.display='flex';tap(bb,()=>speakPark());
   later(700,speakPark);if(pf.mode==='pic')setHint(()=>handTap(eqEls[want]));}
@@ -1728,7 +1728,7 @@ function playSand(){parkInstr('在沙坑挖一挖','Dig in the sandbox',['sandbo
 /* ---------- 動物園 ---------- */
 const ZO=$('zoo');
 bleed(box(ZO,0,0,360,470,''),'lrt').style.background='linear-gradient(#c9ebff,#e3f6c8 70%)';
-bleed(box(ZO,0,470,360,170,''),'lrb').style.cssText+=';background:#8a5430;border-top:6px solid #c98a4b';
+bleed(box(ZO,0,470,360,170,''),'lrb').style.cssText+=';background:linear-gradient(#e2bf8f,#d0a26e);border-top:6px solid #f3dcb5';
 const zDots=topBar(ZO,()=>openLevels('zoo'));
 const zPlay=box(ZO,0,60,360,580,'');let zr=null;PLACES.zoo.pool=()=>ZOOANI.map(x=>x.k);
 PLACES.zoo.start=()=>{openZoo();};PLACES.zoo.next=()=>{openZoo();};
@@ -1888,7 +1888,7 @@ function sorterBoxSVG(){return SV('0 0 300 360','<rect x="110" y="0" width="80" 
 function shapeIconSVG(){return SV('0 0 200 110','<path d="M60 30 L100 10 L140 30 L140 106 L60 106Z" fill="#8fd0c8" stroke="#4f8f88" stroke-width="4"/><g transform="translate(66 34) scale(.3)">'+holeSVG('circle').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(100 34) scale(.3)">'+holeSVG('triangle').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(82 68) scale(.3)">'+holeSVG('star').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(150 54) scale(.45)">'+blockSVG('heart','red').replace(/<\/?svg[^>]*>/g,'')+'</g><g transform="translate(8 58) scale(.45)">'+blockSVG('square','yellow').replace(/<\/?svg[^>]*>/g,'')+'</g>');}
 const SH=$('shp');
 bleed(box(SH,0,0,360,640,''),'lrtb').style.background='linear-gradient(#dff0ff,#fff1dc)';
-bleed(box(SH,0,470,360,170,''),'lrb').style.cssText+=';background:#7a4a24;border-top:6px solid #c98a4b';
+bleed(box(SH,0,470,360,170,''),'lrb').style.cssText+=';background:linear-gradient(#e2bf8f,#d0a26e);border-top:6px solid #f3dcb5';
 const sDots=topBar(SH,()=>openLevels('shapes'));
 const sPlay=box(SH,0,60,360,580,'');let sq=null;
 /* 題目 = 形狀|顏色, 每關兩種顏色 */
@@ -1984,7 +1984,7 @@ function vehSound(k){
 
 const CR=$('car');
 bleed(box(CR,0,0,360,640,''),'lrtb').style.background='linear-gradient(#bfe5ff 0%,#e3f4ff 55%,#c3eaa6 55%,#a3d98a 100%)';
-bleed(box(CR,0,400,360,240,''),'lrb').style.cssText+=';background:#4a4a5a;border-top:8px solid #c9c9d6';
+bleed(box(CR,0,400,360,240,''),'lrb').style.cssText+=';background:#8d8a96;border-top:8px solid #e9e4ee';
 (function(){let o='<svg viewBox="0 0 360 20" preserveAspectRatio="none">';for(let x=0;x<360;x+=48)o+='<rect x="'+x+'" y="7" width="28" height="6" fill="#ffd84a"/>';bleed(box(CR,0,508,360,20,o+'</svg>'),'lr');})();
 const cDots2=topBar(CR,()=>openLevels('cars'));
 const crPlay=box(CR,0,60,360,580,'');let cq=null;
@@ -2154,7 +2154,7 @@ function listSay(list){const it=list.map(([k,n])=>goodsSay(k,n));if(D.lang==='ko
 
 const SU=$('sup');
 bleed(box(SU,0,0,360,640,''),'lrtb').style.background='linear-gradient(#fff3dc,#ffe6bf)';
-bleed(box(SU,0,540,360,100,''),'lrb').style.background='#c9b8a0';
+bleed(box(SU,0,540,360,100,''),'lrb').style.background='#e8d6bb';
 const suDots=topBar(SU,()=>openLevels('super'));
 const suPlay=box(SU,0,60,360,580,'');let sp=null;
 PLACES.super.pool=lv=>SUPLV[lv-1].slice();
@@ -2328,7 +2328,7 @@ for(const k of ['circle','triangle','square','heart','star','cross','hexagon'])f
 const BLK=Object.keys(DITEM).filter(k=>k.startsWith('b_'));
 /* 장면 13가지: 배경 + 물건 무리 */
 const DSCN={
- market:{n:['夜市','Night Market','야시장'],sky:['#1b1f48','#4a2a7a'],gr:'#6a3a2a',deco:'stars',items:['dtea','dchicken','dxlb','dmango','dsausage','dtang','dpan','lantern','balloonR','cat','dog','bunny']},
+ market:{n:['夜市','Night Market','야시장'],sky:['#7a6ab8','#d4b4e8'],gr:'#c9926a',deco:'stars',items:['dtea','dchicken','dxlb','dmango','dsausage','dtang','dpan','lantern','balloonR','cat','dog','bunny']},
  kitchen:{n:['廚房','Kitchen','부엌'],sky:['#fff1d6','#ffe0b0'],gr:'#c9a27a',deco:'tiles',items:['apple','egg','milkbox','bread','tofu','juice','cabbage','garlic','carrot','banana','cookie','dtea']},
  zoo:{n:['動物園','Zoo','동물원'],sky:['#8fd3ff','#d9f2ff'],gr:'#8fd36b',deco:'fence',items:['monkey','giraffe','penguin','elephant','panda','banana','bamboo','leaf','tree','fish','carrot','balloonG']},
  farm:{n:['農場','Farm','농장'],sky:['#9fe0ff','#e6f7ff'],gr:'#9bd36b',deco:'hills',items:['chick','bunny','frog','carrot','cabbage','watermelon','flowerY','tree','house','sun','apple','egg']},

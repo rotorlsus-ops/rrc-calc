@@ -28,6 +28,8 @@ with sync_playwright() as p:
                 pg.evaluate("(()=>{const b=[...document.querySelectorAll('.scr.on .btn')].find(e=>/跳過|Skip|건너뛰기|開始|Start|시작/.test(e.textContent));if(b)b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));})()")
                 pg.wait_for_timeout(900)
             pg.wait_for_timeout(1300); shot(pl, True)
+        pg.evaluate("startCook('tea')"); pg.wait_for_timeout(900); shot("kitchen", True)
+        pg.evaluate("SES={pl:'market',lv:1,round:0,queue:[],base:1,rounds:1,requeued:[],qwrong:{},wrong:0,got:[]};try{levelDone()}catch(e){console.log(e)}"); pg.wait_for_timeout(900); shot("clear", True)
         pg.evaluate("openBook()"); pg.wait_for_timeout(300); shot("book", True)
         pg.evaluate("openFeedback()"); pg.wait_for_timeout(200); shot("feedback", True); pg.evaluate("fbClose()")
         tw, th = thumbs[0][1].size; cols = 8

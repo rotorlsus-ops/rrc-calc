@@ -30,6 +30,7 @@ with sync_playwright() as p:
             pg.wait_for_timeout(1300); shot(pl, True)
         pg.evaluate("startCook('tea')"); pg.wait_for_timeout(900); shot("kitchen", True)
         pg.evaluate("SES={pl:'market',lv:1,round:0,queue:[],base:1,rounds:1,requeued:[],qwrong:{},wrong:0,got:[]};try{levelDone()}catch(e){console.log(e)}"); pg.wait_for_timeout(900); shot("clear", True)
+        pg.evaluate("/*pzforce*/SES={pl:'puzzle',lv:2,round:0,queue:[String(PZSUB.findIndex(p=>p[1]==='bear'))],base:1,rounds:1,requeued:[],qwrong:{},wrong:0,got:[]};try{openPuzzle()}catch(e){console.log(e)}"); pg.wait_for_timeout(2500); shot("puzzle-bear", True)
         pg.evaluate("openBook()"); pg.wait_for_timeout(300); shot("book", True)
         pg.evaluate("openFeedback()"); pg.wait_for_timeout(200); shot("feedback", True); pg.evaluate("fbClose()")
         tw, th = thumbs[0][1].size; cols = 8

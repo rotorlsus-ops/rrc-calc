@@ -1417,8 +1417,8 @@ const stDots=topBar(ST,()=>openLevels('market'));
 live(box(ST,60,62,240,42,''),()=>'<div style="font-size:22px;font-weight:900;color:#9a3412;text-align:center;line-height:36px">'+L('KMS 夜市小吃','KMS Night Market')+'</div>').style.cssText+=';background:linear-gradient(#fff6d8,#ffe39a);border:3px solid #c08552;border-radius:14px;box-shadow:0 3px 0 #e6c9a2';
 (function(){let o='<svg viewBox="0 0 360 62">';for(let i=0;i<12;i++)o+='<rect x="'+i*30+'" y="0" width="30" height="44" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/><circle cx="'+(i*30+15)+'" cy="44" r="15" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/>';bleed(box(ST,0,108,360,62,o+'</svg>'),'');})();
 const custEl=box(ST,95,190,170,187,'');
-const bubble=box(ST,222,150,132,130,'','bubble');
-const bubbleTail=box(ST,232,272,24,24,'<svg viewBox="0 0 24 24"><path d="M2 0 L22 0 L0 24Z" fill="#ffe27a" stroke="#ff7a3d" stroke-width="3"/></svg>');bubbleTail.style.display='none';bubbleTail.style.zIndex=9;
+const bubble=box(ST,204,126,152,166,'','bubble');
+const bubbleTail=box(ST,216,284,24,24,'<svg viewBox="0 0 24 24"><path d="M2 0 L22 0 L0 24Z" fill="#fff3c4" stroke="#e0a060" stroke-width="3"/></svg>');bubbleTail.style.display='none';bubbleTail.style.zIndex=9;
 tap(bubble,()=>{if(cust&&cust.st==='order')speakOrder();});
 (function(){let o='<svg viewBox="0 0 360 112" preserveAspectRatio="none"><rect x="0" y="0" width="360" height="20" fill="#e8b47a"/><rect x="0" y="20" width="360" height="92" fill="#b8763c"/>';for(let x=0;x<360;x+=40)o+='<line x1="'+x+'" y1="22" x2="'+x+'" y2="112" stroke="#9a5f2c" stroke-width="3"/>';o+='<rect x="0" y="18" width="360" height="5" fill="#9a5f2c"/></svg>';const c=box(ST,0,360,360,120,o);c.style.zIndex=10;bleed(c,'lr');})();
 const readyEl=box(ST,16,256,108,120,'');readyEl.style.zIndex=12;
@@ -1445,15 +1445,15 @@ function newCustomer(){busy=false;const a=AK[nextFrom('cust',ANIMALS.map(x=>x.k)
     cust.gt=later(6000,()=>{if(cust&&cust.a===a&&cust.st==='greet')doGreet(true);});});}
 function doGreet(auto){clearTimeout(cust.gt);greetB.style.display='none';setHint(null);if(!auto){sayW('welcome');const p=cen(greetB);burst(p.x,p.y,['✨','⭐'],8);}
   const a=cust.a;cust.st='order';later(auto?100:1300,()=>{if(!cust||cust.a!==a||cust.st!=='order')return;drawBubble();speakOrder();if(cust.mode==='pic')setHint(()=>handTap(dishBtns[cust.want]));});}
-function askHTML(mode,icon,key,pre){if(mode==='pic')return '<div class="bt">'+(pre?rb(pre):'')+'</div><div class="fill" style="width:62px;height:54px">'+icon+'</div><div class="bt">'+rb(key)+'</div>';
+function askHTML(mode,icon,key,pre,big){if(mode==='pic')return '<div class="bt">'+(pre?rb(pre):'')+'</div><div class="fill" style="width:'+(big?86:62)+'px;height:'+(big?70:54)+'px">'+icon+'</div><div class="bt">'+rb(key)+'</div>';
   if(mode==='word')return '<div class="bt">'+(pre?rb(pre):'')+'</div><div style="font-size:22px;margin-top:4px">'+rb(key)+'</div><div style="font-size:14px">？</div>';
   return '<div class="fill" style="width:66px;height:52px">'+speakerSVG()+'</div><div class="bt">'+L('聽一聽','Listen')+'</div>';}
-function drawBubble(){live(bubble,()=>{let h=askHTML(cust.mode,cust.vr?dishSVG(cust.want,orderState(cust.want,cust.vr)):dishSVG(cust.want),cust.want,'want');if(cust.vr&&cust.mode!=='listen')h+='<div style="font-size:15px;color:#b3470b">+ '+rb(cust.vr)+'</div>';return h;});bubble.style.display='flex';bubbleTail.style.display='block';bounce(bubble);}
+function drawBubble(){live(bubble,()=>{let h=askHTML(cust.mode,cust.vr?dishSVG(cust.want,orderState(cust.want,cust.vr)):dishSVG(cust.want),cust.want,'want',true);if(cust.vr&&cust.mode!=='listen')h+='<div style="font-size:15px;color:#b3470b;display:flex;align-items:center;justify-content:center">+'+flavBadge(cust.vr,cust.mode==='pic'?44:30)+rb(cust.vr)+'</div>';return h;});bubble.style.display='flex';bubbleTail.style.display='block';bounce(bubble);}
 function speakOrder(){if(!cust)return;learn('want');learn(cust.want);const v=cust.vr;if(v)learn(v);sayL('我要'+WORDS[cust.want][0]+(v?'，要'+WORDS[v][0]:''),'I want '+WORDS[cust.want][3]+(v?' with '+WORDS[v][3]:''));}
 function chooseDish(k){if(!cust||busy)return;if(cust.st==='greet')doGreet(true);if(cust.st!=='order'||cur!=='stall')return;
   if(k===cust.want){sayW(k);const p=cen(dishBtns[k]);burst(p.x,p.y,['✨','⭐','💛'],10);sfx.ding();busy=true;later(700,()=>{busy=false;startCook(k);});}
   else{cust.wrong++;miss();sfx.no();bounce(dishBtns[k],'shake');custEl.innerHTML=animalSVG(cust.a,'no');bounce(custEl,'shake');sayW(k);const a=cust.a;
-    later(1100,()=>{if(cust&&cust.a===a){custEl.innerHTML=animalSVG(cust.a,'wait');speakOrder();if(cust.wrong>=2){dishBtns[cust.want].classList.add('pulse');if(cust.mode!=='pic'){cust.mode='pic';drawBubble();}}}});}}
+    later(1100,()=>{if(cust&&cust.a===a){custEl.innerHTML=animalSVG(cust.a,'wait');speakOrder();if(cust.wrong>=1){dishBtns[cust.want].classList.add('pulse');if(cust.mode!=='pic'){cust.mode='pic';drawBubble();}}}});}}
 function showReady(){setDishBtns(false);greetB.style.display='none';cust.st='serve';readyEl.innerHTML=dishSVG(ready.kind,ready.s&&ready.s.order?ready.s:null);readyEl.className='a';readyEl.style.transform='';delete readyEl.dataset.lock;
   live(bubble,()=>'<div style="font-size:34px">😋</div><div style="font-size:18px">'+rb(ready.kind)+'</div>');bubble.style.display='flex';bubbleTail.style.display='block';
   serveTxt.style.display='flex';live(serveTxt,()=>L('拿給客人吧！👉','Give it to the customer! 👉'));sayL('拿給客人吧','Give it to the customer');
@@ -1501,16 +1501,29 @@ function holdPour(A,el,target,tilt,onTick,done,snd){let on=false,stop=null,last=
   drag(el,{targets:[target],hy:.6,onOver:h=>{on=!!h;if(tilt)tilt.style.transform=h?'rotate(-40deg)':'';if(on&&!stop)stop=loopNoise('lowpass',snd||900,.14);if(!on&&stop){stop();stop=null;}}});
   stopLoop=()=>{if(stop){stop();stop=null;}};
   const loop=t=>{if(!A.alive()){if(stop){stop();stop=null;}return;}const dt=Math.min(.05,(t-last)/1000);last=t;if(on&&onTick(dt)){on=false;if(stop){stop();stop=null;}el.dataset.lock=1;done();return;}requestAnimationFrame(loop);};requestAnimationFrame(loop);}
-let wpT=-1e9;function wrongPick(el){const n=performance.now();if(n-wpT<900)return;wpT=n;miss();sfx.no();bounce(el,'shake');sayL('客人要'+WORDS[ks.order][0]+'喔','The customer wants '+WORDS[ks.order][3]);}
+let wpT=-1e9;function wrongPick(el){const n=performance.now();if(n-wpT<900)return;wpT=n;miss();sfx.no();bounce(el,'shake');later(700,()=>{const r=K.querySelector('[data-right="1"]');if(r&&r.isConnected){if(r.dataset.dragto)handDrag(r,prodEl||r);else handTap(r);}});sayL('客人要'+WORDS[ks.order][0]+'喔','The customer wants '+WORDS[ks.order][3]);}
 function countDrop(A,itemEl,target,key,need,word,onAdd){setCount(ks[key]||0,need);drag(itemEl,{word,targets:[target],onDrop:()=>{if(!A.alive())return false;ks[key]=(ks[key]||0)+1;if(onAdd)onAdd();prodEl.render();bounce(prodEl);sfx.plop();setCount(ks[key],need);countWord(ks[key]);if(ks[key]>=need)A.next();return false;}});setHint(()=>handDrag(itemEl,target));}
 
 const CUP=[115,168,130,227];
+/* 맛 그림: 글을 못 읽어도 무슨 맛인지 보이게 */
+function flavIcon(k){
+ if(k==='milk')return hasImg('milkbox')?imgSVG('milkbox'):goodsSVG('milkbox');
+ if(k==='green')return hasImg('leaf')?imgSVG('leaf'):foodSVG('leaf');
+ if(k==='mango')return SV('0 0 100 100','<path d="M50 14 Q62 4 72 10" stroke="#6a8a2a" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M58 12 Q78 2 88 16 Q72 22 58 12Z" fill="#7fc95a" stroke="#4f9a3a" stroke-width="2"/><path d="M50 16 C80 14 96 42 88 66 C80 90 50 96 30 86 C10 76 6 50 18 32 C26 20 38 16 50 16Z" fill="#ffb52e" stroke="#d07a18" stroke-width="3"/><path d="M30 70 C40 82 62 84 76 74" stroke="#ff8a1f" stroke-width="6" fill="none" opacity=".55" stroke-linecap="round"/><ellipse cx="42" cy="36" rx="12" ry="7" fill="#fff6c0" opacity=".6" transform="rotate(-25 42 36)"/>');
+ if(k==='berry'||k==='tomato')return SV('0 0 80 80',fruitG(k,40,44,26));
+ if(k==='chili')return SV('0 0 100 100','<path d="M70 14 Q78 6 86 10" stroke="#3f8a2a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M60 20 Q72 12 80 22 Q66 26 60 20Z" fill="#5fb84a"/><path d="M64 22 C82 34 74 62 56 78 C42 90 20 94 12 88 C30 82 46 66 50 48 C53 34 54 24 64 22Z" fill="#e8322a" stroke="#a81a12" stroke-width="3"/><path d="M58 34 C60 48 52 62 40 72" stroke="#ff8a7a" stroke-width="4" fill="none" opacity=".7" stroke-linecap="round"/>');
+ if(k==='pepper'){let o='<ellipse cx="50" cy="76" rx="38" ry="12" fill="#f3e2c4" stroke="#b08a5a" stroke-width="3"/>';const P=[[34,64],[46,60],[58,63],[70,66],[40,70],[52,69],[64,71],[28,70],[46,52],[58,54],[52,44]];for(const [x,y] of P)o+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="#4a3424" stroke="#2a1a10" stroke-width="1"/><circle cx="'+(x-2)+'" cy="'+(y-2)+'" r="1.6" fill="#8a6a50"/>';return SV('0 0 100 100',o);}
+ return '';}
+function flavBadge(k,sz){return '<span style="display:inline-block;width:'+sz+'px;height:'+sz+'px;vertical-align:middle;margin:0 4px">'+flavIcon(k)+'</span>';}
+/* 주문한 맛을 크게 보여 주는 생각 말풍선 */
+function wantBubble(k,x,y){const e=tmp(x,y,104,104,'<div style="position:absolute;inset:0;border-radius:50%;background:#fffaf0;border:4px solid #e6b97a;box-shadow:0 4px 0 #e6c9a2"></div><div style="position:absolute;left:14px;top:12px;width:76px;height:76px">'+flavIcon(k)+'</div>');e.classList.add('pulse');e.style.zIndex=8;return e;}
+function orderHint(A,getEl){setHint(null);const st=performance.now();later(4500,()=>{if(A.alive()){const el=getEl();if(el)handTap(el);}});}
 const RECIPES={
  tea:[
-  {t:()=>ks.order?L('客人要：','The customer wants: ')+rb(ks.order):L('選一個口味','Pick a flavor'),s:()=>ks.order?L('客人要'+WORDS[ks.order][0],'The customer wants '+WORDS[ks.order][3]):L('選一個口味','Pick a flavor'),run(A){const cup=prod(...CUP,()=>cupSVG(ks));
-    ['milk','green','mango','berry'].forEach((k,i)=>{const b=tmp(8+i*87,490,82,140,'<div class="ic" style="height:94px">'+cupSVG({flavor:k,tea:1,pearls:1})+'</div><div class="wl" style="font-size:'+L(17,13)+'px">'+wl(k)+'</div>','panel');
+  {t:()=>ks.order?L('客人要：','The customer wants: ')+flavBadge(ks.order,34)+rb(ks.order):L('選一個口味','Pick a flavor'),s:()=>ks.order?L('客人要'+WORDS[ks.order][0],'The customer wants '+WORDS[ks.order][3]):L('選一個口味','Pick a flavor'),run(A){const cup=prod(...CUP,()=>cupSVG(ks));
+    ['milk','green','mango','berry'].forEach((k,i)=>{const b=tmp(8+i*87,490,82,140,'<div class="ic" style="height:94px;position:relative">'+cupSVG({flavor:k,tea:1,pearls:1})+'<div style="position:absolute;right:-4px;bottom:-2px;width:46px;height:46px;background:#fffaf0cc;border-radius:50%;padding:3px;box-sizing:border-box">'+flavIcon(k)+'</div></div><div class="wl" style="font-size:'+L(17,13)+'px">'+wl(k)+'</div>','panel');if(ks.order===k)b.dataset.right='1';
       tap(b,()=>{if(!A.alive())return;if(ks.order&&k!==ks.order){wrongPick(b);return;}ks.flavor=k;cup.render();bounce(cup);bounce(b);popWord(k,180,150);A.next();});});
-    setHint(()=>handTap(K.querySelector('.panel')));}},
+    if(ks.order){wantBubble(ks.order,248,150);orderHint(A,()=>K.querySelector('[data-right="1"]'));}else setHint(()=>handTap(K.querySelector('.panel')));}},
   {t:()=>L('放進 ','Add ')+rb('pearl'),s:()=>L('放進珍珠','Add tapioca pearls'),run(A){const cup=prod(...CUP,()=>cupSVG(ks));ks.pearls=ks.pearls||0;
     countDrop(A,item(120,488,120,140,bowlSVG('#5a3a2a','#3a2015'),'pearl'),cup,'pearls',3,'pearl');}},
   {t:()=>L('倒進 ','Pour in ')+rb(ks.flavor),s:()=>L('把'+WORDS[ks.flavor][0]+'倒進杯子','Pour in the '+WORDS[ks.flavor][3]),run(A){const cup=prod(...CUP,()=>cupSVG(ks));ks.tea=0;
@@ -1545,15 +1558,15 @@ const RECIPES={
         if(ks.fry>=1){stop();stopLoop=null;instr(()=>L('炸好了！點一下撈起來','Done! Tap to take it out'),L('炸好了！點一下','Done! Tap it'));ch.classList.add('pulse','tapme');ch.style.zIndex=31;
           ch.addEventListener('pointerdown',()=>{if(!A.alive())return;ch.classList.remove('pulse');ch.style.top='140px';sfx.pop(1.2);A.next();});setHint(()=>handTap(ch));return;}
         requestAnimationFrame(loop);};requestAnimationFrame(loop);setHint(null);return 'stay';}});setHint(()=>handDrag(ch,fr));}},
-  {t:()=>ks.order?L('撒上 ','Sprinkle ')+rb(ks.order):L('撒上 ','Sprinkle ')+rb('pepper')+L(' 或 ',' or ')+rb('chili'),s:()=>ks.order?L('客人要'+WORDS[ks.order][0],'The customer wants '+WORDS[ks.order][3]):L('撒上胡椒或辣椒','Sprinkle pepper or chili'),run(A){const ch=prod(70,170,220,165,()=>chickenSVG(ks));ks.dots=[];setCount(0,5);
-    const sh=[[60,'#8c5a2b',L('胡椒','PEPPER'),'#4a2a10','pepper'],[200,'#d8342c',L('辣椒','CHILI'),'#ff2a1a','chili']].map(([x,col,txt,dc,w])=>{const e=item(x,486,100,148,'<div style="width:100%;height:100%" class="tilt">'+shakerSVG(col,txt)+'</div>',w);e.dot=dc;e.w=w;return e;});
+  {t:()=>ks.order?L('撒上 ','Sprinkle ')+flavBadge(ks.order,34)+rb(ks.order):L('撒上 ','Sprinkle ')+flavBadge('pepper',30)+rb('pepper')+L(' 或 ',' or ')+flavBadge('chili',30)+rb('chili'),s:()=>ks.order?L('客人要'+WORDS[ks.order][0],'The customer wants '+WORDS[ks.order][3]):L('撒上胡椒或辣椒','Sprinkle pepper or chili'),run(A){const ch=prod(70,170,220,165,()=>chickenSVG(ks));ks.dots=[];setCount(0,5);
+    const sh=[[60,'#8c5a2b',L('胡椒','PEPPER'),'#4a2a10','pepper'],[200,'#d8342c',L('辣椒','CHILI'),'#ff2a1a','chili']].map(([x,col,txt,dc,w])=>{const e=item(x,486,100,148,'<div style="width:100%;height:100%" class="tilt">'+shakerSVG(col,txt)+'</div><div style="position:absolute;left:-14px;top:-8px;width:52px;height:52px;background:#fffaf0;border:3px solid #e6b97a;border-radius:50%;padding:4px;box-sizing:border-box">'+flavIcon(w)+'</div>',w);e.dot=dc;e.w=w;e.dataset.dragto='1';if(ks.order===w)e.dataset.right='1';return e;});
     let act=null,lastT=0;
     sh.forEach(e=>drag(e,{word:e.w,targets:[ch],hy:.35,onOver:h=>{if(h&&ks.order&&e.w!==ks.order){act=null;wrongPick(e);return;}act=h?e:null;e.querySelector('.tilt').classList.toggle('wig',!!h);}}));
     const loop=t=>{if(!A.alive())return;if(act&&t-lastT>90){lastT=t;sfx.shake();const sx=rnd(52,148),sy=rnd(42,108);ks.dots.push([sx,sy,act.dot]);ch.render();
         const q=cen(ch);const tx=q.x-110+sx*1.1,ty=q.y-82+sy*1.1;const s=cen(act);const pd=box(fxL,s.x-4,s.y+30,8,8);pd.style.background=act.dot;pd.style.borderRadius='50%';
         pd.animate([{transform:'translate(0,0)'},{transform:'translate('+(tx-s.x)+'px,'+(ty-s.y-30)+'px)'}],{duration:260}).onfinish=()=>pd.remove();
         setCount(Math.min(5,Math.floor(ks.dots.length/5)),5);if(ks.dots.length>=25){act=null;A.next();return;}}requestAnimationFrame(loop);};requestAnimationFrame(loop);
-    setHint(()=>handDrag(sh[0],ch));}},
+    if(ks.order){wantBubble(ks.order,262,110);setHint(null);later(4500,()=>{if(A.alive()&&!ks.dots.length)handDrag(sh.find(e=>e.w===ks.order),ch);});}else setHint(()=>handDrag(sh[0],ch));}},
   {t:()=>L('裝進 ','Put it in the ')+rb('bag'),s:()=>L('裝進紙袋','Put it in the bag'),run(A){const bag=tmp(110,300,140,184,bagSVG(ks,true));const ch=prod(95,130,170,128,()=>chickenSVG(ks));learn('bag');
     drag(ch,{targets:[bag],onDrop:()=>{if(!A.alive())return false;ch.remove();bag.innerHTML=bagSVG(ks);prodEl=bag;bounce(bag);sfx.pop(1.2);A.next();return 'stay';}});setHint(()=>handDrag(ch,bag));}}
  ],
@@ -1605,9 +1618,9 @@ const RECIPES={
     drag(sk,{word:'stick',targets:[sg],onDrop:()=>{if(!A.alive())return false;ks.stick=1;sg.render();bounce(sg);sfx.pop(1.4);A.next();return 'stay';}});setHint(()=>handDrag(sk,sg));}}
  ],
  tanghulu:[
-  {t:()=>ks.order?L('客人要：','The customer wants: ')+rb(ks.order):L('選水果','Pick a fruit'),s:()=>ks.order?L('客人要'+WORDS[ks.order][0],'The customer wants '+WORDS[ks.order][3]):L('你想用草莓還是番茄？','Strawberry or tomato?'),run(A){ks.fruit=0;prod(140,130,80,192,()=>tanghuluSVG(ks));
-    [['berry',60],['tomato',200]].forEach(([k,x])=>{const b=tmp(x,488,100,140,'<div class="ic">'+SV('0 0 80 80',fruitG(k,40,44,26))+'</div><div class="wl">'+wl(k)+'</div>','panel');tap(b,()=>{if(!A.alive())return;if(ks.order&&k!==ks.order){wrongPick(b);return;}ks.ftype=k;bounce(b);popWord(k,180,150);A.next();});});
-    setHint(()=>handTap(K.querySelector('.panel')));}},
+  {t:()=>ks.order?L('客人要：','The customer wants: ')+flavBadge(ks.order,34)+rb(ks.order):L('選水果','Pick a fruit'),s:()=>ks.order?L('客人要'+WORDS[ks.order][0],'The customer wants '+WORDS[ks.order][3]):L('你想用草莓還是番茄？','Strawberry or tomato?'),run(A){ks.fruit=0;prod(140,130,80,192,()=>tanghuluSVG(ks));
+    [['berry',60],['tomato',200]].forEach(([k,x])=>{const b=tmp(x,488,100,140,'<div class="ic">'+SV('0 0 80 80',fruitG(k,40,44,26))+'</div><div class="wl">'+wl(k)+'</div>','panel');if(ks.order===k)b.dataset.right='1';tap(b,()=>{if(!A.alive())return;if(ks.order&&k!==ks.order){wrongPick(b);return;}ks.ftype=k;bounce(b);popWord(k,180,150);A.next();});});
+    if(ks.order){wantBubble(ks.order,248,150);orderHint(A,()=>K.querySelector('[data-right="1"]'));}else setHint(()=>handTap(K.querySelector('.panel')));}},
   {t:()=>L('串上四顆 ','Add 4 ')+rb(ks.ftype),s:()=>L('串上四顆','Add four'),run(A){const tg=prod(140,130,80,192,()=>tanghuluSVG(ks));
     countDrop(A,item(120,488,120,140,SV('0 0 120 100','<path d="M8 44 Q60 116 112 44 Z" fill="#3f9be0" stroke="#24689e" stroke-width="3"/><ellipse cx="60" cy="44" rx="52" ry="13" fill="#2f7fb5"/>'+fruitG(ks.ftype,40,36,15)+fruitG(ks.ftype,70,32,15)+fruitG(ks.ftype,56,46,15)),ks.ftype),tg,'fruit',4,ks.ftype);}},
   {t:()=>L('沾上 ','Dip in ')+rb('sugar'),s:()=>L('沾上糖漿','Dip it in sugar'),run(A){ks.glaze=0;const pot=tmp(80,330,200,120,potSVG());const tg=prod(140,120,80,192,()=>tanghuluSVG(ks));learn('sugar');let d=false;
@@ -1676,7 +1689,7 @@ function drawAsk(){live(hBub,()=>askHTML(pat.mode,ailSVG(pat.ail),pat.ail,null))
 tap(hBub,()=>{if(pat&&pat.st==='ask')speakAil();});
 function speakAil(){learn(pat.ail);sayL(AILSAY[pat.ail][0],AILSAY[pat.ail][1]);}
 function chooseAil(k,b){if(!pat||pat.st!=='ask')return;
-  if(k!==pat.ail){miss();pat.wrong++;sfx.no();bounce(b,'shake');patEl.innerHTML=animalSVG(pat.a,'no');sayW(k);later(1000,()=>{patEl.innerHTML=animalSVG(pat.a,'sad');speakAil();if(pat.wrong>=2){pat.btns[pat.ail].classList.add('pulse');if(pat.mode!=='pic'){pat.mode='pic';drawAsk();}}});return;}
+  if(k!==pat.ail){miss();pat.wrong++;sfx.no();bounce(b,'shake');patEl.innerHTML=animalSVG(pat.a,'no');sayW(k);later(1000,()=>{patEl.innerHTML=animalSVG(pat.a,'sad');speakAil();if(pat.wrong>=1){pat.btns[pat.ail].classList.add('pulse');if(pat.mode!=='pic'){pat.mode='pic';drawAsk();}}});return;}
   pat.st='treat';sfx.ding();sayW(k);const p=cen(b);burst(p.x,p.y,['✨','⭐'],8);ovl(k);live(hBub,()=>'<div class="fill" style="width:70px;height:62px">'+ailSVG(k)+'</div><div style="font-size:18px">'+rb(k)+'</div>');
   pat.steps=[['steth','chest','用聽診器聽一聽','Listen with the stethoscope']].concat(TREAT[k]);pat.si=0;later(900,treatStep);}
 function treatStep(){const st=pat.steps[pat.si];hTray.innerHTML='';for(const e of [...HP.querySelectorAll('.zone')])e.remove();
@@ -1723,7 +1736,7 @@ function openPark(){show('park');drawRoundDots(pDots);pPlay.innerHTML='';const u
   const bb=box(pPlay,140,380,210,124,'','bubble');pf.bb=bb;live(bb,()=>askHTML(pf.mode,EQSVG[want](),want,'wantplay'));bb.style.display='flex';tap(bb,()=>speakPark());
   later(700,speakPark);if(pf.mode==='pic')setHint(()=>handTap(eqEls[want]));}
 function speakPark(){learn('wantplay');learn(pf.want);sayL('我想玩'+WORDS[pf.want][0],'I want to play on the '+WORDS[pf.want][3]);}
-function chooseEq(k,e){if(!pf||pf.st!=='ask')return;if(k!==pf.want){miss();pf.wrong++;sfx.no();bounce(e,'shake');pf.fr.innerHTML=animalSVG(pf.a,'no');sayW(k);later(900,()=>{pf.fr.innerHTML=animalSVG(pf.a,'wait');speakPark();if(pf.wrong>=2){pf.eq[pf.want].classList.add('pulse');if(pf.mode!=='pic'){pf.mode='pic';live(pf.bb,()=>askHTML('pic',EQSVG[pf.want](),pf.want,'wantplay'));}}});return;}
+function chooseEq(k,e){if(!pf||pf.st!=='ask')return;if(k!==pf.want){miss();pf.wrong++;sfx.no();bounce(e,'shake');pf.fr.innerHTML=animalSVG(pf.a,'no');sayW(k);later(900,()=>{pf.fr.innerHTML=animalSVG(pf.a,'wait');speakPark();if(pf.wrong>=1){pf.eq[pf.want].classList.add('pulse');if(pf.mode!=='pic'){pf.mode='pic';live(pf.bb,()=>askHTML('pic',EQSVG[pf.want](),pf.want,'wantplay'));}}});return;}
   pf.st='play';sfx.ding();sayW(k);const p=cen(e);burst(p.x,p.y,['✨','⭐'],8);later(700,()=>{pPlay.innerHTML='';({swing:playSwing,slide:playSlide,seesaw:playSeesaw,sandbox:playSand})[k]();});}
 function parkInstr(zh,en,keys){const e=box(pPlay,10,2,340,60,'','instr');e.style.position='absolute';live(e,()=>L(zh,en)+(keys||[]).map(k=>'　'+rb(k)).join(''));sayL(zh,en);return e;}
 function parkDone(){sfx.yay();confetti(40);const fr=box(pPlay,115,180,130,143,animalSVG(pf.a,'happy'),'boing');popWord('fun',180,150);D.served[pf.a.k]=(D.served[pf.a.k]||0)+1;save();later(2200,()=>{pf.st='done';roundDone();});}
@@ -1773,7 +1786,7 @@ function openZoo(){show('zoo');drawRoundDots(zDots);zPlay.innerHTML='';
   later(500,speakZoo);}
 function speakZoo(){const a=zr.hungry;learn('wanteat');learn(a.food);learn(a.k);if(zr.mode==='listen')sayL(WORDS[a.k][0]+'想吃'+WORDS[a.food][0],'The '+WORDS[a.k][3]+' wants '+WORDS[a.food][3]);else sayL('我想吃'+WORDS[a.food][0],'I want '+WORDS[a.food][3]);}
 function feed(f,an,el){if(!zr||zr.st!=='ask')return;const a=zr.three.find(x=>x.k===an.dataset.k)||AK[an.dataset.k];
-  if(a.k!==zr.hungry.k||f!==zr.hungry.food){miss();zr.wrong++;sfx.no();an.innerHTML=animalSVG(a,'no');bounce(an,'shake');sayW('nothanks');later(1000,()=>{an.innerHTML=animalSVG(a,a.k===zr.hungry.k?'sad':'happy');if(zr.wrong>=2&&zr.mode!=='pic'){zr.mode='pic';const hx=zr.three.indexOf(zr.hungry)*118+6;zr.bb.style.left=Math.min(222,Math.max(6,hx-10))+'px';zr.bb.style.width='132px';live(zr.bb,()=>askHTML('pic',foodSVG(zr.hungry.food),zr.hungry.food,'wanteat'));}speakZoo();});return;}
+  if(a.k!==zr.hungry.k||f!==zr.hungry.food){miss();zr.wrong++;sfx.no();an.innerHTML=animalSVG(a,'no');bounce(an,'shake');sayW('nothanks');later(1000,()=>{an.innerHTML=animalSVG(a,a.k===zr.hungry.k?'sad':'happy');if(zr.wrong>=1&&zr.mode!=='pic'){zr.mode='pic';const hx=zr.three.indexOf(zr.hungry)*118+6;zr.bb.style.left=Math.min(222,Math.max(6,hx-10))+'px';zr.bb.style.width='132px';live(zr.bb,()=>askHTML('pic',foodSVG(zr.hungry.food),zr.hungry.food,'wanteat'));}speakZoo();});return;}
   zr.st='eat';el.style.visibility='hidden';an.innerHTML=animalSVG(a,'eat');sfx.munch();
   later(1100,()=>{an.innerHTML=animalSVG(a,'happy');bounce(an);sfx.yay();confetti(30);const p=cen(an);burst(p.x,p.y,['❤️','💖','⭐'],10,90);popWord(a.food,180,120);
     D.served[a.k]=(D.served[a.k]||0)+1;save();later(2200,()=>roundDone());});}
@@ -1949,7 +1962,7 @@ function dropBlock(e,h){if(!sq||sq.st!=='ask')return false;const k2=e.dataset.k,
   sfx.clunk();later(300,()=>sfx.plop());h.innerHTML=holeSVG(k2);burst(q.x,q.y,['✨','⭐'],10,70);
   later(800,()=>{popHTML(rb(sq.col)+' '+rb(sq.k),180,120);say(D.lang==='ko'?KOW[sq.col]+' '+KOW[sq.k]:D.lang==='en'?WORDS[sq.col][3]+' '+WORDS[sq.k][3]:WORDS[sq.col][0]+'的'+WORDS[sq.k][0]);sfx.yay();});
   later(2600,()=>{sq.st='done';roundDone();});return 'stay';}
-function fallbackPic(){if(sq.wrong>=2&&sq.mode!=='pic'){sq.mode='pic';live(sq.bb,()=>'<div class="fill" style="width:56px;height:56px">'+blockSVG(sq.k,sq.col)+'</div><div class="bt">'+rb(sq.k)+'</div>');}if(sq.wrong>=2)setHint(()=>handDrag(sq.el,sq.holes[sq.k]));}
+function fallbackPic(){if(sq.wrong>=1&&sq.mode!=='pic'){sq.mode='pic';live(sq.bb,()=>'<div class="fill" style="width:56px;height:56px">'+blockSVG(sq.k,sq.col)+'</div><div class="bt">'+rb(sq.k)+'</div>');}if(sq.wrong>=2)setHint(()=>handDrag(sq.el,sq.holes[sq.k]));}
 
 /* ---------- 汽車停車場: 聽/看是哪一台車，把它開進車庫 (所有車子都是自己畫的，沒有真的品牌) ---------- */
 const VEH=['car','truck','bus','scooter','taxi','police','firetruck','ambulance','bike','garbage','train','digger'];
@@ -2032,7 +2045,7 @@ function openCars(){show('car');drawRoundDots(cDots2);crPlay.innerHTML='';const 
 function speakCar(withSound){if(!cq)return;learn(cq.k);learn('garage');sayL('把'+WORDS[cq.k][0]+'開進車庫','Drive the '+WORDS[cq.k][3]+' into the garage');if(withSound&&SES&&SES.lv===3)later(2600,()=>{if(cq&&cq.st==='ask')vehSound(cq.k);});}
 function dropCar(e,gar){if(!cq||cq.st!=='ask')return false;const v=e.dataset.k;
   if(v!==cq.k){miss();cq.wrong++;sfx.no();bounce(e,'shake');sayL('這是'+WORDS[v][0]+'，不是'+WORDS[cq.k][0]+'喔','This is the '+WORDS[v][3]+', not the '+WORDS[cq.k][3]);learn(v);
-    if(cq.wrong>=2){if(cq.mode!=='pic'){cq.mode='pic';live(cq.bb,()=>'<div class="fill" style="width:110px;height:66px">'+vehSVG(cq.k)+'</div><div class="bt">'+rb(cq.k)+'</div>');}setHint(()=>handDrag(cq.el,cq.gar));}
+    if(cq.wrong>=1){if(cq.mode!=='pic'){cq.mode='pic';live(cq.bb,()=>'<div class="fill" style="width:110px;height:66px">'+vehSVG(cq.k)+'</div><div class="bt">'+rb(cq.k)+'</div>');}setHint(()=>handDrag(cq.el,cq.gar));}
     return false;}
   cq.st='in';e.dataset.lock=1;e.classList.remove('back');e.style.transform='';e.style.left='98px';e.style.top='206px';e.style.width='164px';e.style.height='96px';e.style.zIndex=5;
   vehSound(v);burst(180,230,['✨','⭐','🎉'],12,80);
@@ -2209,7 +2222,7 @@ function openSuper(){const lv=SES.lv;if(SES.round===0&&!SES.learned){SES.learned
   if(mode==='pic')setHint(()=>handDrag(sp.shelf[list[0][0]],cart));}
 function dropGood(k){if(!sp||sp.st!=='shop')return;const it=sp.list.find(x=>x[0]===k);
   if(!it){miss();sp.wrong++;sfx.no();bounce(sp.shelf[k],'shake');sayL('媽媽沒有要'+WORDS[k][0]+'喔','Mom didn\'t ask for '+(GOODS[k][1]));
-    if(sp.wrong>=2){if(sp.mode!=='pic'){sp.mode='pic';sp.card.remove();sp.card=listCard(sp.list,'word');tap(sp.card,()=>sayL(listSay(sp.list),listSay(sp.list)));}const nx=sp.list.find(([kk,n])=>(sp.got[kk]||0)<n);if(nx)setHint(()=>handDrag(sp.shelf[nx[0]],sp.cart));}
+    if(sp.wrong>=1){if(sp.mode!=='pic'){sp.mode='pic';sp.card.remove();sp.card=listCard(sp.list,'word');tap(sp.card,()=>sayL(listSay(sp.list),listSay(sp.list)));}const nx=sp.list.find(([kk,n])=>(sp.got[kk]||0)<n);if(nx)setHint(()=>handDrag(sp.shelf[nx[0]],sp.cart));}
     return;}
   const have=sp.got[k]||0;if(have>=it[1]){sfx.no();sayL(WORDS[k][0]+'已經夠了！','That\'s enough '+GOODS[k][1]+'!');return;}
   sp.got[k]=have+1;sfx.plop();bounce(sp.cart);

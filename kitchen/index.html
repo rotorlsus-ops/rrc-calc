@@ -1417,8 +1417,8 @@ const stDots=topBar(ST,()=>openLevels('market'));
 live(box(ST,60,62,240,42,''),()=>'<div style="font-size:22px;font-weight:900;color:#9a3412;text-align:center;line-height:36px">'+L('KMS 夜市小吃','KMS Night Market')+'</div>').style.cssText+=';background:linear-gradient(#fff6d8,#ffe39a);border:3px solid #c08552;border-radius:14px;box-shadow:0 3px 0 #e6c9a2';
 (function(){let o='<svg viewBox="0 0 360 62">';for(let i=0;i<12;i++)o+='<rect x="'+i*30+'" y="0" width="30" height="44" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/><circle cx="'+(i*30+15)+'" cy="44" r="15" fill="'+(i%2?'#ffd84a':'#ff4d5e')+'"/>';bleed(box(ST,0,108,360,62,o+'</svg>'),'');})();
 const custEl=box(ST,95,190,170,187,'');
-const bubble=box(ST,222,150,132,130,'','bubble');
-const bubbleTail=box(ST,232,272,24,24,'<svg viewBox="0 0 24 24"><path d="M2 0 L22 0 L0 24Z" fill="#ffe27a" stroke="#ff7a3d" stroke-width="3"/></svg>');bubbleTail.style.display='none';bubbleTail.style.zIndex=9;
+const bubble=box(ST,204,126,152,166,'','bubble');
+const bubbleTail=box(ST,216,284,24,24,'<svg viewBox="0 0 24 24"><path d="M2 0 L22 0 L0 24Z" fill="#fff3c4" stroke="#e0a060" stroke-width="3"/></svg>');bubbleTail.style.display='none';bubbleTail.style.zIndex=9;
 tap(bubble,()=>{if(cust&&cust.st==='order')speakOrder();});
 (function(){let o='<svg viewBox="0 0 360 112" preserveAspectRatio="none"><rect x="0" y="0" width="360" height="20" fill="#e8b47a"/><rect x="0" y="20" width="360" height="92" fill="#b8763c"/>';for(let x=0;x<360;x+=40)o+='<line x1="'+x+'" y1="22" x2="'+x+'" y2="112" stroke="#9a5f2c" stroke-width="3"/>';o+='<rect x="0" y="18" width="360" height="5" fill="#9a5f2c"/></svg>';const c=box(ST,0,360,360,120,o);c.style.zIndex=10;bleed(c,'lr');})();
 const readyEl=box(ST,16,256,108,120,'');readyEl.style.zIndex=12;
@@ -1445,10 +1445,10 @@ function newCustomer(){busy=false;const a=AK[nextFrom('cust',ANIMALS.map(x=>x.k)
     cust.gt=later(6000,()=>{if(cust&&cust.a===a&&cust.st==='greet')doGreet(true);});});}
 function doGreet(auto){clearTimeout(cust.gt);greetB.style.display='none';setHint(null);if(!auto){sayW('welcome');const p=cen(greetB);burst(p.x,p.y,['✨','⭐'],8);}
   const a=cust.a;cust.st='order';later(auto?100:1300,()=>{if(!cust||cust.a!==a||cust.st!=='order')return;drawBubble();speakOrder();if(cust.mode==='pic')setHint(()=>handTap(dishBtns[cust.want]));});}
-function askHTML(mode,icon,key,pre){if(mode==='pic')return '<div class="bt">'+(pre?rb(pre):'')+'</div><div class="fill" style="width:62px;height:54px">'+icon+'</div><div class="bt">'+rb(key)+'</div>';
+function askHTML(mode,icon,key,pre,big){if(mode==='pic')return '<div class="bt">'+(pre?rb(pre):'')+'</div><div class="fill" style="width:'+(big?86:62)+'px;height:'+(big?70:54)+'px">'+icon+'</div><div class="bt">'+rb(key)+'</div>';
   if(mode==='word')return '<div class="bt">'+(pre?rb(pre):'')+'</div><div style="font-size:22px;margin-top:4px">'+rb(key)+'</div><div style="font-size:14px">？</div>';
   return '<div class="fill" style="width:66px;height:52px">'+speakerSVG()+'</div><div class="bt">'+L('聽一聽','Listen')+'</div>';}
-function drawBubble(){live(bubble,()=>{let h=askHTML(cust.mode,cust.vr?dishSVG(cust.want,orderState(cust.want,cust.vr)):dishSVG(cust.want),cust.want,'want');if(cust.vr&&cust.mode!=='listen')h+='<div style="font-size:15px;color:#b3470b;display:flex;align-items:center;justify-content:center">+'+flavBadge(cust.vr,cust.mode==='pic'?38:26)+rb(cust.vr)+'</div>';return h;});bubble.style.display='flex';bubbleTail.style.display='block';bounce(bubble);}
+function drawBubble(){live(bubble,()=>{let h=askHTML(cust.mode,cust.vr?dishSVG(cust.want,orderState(cust.want,cust.vr)):dishSVG(cust.want),cust.want,'want',true);if(cust.vr&&cust.mode!=='listen')h+='<div style="font-size:15px;color:#b3470b;display:flex;align-items:center;justify-content:center">+'+flavBadge(cust.vr,cust.mode==='pic'?44:30)+rb(cust.vr)+'</div>';return h;});bubble.style.display='flex';bubbleTail.style.display='block';bounce(bubble);}
 function speakOrder(){if(!cust)return;learn('want');learn(cust.want);const v=cust.vr;if(v)learn(v);sayL('我要'+WORDS[cust.want][0]+(v?'，要'+WORDS[v][0]:''),'I want '+WORDS[cust.want][3]+(v?' with '+WORDS[v][3]:''));}
 function chooseDish(k){if(!cust||busy)return;if(cust.st==='greet')doGreet(true);if(cust.st!=='order'||cur!=='stall')return;
   if(k===cust.want){sayW(k);const p=cen(dishBtns[k]);burst(p.x,p.y,['✨','⭐','💛'],10);sfx.ding();busy=true;later(700,()=>{busy=false;startCook(k);});}

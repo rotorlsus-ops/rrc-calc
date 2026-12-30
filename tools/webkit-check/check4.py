@@ -28,7 +28,13 @@ with sync_playwright() as p:
                 pg.evaluate("(()=>{const b=[...document.querySelectorAll('.scr.on .btn')].find(e=>/跳過|Skip|건너뛰기|開始|Start|시작/.test(e.textContent));if(b)b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));})()")
                 pg.wait_for_timeout(900)
             pg.wait_for_timeout(1300); shot(pl, True)
-        pg.evaluate("startCook('tea')"); pg.wait_for_timeout(900); shot("kitchen", True)
+        for dish,v in [('tea','mango'),('chicken','chili'),('tanghulu','tomato')]:
+            pg.evaluate(f"show('stall');cust={{a:ANIMALS[0],want:'{dish}',vr:'{v}',mode:'pic',st:'order',wrong:0}};drawBubble()"); pg.wait_for_timeout(700); shot(f"order-{dish}", True)
+            pg.evaluate(f"startCook('{dish}')"); pg.wait_for_timeout(900)
+            if dish=='chicken':
+                pg.evaluate("ks.order='chili';si=RECIPES.chicken.findIndex(s=>String(s.t).indexOf('Sprinkle')>=0);runStep()")
+            pg.wait_for_timeout(5200); shot(f"cook-{dish}", True)
+        pg.evaluate("cust=null;startCook('tea')"); pg.wait_for_timeout(900); shot("kitchen", True)
         pg.evaluate("SES={pl:'market',lv:1,round:0,queue:[],base:1,rounds:1,requeued:[],qwrong:{},wrong:0,got:[]};try{levelDone()}catch(e){console.log(e)}"); pg.wait_for_timeout(900); shot("clear", True)
         pg.evaluate("/*pzforce*/SES={pl:'puzzle',lv:2,round:0,queue:[String(PZSUB.findIndex(p=>p[1]==='bear'))],base:1,rounds:1,requeued:[],qwrong:{},wrong:0,got:[]};try{openPuzzle()}catch(e){console.log(e)}"); pg.wait_for_timeout(2500); shot("puzzle-bear", True)
         pg.evaluate("openBook()"); pg.wait_for_timeout(300); shot("book", True)

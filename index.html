@@ -2295,7 +2295,7 @@ async function anaApp(tf,kc,A,sym,fee,agg){const[H]=ANA_TF[tf]||[16],lo=!!ANA_LO
 /* 겹쳐 들어간 자리는 한 번으로 (12-28 점검): 앞 자리가 끝나기 전에 들어간 자리는 같은 움직임이라 평균 하나로 세요 */function jEpi(A){const S2=A.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)),out=[];let cur=null,end=-1;for(const x of S2){const t=x.ts||0,e2=x.exitT||t;if(cur&&t<end){cur.push(x.R);end=Math.max(end,e2)}else{cur=[x.R];out.push(cur);end=e2}}return out.map(q=>q.reduce((s,v)=>s+v,0)/q.length)}
 function anaLive(tf){const A0=J.list.filter(x=>x.pre&&!x.prx&&!x.fk&&(!tf||x.tf===tf)&&!x.past&&x.status==='closed'&&isFinite(x.R)),E=jEpi(A0),n=E.length,m=n?E.reduce((q,v)=>q+v,0)/n:0,p=vPval(E);return{n,raw:A0.length,m,p,wr:n?E.filter(v=>v>0).length/n:0,ok:n>=30&&m>0&&p<=0.2}}
 // Termux가 보낸 상태(6시간마다): 버전·자가 점검·바뀐 점·급등락 타이밍·예습 진입 기준
-const RRC_BUILD='1798733774413',RRC_CLI_BUILD='1798733774413';
+const RRC_BUILD='1798736131896',RRC_CLI_BUILD='1798736131896';
 function termuxSt(){const o=store.get('termuxSt',null);return o&&o.v===3?o:null}
 function anaThr(tf){const o=termuxSt(),v=o&&o.thr&&o.thr[tf];return isFinite(v)?Math.max(-0.15,Math.min(0.3,+v)):0}
 function anaLiveT(tf){const o=tmxTrusted();if(!o||!o.live)return{n:0,m:0,ok:false};let best={n:0,m:0,ok:false};for(const d of['L','S']){const q=o.live[`R${tf}|${d}`];if(q&&q.n>best.n)best={n:q.n,m:q.m,p:q.p,wr:q.wr,ok:q.n>=30&&q.m>0&&q.p<=0.2,d}}return best}

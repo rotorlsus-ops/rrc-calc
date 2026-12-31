@@ -745,8 +745,9 @@ function chStats(K,A,pat,cost){const n=K.length,keys=aimPKs().filter(k=>pat[k]),
  const L={L:new Array(n),S:new Array(n)};for(let i=250;i<n;i++){L.L[i]=aimLab(K,atr,i,1,cost);L.S[i]=aimLab(K,atr,i,-1,cost)}
  const cut=Math.floor(250+(n-250)*0.7),pre={},ev={};for(const k of keys){const a=pat[k],c=new Int32Array(n+1);for(let i=0;i<n;i++)c[i+1]=c[i]+(a[i]?1:0);pre[k]=c;const e=[];for(let i=250;i<n;i++)if(a[i]&&!a[i-1])e.push(i);ev[k]=e}
  const out=[],last=n-1,nowB=keys.filter(k=>pat[k][last]&&!pat[k][last-1]);
- for(const b of keys){const E=ev[b];if(E.length<8&&!nowB.includes(b))continue;for(const a of keys){if(a===b)continue;const ca=pre[a];for(const d of['L','S']){const tr=[],te=[];for(const i of E){if(ca[i]-ca[Math.max(0,i-CH_W)]<=0)continue;const l=L[d][i];if(!l)continue;(i+AIM_H<cut?tr:te).push(l.R)}
-   if(tr.length<10)continue;const m=tr.reduce((s,x)=>s+x,0)/tr.length;if(m<0.1)continue;const tm=te.length?te.reduce((s,x)=>s+x,0)/te.length:0,tw=te.length?te.filter(r=>r>0).length/te.length:0;out.push({a,b,d,n:tr.length,m,tn:te.length,tm,tw,ok:te.length>=5&&tm>0})}}}
+ for(const b of keys){const E=ev[b];if(E.length<8&&!nowB.includes(b))continue;for(const a of keys){if(a===b)continue;const ca=pre[a];for(const d of['L','S']){const tr=[],te=[];let nx=-1;for(const i of E){if(i<nx)continue;if(ca[i]-ca[Math.max(0,i-CH_W)]<=0)continue;const l=L[d][i];if(!l)continue;nx=i+AIM_H;/* 겹친 자리는 한 번만 (12-31 점검) */(i+AIM_H<cut?tr:te).push(l.R)}
+   if(tr.length<10)continue;const m=tr.reduce((s,x)=>s+x,0)/tr.length;if(m<0.1)continue;const tm=te.length?te.reduce((s,x)=>s+x,0)/te.length:0,tw=te.length?te.filter(r=>r>0).length/te.length:0;out.push({a,b,d,n:tr.length,m,tn:te.length,tm,tw,pT:stmPval(te),ok:false})}}}
+ /* 12-31 점검: 무작위 가격에서도 매번 8개가 통과했어요. 안 쓴 기간 15번↑·플러스·우연 확률을 후보 수만큼 엄하게(20%÷후보 수) */for(const x of out)x.ok=x.tn>=15&&x.tm>0&&x.pT<=0.2/Math.max(1,out.length);
  out.sort((x,y)=>(y.ok-x.ok)||(y.tm-x.tm));const ok=out.filter(x=>x.ok);
  const act=ok.filter(x=>nowB.includes(x.b)&&pre[x.a][last]-pre[x.a][Math.max(0,last-CH_W)]>0);return{ok:ok.slice(0,8),act,cand:out.length,at:K[last].t}}
 
@@ -820,7 +821,7 @@ function stmOne(K,A,ev,v,s,m,H,cost){const i=ev.i,d=ev.d,a=A.atr[i];if(!(a>0))re
    else if(v==='brk'){if(d>0?b.h>ev.ex:b.l<ev.ex){e=d>0?Math.max(ev.ex,b.o):Math.min(ev.ex,b.o);j0=j;intra=true;break}}
    else if(v==='ffail'){const p=K[j-1];if(d>0?b.c<p.l:b.c>p.h){e=b.c;j0=j;break}}}
   if(e==null)return{nf:1}}
- const sl=s*a,st=e-dir*sl,tg=e+dir*sl*m,R=px=>(dir*(px-e)-cost*2*e)/sl;
+ /* 다른 모의와 같게 (12-31): 수수료가 손절 폭 15% 넘으면 손절·목표를 넓혀요. 과거 복습과 실시간 모의 둘 다 이 함수로 채점해요 */let sl=s*a;if(typeof costWiden==='function'){const W=costWiden(dir,e,e-dir*sl,e+dir*sl*m,cost);if(W.w)sl=Math.abs(e-W.s)}const st=e-dir*sl,tg=e+dir*sl*m,R=px=>(dir*(px-e)-cost*2*e)/sl;
  if(intra){const b=K[j0];if(dir>0?b.l<=st:b.h>=st)return{R:R(st),e,st,tg,j:j0}}
  for(let t=1;t<=H;t++){const j=j0+t;if(j>=K.length)return null;const b=K[j];if(dir>0?b.l<=st:b.h>=st)return{R:R(st),e,st,tg,j};if(dir>0?b.h>=tg:b.l<=tg)return{R:R(tg),e,st,tg,j}}
  return{R:R(K[j0+H].c),e,st,tg,j:j0+H}}
@@ -833,7 +834,7 @@ function stmBack(K,A,tf,cost,opt){opt=opt||{};const[w,thr,H]=STM_TF[tf]||[3,1,16
  // 레버리지 L에선 손절이 청산 안쪽인 자리만 (아니면 안 들어간 것으로)
  const mask=L=>L?RES0.map(row=>row.map(r=>r&&!r.nf&&Math.abs(r.e-r.st)/r.e>levSafe(L)?{nf:1}:r)):RES0;
  const wf=RES=>{const R=[],rows=[];for(let q=0;q<EV.length;q++){if(!done(q))continue;const upto=[];for(let p=0;p<q;p++)if(EV[p].i+STM_E+H<EV[q].i)upto.push(p);const b=stmPick(RES,upto,opt.lo);if(!b||b.ev<=0)continue;const r=RES[q][STM_C.findIndex(c=>c.v===b.v&&c.s===b.s&&c.m===b.m)];if(!r||r.nf)continue;R.push(r.R);rows.push({t:EV[q].t,d:EV[q].d,v:b.v,R:+r.R.toFixed(3)})}
-  const n=R.length,m=n?R.reduce((s,x)=>s+x,0)/n:0,p=stmPval(R);return{n,m:+m.toFixed(3),wr:n?+(R.filter(x=>x>0).length/n).toFixed(3):0,p:+p.toFixed(3),ok:n>=30&&m>0&&p<=0.2,rows,cur:stmPick(RES,all,opt.lo)}};
+  const n=R.length,m=n?R.reduce((s,x)=>s+x,0)/n:0,p=stmPval(R);/* 1분·5분·15분·1시간 4개 봉을 따로 보니 우연 기준 20%÷4 (12-31 점검: 무작위 가격에서 통과가 나왔음) */return{n,m:+m.toFixed(3),wr:n?+(R.filter(x=>x>0).length/n).toFixed(3):0,p:+p.toFixed(3),ok:n>=30&&m>0&&p<=0.05,rows,cur:stmPick(RES,all,opt.lo)}};
  const levs=opt.lo?[0]:(opt.levs||[5]),lv={};let main=null;for(const L of levs){const o=wf(mask(L));if(!main)main=o;if(L)lv[L]={n:o.n,m:o.m,wr:o.wr,p:o.p,ok:o.ok,cur:o.cur?{v:o.cur.v,s:o.cur.s,m:o.cur.m,ev:o.cur.ev}:null}}
  const RES=mask(levs[0]),vs=STM_V.filter(([v])=>!(opt.lo&&(v==='fnow'||v==='ffail'))).map(([v,nm])=>{let b=null;for(let c=0;c<STM_C.length;c++){if(STM_C[c].v!==v)continue;let sw=0,sr=0;for(let q=0;q<all.length;q++){const r=RES[all[q]][c];if(!r)continue;const wq=Math.pow(0.5,(all.length-1-q)/40);sw+=wq;if(!r.nf)sr+=wq*r.R}const ev=sw?sr/sw:0;if(!b||ev>b.ev)b={v,nm,ev:+ev.toFixed(3),s:STM_C[c].s,m:STM_C[c].m}}return b}).filter(Boolean).sort((x,y)=>y.ev-x.ev);
  return{ev:EV.length,n:main.n,m:main.m,wr:main.wr,p:main.p,ok:main.ok,cur:main.cur,vs,lv,rows:main.rows.slice(-12),last:EV.length?EV[EV.length-1]:null}}
@@ -1000,6 +1001,9 @@ function costWiden(d,e,s,t,c,lim=0.15){const rk=Math.abs(e-s),cost=2*c*e;if(!(rk
 const TR_HAN=/[\uac00-\ud7a3]/;
 async function trKo(text,fetchFn){const t=String(text||'').trim();if(!t||TR_HAN.test(t))return null;try{const f=fetchFn||fetch,r=await f('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q='+encodeURIComponent(t.slice(0,300)),{signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(10000):undefined});if(!r.ok)return null;const j=await r.json();if(!Array.isArray(j)||!Array.isArray(j[0]))return null;const o=j[0].map(x=>Array.isArray(x)&&typeof x[0]==='string'?x[0]:'').join('').replace(/[\u200b-\u200d\ufeff]/g,'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,220);return o&&TR_HAN.test(o)?o:null}catch(e){return null}}
 
+// 뉴스 매매 검증 (12-31 점검): 뉴스마다 따라가기·반대를 둘 다 넣어서 둘 중 하나는 우연히 플러스가 되기 쉬워요. 30번 넘게 쌓인 뉴스 칸 수만큼 우연 기준을 엄하게(20%÷칸 수)
+function newsPass(Q,nK){return!!Q&&Q.n>=30&&Q.m>0&&Q.p<=0.2/Math.max(1,nK||1)}
+
 // ---- AI 매매법 (진화 방식, 앱과 Termux가 같이 씀) ----
 // AI가 기존 매매법에 묶이지 않고 재료부터 스스로 매매법을 짜요. 재료: 가격 움직임(ATR 배수)·거래량 배수·N봉 고점/저점 돌파·EMA 위아래·봉 모양·시간대(대만 시간)·지표 조건·차트 모양·추세장/횡보장.
 // 매매법 하나 = 조건 1~3개가 새로 다 맞으면 그 봉 종가에 진입 + 방향 + 손절(ATR 배수) + 목표(손절의 몇 배) + 최대 보유 봉 수.
@@ -1100,7 +1104,7 @@ const fs=require('fs'),path=require('path');
 function argv(){const a={},v=process.argv.slice(2);for(let i=0;i<v.length;i++){const m=v[i].match(/^--([a-z-]+)(?:=(.*))?$/);if(!m)continue;if(m[2]!=null)a[m[1]]=m[2];else if(v[i+1]&&!v[i+1].startsWith('--'))a[m[1]]=v[++i];else a[m[1]]=true}return a}
 const UPD_URL='https://rotorlsus-ops.github.io/rrc-calc/rrc_learn.js';
 // self update from the user's own web address (GitHub Pages); only replaces this file when the download looks like this script
-const RRC_BUILD='1798677963215';
+const RRC_BUILD='1798679593391';
 async function selfUpdate(a,quiet){const url=String(a['update-url']||UPD_URL);try{const r=await fetch(url+(url.includes('?')?'&':'?')+'t='+Date.now(),{signal:AbortSignal.timeout(20000),cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.text();if(!t.startsWith('#!/usr/bin/env node')||!t.includes('손익비 계산기 길게 학습')||t.length<50000)throw new Error('받은 파일이 이 스크립트가 아니에요');const me=fs.readFileSync(__filename,'utf8');if(t===me){globalThis.__updSt&&globalThis.__updSt(true);if(!quiet)console.log('이미 최신 버전이에요.');return false}try{const h=require('crypto').createHash('sha256').update(t).digest('hex');if(fs.existsSync(__filename+'.badver')&&fs.readFileSync(__filename+'.badver','utf8').trim()===h){if(!quiet)console.log('지난번에 멈춘 버전이라 받지 않았어요.');return false}}catch(e){}fs.writeFileSync(__filename+'.new',t);{const tj=__filename.replace(/\.js$/,'')+'.check.js';fs.writeFileSync(tj,t);const ck=require('child_process').spawnSync(process.execPath,['--check',tj]);try{fs.unlinkSync(tj)}catch(e){}if(ck.status!==0){try{fs.unlinkSync(__filename+'.new')}catch(e){}throw new Error('받은 파일에 문법 오류가 있어서 안 바꿨어요')}}try{fs.copyFileSync(__filename,__filename+'.bak')}catch(e){}fs.renameSync(__filename+'.new',__filename);globalThis.__updSt&&globalThis.__updSt(true);console.log('\n새 버전을 받아서 바꿨어요.');return true}catch(e){globalThis.__updSt&&globalThis.__updSt(false,e&&e.message||String(e));if(!quiet)console.log('새 버전을 확인하지 못했어요: '+(e&&e.message||e));return false}}
 // 다시 켜기: 새 버전이 켜지자마자(3분 안) 멈추면 이전 버전(.bak)으로 되돌리고 그 버전은 다시 안 받아요 (사람 없이 오래 돌아가게)
 function relaunch(){const cp=require('child_process'),fs2=require('fs'),cr=require('crypto'),t0=Date.now();let r=cp.spawnSync(process.execPath,process.argv.slice(1),{stdio:'inherit'});
@@ -1367,7 +1371,7 @@ const AIW=!a['no-ai']&&!a.offline&&!a.test?(()=>{const TFS=[['1m','초단타',8]
    const T10=LV.filter(x=>/^X?K/.test(x.key)&&x.tf===tf&&x.R!=null).sort((x,y)=>(y.st||y.t)-(x.st||x.t)).slice(0,8);if(T10.length>=8&&T10.reduce((q,x)=>q+x.R,0)/8<-0.3&&Date.now()-(Q.fAt||0)>6*36e5){Q.fAt=Date.now();Q.at=0;Q.redo=1}}
   const ev=stmNow(k,tf);if(ev&&Q.cur&&Q.lastT!==ev.t){Q.lastT=ev.t;ch=true;const c=Q.cur,pr=!(c.ev>0),P=stmPlan(ev,c,A.atr[L2]);Q.open.push({t:ev.t,d:ev.d,ex:ev.ex,org:ev.org,v:c.v,s:c.s,m:c.m,dir:P.dir,pr});
    const Lq=live('K'+tf),ok=!pr&&Q.rev&&Q.rev.ok&&Lq.n>=30&&Lq.m>0&&Lq.p<=0.2,px=k[L2].c,e=P.e!=null?P.e:px;
-   const title=`[급등락 타이밍${ok?' ✅실전 검증됨':''}] ${U} ${STL[tf]} ${ev.d>0?'급등':'급락'} ${sg(ev.pct)}%`,lines=[`배운 진입: ${STM_NM[c.v]} → ${P.dir>0?'롱':'숏'}${pr?' (연습)':''}`,P.e!=null?`${P.how} 진입 약 ${f(e)} · ${STM_E}봉 안에 안 오면 취소`:`${P.how} 진입 약 ${f(px)}`,`손절 약 ${f(e-P.dir*P.sl)} (ATR ${c.s}배) · 목표 약 ${f(e+P.dir*P.sl*c.m)} (손절의 ${c.m}배)`,spkL5(P.dir,e,e-P.dir*P.sl,e+P.dir*P.sl*c.m,fee),`복습: 과거 급등락 ${Q.rev?Q.rev.ev:0}번, 그때그때 고른 방법대로 ${Q.rev?Q.rev.n:0}번 평균 ${sg(Q.rev?Q.rev.m:0)}R · 실시간 모의 ${Lq.n}번 ${sg(Lq.m)}R`,ok?'모의 채점으로 검증된 방법이에요. 주문은 직접 하세요.':'검증 전이라 모의로만 들어가요.'];
+   const title=`[급등락 타이밍${ok?' ✅실전 검증됨':''}] ${U} ${STL[tf]} ${ev.d>0?'급등':'급락'} ${sg(ev.pct)}%`,lines=[`배운 진입: ${STM_NM[c.v]} → ${P.dir>0?'롱':'숏'}${pr?' (연습)':''}`,P.e!=null?`${P.how} 진입 약 ${f(e)} · ${STM_E}봉 안에 안 오면 취소`:`${P.how} 진입 약 ${f(px)}`,(()=>{const W=costWiden(P.dir,e,e-P.dir*P.sl,e+P.dir*P.sl*c.m,fee);return`손절 약 ${f(W.s)} (ATR ${c.s}배${W.w?', 수수료 때문에 넓힘':''}) · 목표 약 ${f(W.t)} (손절의 ${c.m}배)`})(),(()=>{const W=costWiden(P.dir,e,e-P.dir*P.sl,e+P.dir*P.sl*c.m,fee);return spkL5(P.dir,e,W.s,W.t,fee)})(),`복습: 과거 급등락 ${Q.rev?Q.rev.ev:0}번, 그때그때 고른 방법대로 ${Q.rev?Q.rev.n:0}번 평균 ${sg(Q.rev?Q.rev.m:0)}R · 실시간 모의 ${Lq.n}번 ${sg(Lq.m)}R`,ok?'모의 채점으로 검증된 방법이에요. 주문은 직접 하세요.':'검증 전이라 모의로만 들어가요.'];
    console.log(`  ${hm()} >>> ${title}\n      `+lines.join('\n      '));await pushI(!!ok,title,lines.join('\n'),5,['zap'])}
   if(Q.redo){Q.redo=0;await stmReview(tf,k,true)}if(ch){lvTrim();cf.aiLive=LV;saveCf();}};
  globalThis.__stmLive=async(tf,k)=>{try{await stmLive(tf,k)}catch(e){console.log(`  급등락 타이밍 ${tf} 오류: ${e&&e.message||e}`)}};
@@ -1472,7 +1476,7 @@ const AIW=!a['no-ai']&&!a.offline&&!a.test?(()=>{const TFS=[['1m','초단타',8]
      for(const ev of EV){if(ev.done[tf]||!(a2>0)||L2<5)continue;if(k[L2].t+TFm<ev.t)continue;if(Date.now()-ev.t>2*TFm+5*60000){ev.done[tf]=-1;continue}ev.done[tf]=1;
       const e=k[L2].c,mv=(e-k[L2-4].c)/k[L2-4].c,fd=mv>=0?1:-1,cn=NEWS_CN[ev.cat]||ev.cat,hh=tf==='15m'?24:12,got=[];
       for(const[st,sd]of[['fol',fd],['fad',-fd]]){const key=`N${tf}|${ev.cat}|${st}`,sl=1.5*a2,W=costWiden(sd,e,e-sd*sl,e+sd*2*sl,fee),Q=live(key);LV.push({key,tf,d:sd>0?'L':'S',t:k[L2].t,e,s:W.s,g:W.t,h:hh,R:null,nw:ev.cat});got.push({st,sd,W,Q})}
-      const ok=got.filter(x=>x.Q.n>=30&&x.Q.m>0&&x.Q.p<=0.2);console.log(`  ${hm()} 뉴스 매매 학습 ${TN[tf]} [${cn}]: 직전 ${(mv*100).toFixed(2)}% → 따라가기 ${fd>0?'롱':'숏'}·반대 ${fd>0?'숏':'롱'} 모의 진입`+got.map(x=>x.Q.n?` (${x.st==='fol'?'따라가기':'반대'} 지금까지 ${x.Q.n}번 ${sg(x.Q.m)}R)`:'').join(''));
+      const nK=(()=>{const C={};for(const y of LV)if(y.R!=null&&/^N/.test(y.key))C[y.key]=(C[y.key]||0)+1;return Object.values(C).filter(v=>v>=30).length})(),ok=got.filter(x=>newsPass(x.Q,nK));console.log(`  ${hm()} 뉴스 매매 학습 ${TN[tf]} [${cn}]: 직전 ${(mv*100).toFixed(2)}% → 따라가기 ${fd>0?'롱':'숏'}·반대 ${fd>0?'숏':'롱'} 모의 진입`+got.map(x=>x.Q.n?` (${x.st==='fol'?'따라가기':'반대'} 지금까지 ${x.Q.n}번 ${sg(x.Q.m)}R)`:'').join(''));
       for(const x of ok){const title=`[뉴스 매매 ✅실전 검증됨] ${U} ${TN[tf]} ${cn} 뉴스 → ${x.st==='fol'?'따라가기':'반대로'} ${x.sd>0?'롱':'숏'}`,lines=[`뉴스: ${ev.src?ev.src+' · ':''}${ev.title}`,`진입 약 ${f(e)} · 손절 ${f(x.W.s)} · 목표 ${f(x.W.t)}${x.W.w?' (비용 때문에 손절 넓힘)':''}`,`${cn} 뉴스 때 ${x.st==='fol'?'뉴스 직전 움직임을 따라간':'반대로 간'} 모의 ${x.Q.n}번 평균 ${sg(x.Q.m)}R · 승률 ${(()=>{const A=LV.filter(y=>y.key===`N${tf}|${ev.cat}|${x.st}`&&y.R!=null);return A.length?Math.round(A.filter(y=>y.R>0).length/A.length*100):0})()}% (우연 확률 ${Math.round(x.Q.p*100)}%)`,'모의 채점으로 검증된 방법이에요. 주문은 직접 하세요.'];console.log(`  ${hm()} >>> ${title}\n      `+lines.join('\n      '));await pushI(true,title,lines.join('\n'),4,['newspaper'])}}
      globalThis.__newsEv=EV.filter(x=>Date.now()-x.t<6*36e5);cf.newsEv=globalThis.__newsEv;lvTrim();saveCf();}catch(e){console.log(`  뉴스 매매 학습 오류: ${e&&e.message||e}`)}}
     // 놓친 자리 학습 (사용자 12-25): 큰 움직임(15분봉 4시간 2.5%↑, 1시간봉 하루 5%↑) 직전에 먼저 나온 신호를 과거에서 찾아 6시간마다 다시 배우고,

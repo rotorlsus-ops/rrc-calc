@@ -2282,7 +2282,7 @@ async function anaApp(tf,kc,A,sym,fee,agg){const[H]=ANA_TF[tf]||[16],lo=!!ANA_LO
 /* 겹쳐 들어간 자리는 한 번으로 (12-28 점검): 앞 자리가 끝나기 전에 들어간 자리는 같은 움직임이라 평균 하나로 세요 */function jEpi(A){const S2=A.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)),out=[];let cur=null,end=-1;for(const x of S2){const t=x.ts||0,e2=x.exitT||t;if(cur&&t<end){cur.push(x.R);end=Math.max(end,e2)}else{cur=[x.R];out.push(cur);end=e2}}return out.map(q=>q.reduce((s,v)=>s+v,0)/q.length)}
 function anaLive(tf){const A0=J.list.filter(x=>x.pre&&!x.prx&&!x.fk&&(!tf||x.tf===tf)&&!x.past&&x.status==='closed'&&isFinite(x.R)),E=jEpi(A0),n=E.length,m=n?E.reduce((q,v)=>q+v,0)/n:0,p=vPval(E);return{n,raw:A0.length,m,p,wr:n?E.filter(v=>v>0).length/n:0,ok:n>=30&&m>0&&p<=0.2}}
 // Termux가 보낸 상태(6시간마다): 버전·자가 점검·바뀐 점·급등락 타이밍·예습 진입 기준
-const RRC_BUILD='1798677963215',RRC_CLI_BUILD='1798677963215';
+const RRC_BUILD='1798679593391',RRC_CLI_BUILD='1798679593391';
 function termuxSt(){const o=store.get('termuxSt',null);return o&&o.v===3?o:null}
 function anaThr(tf){const o=termuxSt(),v=o&&o.thr&&o.thr[tf];return isFinite(v)?Math.max(-0.15,Math.min(0.3,+v)):0}
 function anaLiveT(tf){const o=tmxTrusted();if(!o||!o.live)return{n:0,m:0,ok:false};let best={n:0,m:0,ok:false};for(const d of['L','S']){const q=o.live[`R${tf}|${d}`];if(q&&q.n>best.n)best={n:q.n,m:q.m,p:q.p,wr:q.wr,ok:q.n>=30&&q.m>0&&q.p<=0.2,d}}return best}
@@ -2730,8 +2730,9 @@ function chStats(K,A,pat,cost){const n=K.length,keys=aimPKs().filter(k=>pat[k]),
  const L={L:new Array(n),S:new Array(n)};for(let i=250;i<n;i++){L.L[i]=aimLab(K,atr,i,1,cost);L.S[i]=aimLab(K,atr,i,-1,cost)}
  const cut=Math.floor(250+(n-250)*0.7),pre={},ev={};for(const k of keys){const a=pat[k],c=new Int32Array(n+1);for(let i=0;i<n;i++)c[i+1]=c[i]+(a[i]?1:0);pre[k]=c;const e=[];for(let i=250;i<n;i++)if(a[i]&&!a[i-1])e.push(i);ev[k]=e}
  const out=[],last=n-1,nowB=keys.filter(k=>pat[k][last]&&!pat[k][last-1]);
- for(const b of keys){const E=ev[b];if(E.length<8&&!nowB.includes(b))continue;for(const a of keys){if(a===b)continue;const ca=pre[a];for(const d of['L','S']){const tr=[],te=[];for(const i of E){if(ca[i]-ca[Math.max(0,i-CH_W)]<=0)continue;const l=L[d][i];if(!l)continue;(i+AIM_H<cut?tr:te).push(l.R)}
-   if(tr.length<10)continue;const m=tr.reduce((s,x)=>s+x,0)/tr.length;if(m<0.1)continue;const tm=te.length?te.reduce((s,x)=>s+x,0)/te.length:0,tw=te.length?te.filter(r=>r>0).length/te.length:0;out.push({a,b,d,n:tr.length,m,tn:te.length,tm,tw,ok:te.length>=5&&tm>0})}}}
+ for(const b of keys){const E=ev[b];if(E.length<8&&!nowB.includes(b))continue;for(const a of keys){if(a===b)continue;const ca=pre[a];for(const d of['L','S']){const tr=[],te=[];let nx=-1;for(const i of E){if(i<nx)continue;if(ca[i]-ca[Math.max(0,i-CH_W)]<=0)continue;const l=L[d][i];if(!l)continue;nx=i+AIM_H;/* 겹친 자리는 한 번만 (12-31 점검) */(i+AIM_H<cut?tr:te).push(l.R)}
+   if(tr.length<10)continue;const m=tr.reduce((s,x)=>s+x,0)/tr.length;if(m<0.1)continue;const tm=te.length?te.reduce((s,x)=>s+x,0)/te.length:0,tw=te.length?te.filter(r=>r>0).length/te.length:0;out.push({a,b,d,n:tr.length,m,tn:te.length,tm,tw,pT:stmPval(te),ok:false})}}}
+ /* 12-31 점검: 무작위 가격에서도 매번 8개가 통과했어요. 안 쓴 기간 15번↑·플러스·우연 확률을 후보 수만큼 엄하게(20%÷후보 수) */for(const x of out)x.ok=x.tn>=15&&x.tm>0&&x.pT<=0.2/Math.max(1,out.length);
  out.sort((x,y)=>(y.ok-x.ok)||(y.tm-x.tm));const ok=out.filter(x=>x.ok);
  const act=ok.filter(x=>nowB.includes(x.b)&&pre[x.a][last]-pre[x.a][Math.max(0,last-CH_W)]>0);return{ok:ok.slice(0,8),act,cand:out.length,at:K[last].t}}
 
@@ -2805,7 +2806,7 @@ function stmOne(K,A,ev,v,s,m,H,cost){const i=ev.i,d=ev.d,a=A.atr[i];if(!(a>0))re
    else if(v==='brk'){if(d>0?b.h>ev.ex:b.l<ev.ex){e=d>0?Math.max(ev.ex,b.o):Math.min(ev.ex,b.o);j0=j;intra=true;break}}
    else if(v==='ffail'){const p=K[j-1];if(d>0?b.c<p.l:b.c>p.h){e=b.c;j0=j;break}}}
   if(e==null)return{nf:1}}
- const sl=s*a,st=e-dir*sl,tg=e+dir*sl*m,R=px=>(dir*(px-e)-cost*2*e)/sl;
+ /* 다른 모의와 같게 (12-31): 수수료가 손절 폭 15% 넘으면 손절·목표를 넓혀요. 과거 복습과 실시간 모의 둘 다 이 함수로 채점해요 */let sl=s*a;if(typeof costWiden==='function'){const W=costWiden(dir,e,e-dir*sl,e+dir*sl*m,cost);if(W.w)sl=Math.abs(e-W.s)}const st=e-dir*sl,tg=e+dir*sl*m,R=px=>(dir*(px-e)-cost*2*e)/sl;
  if(intra){const b=K[j0];if(dir>0?b.l<=st:b.h>=st)return{R:R(st),e,st,tg,j:j0}}
  for(let t=1;t<=H;t++){const j=j0+t;if(j>=K.length)return null;const b=K[j];if(dir>0?b.l<=st:b.h>=st)return{R:R(st),e,st,tg,j};if(dir>0?b.h>=tg:b.l<=tg)return{R:R(tg),e,st,tg,j}}
  return{R:R(K[j0+H].c),e,st,tg,j:j0+H}}
@@ -2818,7 +2819,7 @@ function stmBack(K,A,tf,cost,opt){opt=opt||{};const[w,thr,H]=STM_TF[tf]||[3,1,16
  // 레버리지 L에선 손절이 청산 안쪽인 자리만 (아니면 안 들어간 것으로)
  const mask=L=>L?RES0.map(row=>row.map(r=>r&&!r.nf&&Math.abs(r.e-r.st)/r.e>levSafe(L)?{nf:1}:r)):RES0;
  const wf=RES=>{const R=[],rows=[];for(let q=0;q<EV.length;q++){if(!done(q))continue;const upto=[];for(let p=0;p<q;p++)if(EV[p].i+STM_E+H<EV[q].i)upto.push(p);const b=stmPick(RES,upto,opt.lo);if(!b||b.ev<=0)continue;const r=RES[q][STM_C.findIndex(c=>c.v===b.v&&c.s===b.s&&c.m===b.m)];if(!r||r.nf)continue;R.push(r.R);rows.push({t:EV[q].t,d:EV[q].d,v:b.v,R:+r.R.toFixed(3)})}
-  const n=R.length,m=n?R.reduce((s,x)=>s+x,0)/n:0,p=stmPval(R);return{n,m:+m.toFixed(3),wr:n?+(R.filter(x=>x>0).length/n).toFixed(3):0,p:+p.toFixed(3),ok:n>=30&&m>0&&p<=0.2,rows,cur:stmPick(RES,all,opt.lo)}};
+  const n=R.length,m=n?R.reduce((s,x)=>s+x,0)/n:0,p=stmPval(R);/* 1분·5분·15분·1시간 4개 봉을 따로 보니 우연 기준 20%÷4 (12-31 점검: 무작위 가격에서 통과가 나왔음) */return{n,m:+m.toFixed(3),wr:n?+(R.filter(x=>x>0).length/n).toFixed(3):0,p:+p.toFixed(3),ok:n>=30&&m>0&&p<=0.05,rows,cur:stmPick(RES,all,opt.lo)}};
  const levs=opt.lo?[0]:(opt.levs||[5]),lv={};let main=null;for(const L of levs){const o=wf(mask(L));if(!main)main=o;if(L)lv[L]={n:o.n,m:o.m,wr:o.wr,p:o.p,ok:o.ok,cur:o.cur?{v:o.cur.v,s:o.cur.s,m:o.cur.m,ev:o.cur.ev}:null}}
  const RES=mask(levs[0]),vs=STM_V.filter(([v])=>!(opt.lo&&(v==='fnow'||v==='ffail'))).map(([v,nm])=>{let b=null;for(let c=0;c<STM_C.length;c++){if(STM_C[c].v!==v)continue;let sw=0,sr=0;for(let q=0;q<all.length;q++){const r=RES[all[q]][c];if(!r)continue;const wq=Math.pow(0.5,(all.length-1-q)/40);sw+=wq;if(!r.nf)sr+=wq*r.R}const ev=sw?sr/sw:0;if(!b||ev>b.ev)b={v,nm,ev:+ev.toFixed(3),s:STM_C[c].s,m:STM_C[c].m}}return b}).filter(Boolean).sort((x,y)=>y.ev-x.ev);
  return{ev:EV.length,n:main.n,m:main.m,wr:main.wr,p:main.p,ok:main.ok,cur:main.cur,vs,lv,rows:main.rows.slice(-12),last:EV.length?EV[EV.length-1]:null}}
@@ -2984,6 +2985,9 @@ function costWiden(d,e,s,t,c,lim=0.15){const rk=Math.abs(e-s),cost=2*c*e;if(!(rk
 // 영어 뉴스 제목 한국어 번역 (사용자 12-25 "영어로된 뉴스는 한국어로 자동번역"): 구글 번역 무료 주소(키 없음). 공개 뉴스 제목만 보내요. 실패하면 원문 그대로.
 const TR_HAN=/[\uac00-\ud7a3]/;
 async function trKo(text,fetchFn){const t=String(text||'').trim();if(!t||TR_HAN.test(t))return null;try{const f=fetchFn||fetch,r=await f('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q='+encodeURIComponent(t.slice(0,300)),{signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(10000):undefined});if(!r.ok)return null;const j=await r.json();if(!Array.isArray(j)||!Array.isArray(j[0]))return null;const o=j[0].map(x=>Array.isArray(x)&&typeof x[0]==='string'?x[0]:'').join('').replace(/[\u200b-\u200d\ufeff]/g,'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,220);return o&&TR_HAN.test(o)?o:null}catch(e){return null}}
+
+// 뉴스 매매 검증 (12-31 점검): 뉴스마다 따라가기·반대를 둘 다 넣어서 둘 중 하나는 우연히 플러스가 되기 쉬워요. 30번 넘게 쌓인 뉴스 칸 수만큼 우연 기준을 엄하게(20%÷칸 수)
+function newsPass(Q,nK){return!!Q&&Q.n>=30&&Q.m>0&&Q.p<=0.2/Math.max(1,nK||1)}
 
 // ---- AI 매매법 (진화 방식, 앱과 Termux가 같이 씀) ----
 // AI가 기존 매매법에 묶이지 않고 재료부터 스스로 매매법을 짜요. 재료: 가격 움직임(ATR 배수)·거래량 배수·N봉 고점/저점 돌파·EMA 위아래·봉 모양·시간대(대만 시간)·지표 조건·차트 모양·추세장/횡보장.

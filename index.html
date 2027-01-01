@@ -2295,7 +2295,7 @@ async function anaApp(tf,kc,A,sym,fee,agg){const[H]=ANA_TF[tf]||[16],lo=!!ANA_LO
 /* 겹쳐 들어간 자리는 한 번으로 (12-28 점검): 앞 자리가 끝나기 전에 들어간 자리는 같은 움직임이라 평균 하나로 세요 */function jEpi(A){const S2=A.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)),out=[];let cur=null,end=-1;for(const x of S2){const t=x.ts||0,e2=x.exitT||t;if(cur&&t<end){cur.push(x.R);end=Math.max(end,e2)}else{cur=[x.R];out.push(cur);end=e2}}return out.map(q=>q.reduce((s,v)=>s+v,0)/q.length)}
 function anaLive(tf){const A0=J.list.filter(x=>x.pre&&!x.prx&&!x.fk&&(!tf||x.tf===tf)&&!x.past&&x.status==='closed'&&isFinite(x.R)),E=jEpi(A0),n=E.length,m=n?E.reduce((q,v)=>q+v,0)/n:0,p=vPval(E);return{n,raw:A0.length,m,p,wr:n?E.filter(v=>v>0).length/n:0,ok:n>=30&&m>0&&p<=0.2}}
 // Termux가 보낸 상태(6시간마다): 버전·자가 점검·바뀐 점·급등락 타이밍·예습 진입 기준
-const RRC_BUILD='1798781120247',RRC_CLI_BUILD='1798781120247';
+const RRC_BUILD='1798782794981',RRC_CLI_BUILD='1798782794981';
 function termuxSt(){const o=store.get('termuxSt',null);return o&&o.v===3?o:null}
 function anaThr(tf){const o=termuxSt(),v=o&&o.thr&&o.thr[tf];return isFinite(v)?Math.max(-0.15,Math.min(0.3,+v)):0}
 function anaLiveT(tf){const o=tmxTrusted();if(!o||!o.live)return{n:0,m:0,ok:false};let best={n:0,m:0,ok:false};for(const d of['L','S']){const q=o.live[`R${tf}|${d}`];if(q&&q.n>best.n)best={n:q.n,m:q.m,p:q.p,wr:q.wr,ok:q.n>=30&&q.m>0&&q.p<=0.2,d}}return best}
@@ -3195,6 +3195,8 @@ async function evRun(K,A,pat,cost,opt,yieldFn){opt=opt||{};const n=K.length;if(n
  const nT=Math.max(1,va3.filter(x=>x.va.m>0).length),best=va3.map(x=>{const r=evSim(K,A,pat,x.g,c2,n,cost,M),te=r?evSt(r.R):{n:0,m:0,wr:0},p=evP(x.vR.concat(r?r.R:[])),ok=te.n>=8&&te.m>0,rk=x.g.c.find(k=>k.startsWith('s:'));/* 마지막 시험만으로 따로 우연 확률 (확인 기간은 고를 때 써서 빼요), 마지막 시험 본 수만큼 나눠요 */const pT=r?evP(r.R):0.5,MT=Math.max(8,va3.length+(opt.nSeen||0)),/* 계속 찾기 (사용자 01-01 "무한학습"): 최근 30일 동안 같은 마지막 시험을 본 후보 수까지 합쳐서 나눠요. 많이 찾을수록 가짜 답이 늘어서 기준도 그만큼 엄하게 */pass=te.n>=20&&te.m>0&&x.va.m>0&&(te.wr||0)>=(opt.wr||0)&&pT<=0.2/MT;/* 일반 AI 매매법도 같은 보정 (12-31 점검: 무작위 가격에서도 "통과"가 나왔음): 마지막 시험 20번↑·우연 5%↓, ✅시험 통과는 본 개수만큼 엄하게 */const okN=te.n>=20&&te.m>0&&x.va.m>0&&pT<=0.05;return{id:evId(x.g),g:x.g,tr:x.tr,va:x.va,te,p:+p.toFixed(4),ok:okN&&pT<=0.2/MT,/* 01-01 점검: "통과"(개수·알림·성적표)는 본 후보 수만큼 엄한 기준만. 5%만 넘은 건 후보로만 보여 주고 모의는 계속 */cand5:okN,pass:opt.wr?pass:undefined,pT:+pT.toFixed(4),why:opt.wr&&!pass?(te.n<20?'마지막 시험 거래 부족':!(te.m>0)?'마지막 시험 마이너스':!(x.va.m>0)?'확인 기간 마이너스':(te.wr||0)<opt.wr?'승률 '+Math.round((opt.wr)*100)+'% 못 넘음':'우연일 수 있음'):'',explore:true,strong:okN&&pT<=0.2/MT,base:rk&&RB[rk]?{key:rk,...RB[rk]}:null}});
  const last=n-1,now=best.filter(b=>(b.ok||b.explore)&&evFire(b.g.c.map(k=>evArr(K,A,pat,k,M)),last)).map(b=>b.id);
  return{ver:EV_VER,tf:opt.tf||'',at:Date.now(),bar:K[last].t,cand:cache.size,nFin:fin.length,nVa:vp.length,nTe:best.length,gen:G,best,now,seeds:best.map(b=>b.g),think:think.lines,mkt:Object.keys(opt.extra||{}).length}}
+// 알림 문: 나쁜 매매법은 채점만. 그 밖엔 과거 시험 통과(ok) 또는 실시간 검증(30번↑·평균 플러스·우연 20%↓·여러 개 보정)이면 알림
+function evGate(b,oR,isBad,bh){const n=oR.length,m=n?oR.reduce((q,x)=>q+x,0)/n:0,liveOk=n>=30&&m>0&&evP(oR)<=0.2&&!!(bh?bh():true);return{liveOk,send:!isBad&&(!!b.ok||liveOk)}}
 // 지금 봉에서 이 매매법이 새로 켜졌나 (실시간 확인용)
 function evNow(K,A,pat,g,M){M=M||{};const arr=g.c.map(k=>evArr(K,A,pat,k,M));return arr.every(Boolean)&&evFire(arr,K.length-1)}
 // 실시간 확인용: 기존 매매법 신호 배열 만들기
